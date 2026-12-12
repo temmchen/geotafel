@@ -34,11 +34,13 @@ export async function ort(page, x, y) {
 /// zieht mit Maus, Finger oder Stift durch die Fensterpunkte [[x, y], …] (echte Pointer Events auf der Tafel)
 export async function ziehe(page, punkte, art = 'maus', opt = {}) {
   const typ = art === 'finger' ? 'touch' : (art === 'stift' ? 'pen' : 'mouse');
-  await page.evaluate(async ({ punkte: p, typ: t, schritte, druck, id }) => {
+  // Kontaktfläche wie am echten Gerät: ein Finger meldet am iPhone/iPad 40–70 px, Stift und Maus 1 px
+  const groesse = opt.groesse ?? (typ === 'touch' ? 50 : 1);
+  await page.evaluate(async ({ punkte: p, typ: t, schritte, druck, id, groesse: g }) => {
     const el = document.getElementById('flaeche');
     const sende = (name, x, y, tasten) => el.dispatchEvent(new PointerEvent(name, {
       pointerId: id, pointerType: t, isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true,
-      button: name === 'pointermove' ? -1 : 0, buttons: tasten, pressure: tasten ? druck : 0, width: 1, height: 1,
+      button: name === 'pointermove' ? -1 : 0, buttons: tasten, pressure: tasten ? druck : 0, width: g, height: g,
     }));
     const warte = () => new Promise((r) => requestAnimationFrame(r));
     sende('pointerdown', p[0][0], p[0][1], 1);
@@ -52,7 +54,7 @@ export async function ziehe(page, punkte, art = 'maus', opt = {}) {
     const l = p[p.length - 1];
     sende('pointerup', l[0], l[1], 0);
     await warte();
-  }, { punkte, typ, schritte: opt.schritte || 8, druck: opt.druck || 0.5, id: opt.id || 7 });
+  }, { punkte, typ, schritte: opt.schritte || 8, druck: opt.druck || 0.5, id: opt.id || 7, groesse });
 }
 
 /// zieht durch Weltpunkte (mm)

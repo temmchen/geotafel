@@ -10,7 +10,9 @@
 const LANG_MS = 550;
 const TIPP_PX = 8;
 const DOPPEL_MS = 320;
-const HANDBALLEN_PX = 46;
+// Kontaktfläche (Breite/Höhe des Zeigers in CSS-Pixeln), ab der eine Berührung als Handballen gilt. Ein Finger meldet
+// am echten iPhone/iPad oft 40–70 px (im Simulator und in Tests nur 1 px) – daher großzügig.
+const HANDBALLEN_PX = 80;
 
 export class Eingabe {
   /// k: { kamera, zeichner, einstellungen, werkzeug: () → aktives Werkzeug, kontext: Kontext für Werkzeuge, melde }
@@ -99,7 +101,8 @@ export class Eingabe {
       // rechte Maustaste → Kontextmenü
       if (e.art === 'maus' && pe.button === 2) { k.melde('kontextmenue', e); return; }
       // Handballen
-      if (e.gross && k.einstellungen.handballen && !(w && w.handflaeche && k.einstellungen.wischRadierer)) return;
+      // Handballen nur verwerfen, wenn mit dem Stift gearbeitet wird (sonst zeichnet der Finger, z. B. am iPhone)
+      if (e.gross && this.stiftGesehen && k.einstellungen.handballen && !(w && w.handflaeche && k.einstellungen.wischRadierer)) return;
       this.zeiger.set(e.id, z);
       this.haupt = e.id;
       if ((e.art === 'maus' && (pe.button === 1 || this.leertaste)) || (this.leertaste && e.art !== 'maus')) {

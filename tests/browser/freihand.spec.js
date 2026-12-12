@@ -129,3 +129,21 @@ test('Strich bei 200 % Zoom: Weltlänge halbiert', async ({ page }) => {
   const [sx] = await ort(page, o.punkte[0], o.punkte[1]);
   expect(Math.abs(sx - (cx - 50))).toBeLessThan(3);
 });
+
+test('Finger mit echter Kontaktfläche zeichnet; Handballen nur verworfen, wenn mit dem Stift gearbeitet wird', async ({ page }) => {
+  await oeffne(page);
+  const [mx, my] = await mitte(page);
+  // Finger wie am echten iPhone (60 px Kontaktfläche), noch kein Stift benutzt → zeichnet
+  await ziehe(page, [[mx - 80, my - 40], [mx + 80, my - 40]], 'finger', { groesse: 60 });
+  expect((await objekte(page)).length).toBe(1);
+  // auch eine große Fläche zeichnet, solange kein Stift im Spiel ist
+  await ziehe(page, [[mx - 80, my], [mx + 80, my]], 'finger', { groesse: 120, id: 8 });
+  expect((await objekte(page)).length).toBe(2);
+  // nach einem Stiftstrich gilt eine große Fläche als Handballen, ein normaler Finger zeichnet weiter
+  await ziehe(page, [[mx - 80, my + 40], [mx + 80, my + 40]], 'stift', { id: 9 });
+  expect((await objekte(page)).length).toBe(3);
+  await ziehe(page, [[mx - 80, my + 80], [mx + 80, my + 80]], 'finger', { groesse: 120, id: 10 });
+  expect((await objekte(page)).length).toBe(3);
+  await ziehe(page, [[mx - 80, my + 120], [mx + 80, my + 120]], 'finger', { groesse: 60, id: 11 });
+  expect((await objekte(page)).length).toBe(4);
+});

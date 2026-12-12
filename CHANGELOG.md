@@ -13,6 +13,8 @@
 - Diagramme mit Achsen nach DIN 461: Sinusgrößen, Funktionen, Wertetabellen und CSV mit Ausgleichskurve und R²,
   Kennlinien, Impulsdiagramm, Säulen und Kreis; Markierungen, Maßpfeile, Ablesehilfe.
 - „Einpassen“ berücksichtigt die Leisten am Rand.
+- Zeichnen mit dem Finger am iPhone und iPad: Ein Finger galt dort fälschlich als Handballen; Handballen werden nur
+  noch verworfen, wenn mit dem Stift gearbeitet wird.
 
 ## 0.4.0 – 12.12.2026
 
