@@ -1,7 +1,8 @@
 // ablauf.js (Fenster) – Konstruktionsablauf abspielen: Schieberegler über die Schritte der Seite, Schrittknöpfe und
 // automatisches Abspielen in drei Tempi. Gezeigt werden nur die ersten Objekte der Seite (reine Ansicht über
 // setzeAblauf im Zeichner); das Dokument bleibt unverändert. Der Modus endet beim Schließen des Fensters, beim
-// Seitenwechsel und sobald auf der Seite etwas geändert wird.
+// Seitenwechsel, sobald auf der Seite etwas geändert wird und sobald ein Werkzeug außer Hand, Laser, Zeigehand,
+// Spotlight oder Lupe auf der Tafel aufsetzt.
 //   einrichten(k)      Fenster und Aktion „ablauf“ (Gruppe Konstruieren) anlegen
 //   ablaufZustand()    { offen, schritt, anzahl, sichtbar, laeuft, tempo } für Tests
 import { fenster } from '../oberflaeche/fenster.js';
@@ -10,6 +11,7 @@ import { registriereSymbol, hatSymbol, symbol } from '../oberflaeche/symbole.js'
 import { setzeAblauf, ablaufStand } from '../ansicht/zeichner.js';
 import { schritte, anzahlBei, naechster, TEMPO } from '../kern/ablauf.js';
 import { t } from '../i18n.js';
+import { zustand } from '../zustand.js';
 
 const SYM = {
   ablauf: '<path d="M4 18.5h16"/><circle cx="9" cy="18.5" r="2.2"/><path d="M8 5.5v8l7-4z"/>',
@@ -180,6 +182,16 @@ export function einrichten(k) {
   k.an('seite', () => { if (fen.offen) { halt(); setzeAblauf(null); schritt = anzahl(); zeige(); } });
   // wird auf der Seite gezeichnet oder geändert, endet der Modus: die Seite ist wieder vollständig zu sehen
   k.an('objekte', () => { if (!eigen && (ablaufStand() || takt)) beende(); else if (fen.offen && !ablaufStand()) { schritt = anzahl(); zeige(); } });
+  // Während des Ablaufs darf nur gezeigt werden (Hand, Laser, Zeigehand, Spotlight, Lupe). Jedes andere Werkzeug
+  // beendet den Modus schon beim Aufsetzen – sonst träfen Auswahl oder Radierer Objekte, die noch nicht zu sehen sind.
+  const NUR_ZEIGEN = new Set(['hand', 'laser', 'zeigen', 'spotlight', 'lupe']);
+  const flaeche = document.getElementById('flaeche');
+  if (flaeche) {
+    flaeche.addEventListener('pointerdown', () => {
+      if (!ablaufStand() && !takt) return;
+      if (!NUR_ZEIGEN.has(zustand.werkzeug)) beende();
+    }, true);
+  }
   registriereAktion({
     id: 'ablauf', gruppe: 'konstruieren', symbol: 'ablauf', einfach: false,
     ausfuehren: () => {

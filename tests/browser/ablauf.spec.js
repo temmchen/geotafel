@@ -114,3 +114,27 @@ test('Ablauf abspielen: automatisch bis zum Ende, Pause hält an; Schließen und
   expect(await objekte(page)).toHaveLength(6);
   await expect(f.locator('.ablauf-stand')).toHaveText('Schritt 5 von 5');
 });
+
+test('Ablauf abspielen: Auswahl und Radierer treffen nichts Unsichtbares – Aufsetzen beendet den Modus, der Laser nicht', async ({ page }, info) => {
+  test.skip(info.project.name === 'iphone', 'Mausbedienung');
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await lege(page);
+  await oeffneAblauf(page);
+  const f = page.locator('.fenster-ablauf');
+  await f.locator('[data-name="anfang"]').click();
+  await f.locator('[data-name="vor"]').click();
+  // Laser: der Modus bleibt
+  await page.evaluate(async (id) => { const { k } = await import(new URL('js/app.js', document.baseURI).href); k.setzeWerkzeug(id); }, 'laser');
+  await zieheWelt(page, [[150, 100], [170, 110]], 'maus');
+  expect((await stand(page)).sichtbar).toBe(1);
+  // Auswahl über dem noch unsichtbaren roten Kreis: zuerst wird alles wieder gezeigt, getroffen wird nur Sichtbares
+  await page.evaluate(async (id) => { const { k } = await import(new URL('js/app.js', document.baseURI).href); k.setzeWerkzeug(id); }, 'auswahl');
+  const [sx, sy] = await ort(page, 30, 15);
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  expect((await stand(page)).sichtbar).toBe(null);
+  await page.mouse.up();
+  await expect(f.locator('.ablauf-stand')).toHaveText('Schritt 4 von 4');
+  expect(await objekte(page)).toHaveLength(5);  expect(fehler).toEqual([]);
+});

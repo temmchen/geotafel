@@ -24765,7 +24765,8 @@ __exportiere(__ns, { "ablaufZustand": () => ablaufZustand, "einrichten": () => e
 // ablauf.js (Fenster) – Konstruktionsablauf abspielen: Schieberegler über die Schritte der Seite, Schrittknöpfe und
 // automatisches Abspielen in drei Tempi. Gezeigt werden nur die ersten Objekte der Seite (reine Ansicht über
 // setzeAblauf im Zeichner); das Dokument bleibt unverändert. Der Modus endet beim Schließen des Fensters, beim
-// Seitenwechsel und sobald auf der Seite etwas geändert wird.
+// Seitenwechsel, sobald auf der Seite etwas geändert wird und sobald ein Werkzeug außer Hand, Laser, Zeigehand,
+// Spotlight oder Lupe auf der Tafel aufsetzt.
 //   einrichten(k)      Fenster und Aktion „ablauf“ (Gruppe Konstruieren) anlegen
 //   ablaufZustand()    { offen, schritt, anzahl, sichtbar, laeuft, tempo } für Tests
 const { fenster } = __hole('js/oberflaeche/fenster.js');
@@ -24774,6 +24775,7 @@ const { registriereSymbol, hatSymbol, symbol } = __hole('js/oberflaeche/symbole.
 const { setzeAblauf, ablaufStand } = __hole('js/ansicht/zeichner.js');
 const { schritte, anzahlBei, naechster, TEMPO } = __hole('js/kern/ablauf.js');
 const { t } = __hole('js/i18n.js');
+const { zustand } = __hole('js/zustand.js');
 
 const SYM = {
   ablauf: '<path d="M4 18.5h16"/><circle cx="9" cy="18.5" r="2.2"/><path d="M8 5.5v8l7-4z"/>',
@@ -24944,6 +24946,16 @@ function einrichten(k) {
   k.an('seite', () => { if (fen.offen) { halt(); setzeAblauf(null); schritt = anzahl(); zeige(); } });
   // wird auf der Seite gezeichnet oder geändert, endet der Modus: die Seite ist wieder vollständig zu sehen
   k.an('objekte', () => { if (!eigen && (ablaufStand() || takt)) beende(); else if (fen.offen && !ablaufStand()) { schritt = anzahl(); zeige(); } });
+  // Während des Ablaufs darf nur gezeigt werden (Hand, Laser, Zeigehand, Spotlight, Lupe). Jedes andere Werkzeug
+  // beendet den Modus schon beim Aufsetzen – sonst träfen Auswahl oder Radierer Objekte, die noch nicht zu sehen sind.
+  const NUR_ZEIGEN = new Set(['hand', 'laser', 'zeigen', 'spotlight', 'lupe']);
+  const flaeche = document.getElementById('flaeche');
+  if (flaeche) {
+    flaeche.addEventListener('pointerdown', () => {
+      if (!ablaufStand() && !takt) return;
+      if (!NUR_ZEIGEN.has(zustand.werkzeug)) beende();
+    }, true);
+  }
   registriereAktion({
     id: 'ablauf', gruppe: 'konstruieren', symbol: 'ablauf', einfach: false,
     ausfuehren: () => {
@@ -51519,16 +51531,16 @@ const de = {
 };
 const fr = {
   'werkzeug.ablauf': 'Rejouer la construction',
-  'werkzeug.ablauf.hilfe': 'Fait réapparaître la page pas à pas, dans l’ordre du tracé : avec le curseur, les boutons de pas ou automatiquement. Le dessin lui-même reste inchangé.',
+  'werkzeug.ablauf.hilfe': 'Fait réapparaître la page étape par étape, dans l’ordre du tracé : avec le curseur, les boutons d’étape ou automatiquement. Le dessin lui-même reste inchangé.',
   'ablauf.titel': 'Rejouer la construction',
-  'ablauf.regler': 'Pas',
-  'ablauf.stand': 'Pas {0} sur {1}',
+  'ablauf.regler': 'Étape',
+  'ablauf.stand': 'Étape {0} sur {1}',
   'ablauf.leer': 'Rien n’est encore dessiné sur cette page.',
   'ablauf.anfang': 'Au début',
-  'ablauf.zurueck': 'Pas précédent',
+  'ablauf.zurueck': 'Étape précédente',
   'ablauf.spielen': 'Lecture',
   'ablauf.pause': 'Pause',
-  'ablauf.vor': 'Pas suivant',
+  'ablauf.vor': 'Étape suivante',
   'ablauf.ende': 'À la fin',
   'ablauf.tempo': 'Vitesse',
   'ablauf.tempo.langsam': 'Lente',
@@ -51589,7 +51601,7 @@ const de = {
   'schalt.groesse.30': '30 mm',
 };
 const fr = {
-  'werkzeug.schaltzeichen': 'Symboles électriques',
+  'werkzeug.schaltzeichen': 'Symboles',
   'werkzeug.schaltzeichen.hilfe': 'Toucher pour poser un symbole selon la norme EN 60617 ; le centre et les bornes s’alignent sur la grille de 5 mm. Avec « Conducteur », tirer d’une borne à l’autre : le conducteur fait un angle droit. Les flèches de tension et de courant se posent avec l’outil Flèche.',
   'schalt.art': 'Symbole',
   'schalt.leitung': 'Conducteur',

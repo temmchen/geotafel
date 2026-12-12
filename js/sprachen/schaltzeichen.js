@@ -26,7 +26,7 @@ const de = {
   'schalt.groesse.30': '30 mm',
 };
 const fr = {
-  'werkzeug.schaltzeichen': 'Symboles électriques',
+  'werkzeug.schaltzeichen': 'Symboles',
   'werkzeug.schaltzeichen.hilfe': 'Toucher pour poser un symbole selon la norme EN 60617 ; le centre et les bornes s’alignent sur la grille de 5 mm. Avec « Conducteur », tirer d’une borne à l’autre : le conducteur fait un angle droit. Les flèches de tension et de courant se posent avec l’outil Flèche.',
   'schalt.art': 'Symbole',
   'schalt.leitung': 'Conducteur',
