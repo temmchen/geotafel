@@ -530,7 +530,7 @@ function legeStandbild() {
   const s = k.seite();
   const [x0, y0, x1, y1] = k.kamera.sicht(k.zeichner.breite, k.zeichner.hoehe);
   const ort = [x0 + (x1 - x0) * 0.22, (y0 + y1) / 2];
-  const r = standbild(liste, zustand, { seite: s, wt, ort, neueId, namen: { summe: liste.length >= 2 ? liste[0].name + ' + ' + liste[1].name : '' } });
+  const r = standbild(liste, zustand, { seite: s, wt, ort, neueId, namen: { summe: liste.length >= 2 ? String(liste[0].name || 'X').charAt(0) + '_Σ' : '' } });
   k.fuehreAus(r.op);
   k.setzeAuswahl([...r.zeiger.map((o) => o.id), r.diagramm.id]);
   if (k.ansicht && k.ansicht.zeige) k.ansicht.zeige(gesamtGrenzen([...r.zeiger, r.diagramm]), { meide: fen && fen.el });

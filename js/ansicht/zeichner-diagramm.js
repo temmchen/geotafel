@@ -95,6 +95,8 @@ function zeichneGitter(ctx, ab, o, u) {
   ctx.restore();
 }
 
+let titelKaesten = [];      // Kästen der Achsenbeschriftungen des gerade gezeichneten Diagramms (Hindernisse)
+
 /// Achse mit Pfeil, Teilung und Beschriftung; seite: 'x' | 'y' | 'y2'
 function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull, meiden = null) {
   const sp = sprache();
@@ -126,7 +128,9 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull, meiden = null) {
     const tb = laeufeBreite(titel, TITEL), tx = o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, ty = y - TITEL * 0.85;
     const tk = [tx - tb - 0.5, ty - TITEL * 0.6, tx + 0.5, ty + TITEL * 0.6];
     const gestoert = meiden && y < ab.y1 - TITEL * 2 && (meiden.kaesten.some((q) => schneidet(tk, q)) || meiden.punkte.some((p) => p[0] > tk[0] && p[0] < tk[2] && p[1] > tk[1] && p[1] < tk[3]));
-    if ((gestoert || o.achsen.y2) && y < ab.y1 - TITEL * 2) zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, ab.x1 - 1, ab.y1 + TITEL * 0.95, TITEL, 'rechts', rand);
+    const unterFlaeche = (gestoert || o.achsen.y2) && y < ab.y1 - TITEL * 2;
+    titelKaesten.push(unterFlaeche ? [ab.x1 - 1 - tb - 0.5, ab.y1 + TITEL * 0.3, ab.x1 - 0.5, ab.y1 + TITEL * 1.6] : tk);
+    if (unterFlaeche) zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, ab.x1 - 1, ab.y1 + TITEL * 0.95, TITEL, 'rechts', rand);
     else zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
     if (zwischen && letzte.length === 2) text(ctx, at.einheit, (letzte[0] + letzte[1]) / 2, unten, SCHRIFT, 'mitte', rand);
     return;
@@ -147,6 +151,7 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull, meiden = null) {
   }
   letzte = letzte.slice(-2);
   const ty = ab.y0 - PFEIL;
+  { const tb = laeufeBreite(zwischen ? at.symbol : at.ganz, TITEL); titelKaesten.push(rechts ? [x - 2.5 - tb, ty - TITEL * 0.6, x - 1.5, ty + TITEL * 0.6] : [x + 1.5, ty - TITEL * 0.6, x + 2.5 + tb, ty + TITEL * 0.6]); }
   if (rechts) zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, x - 2, ty, TITEL, 'rechts', rand);
   else zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, x + 2, ty, TITEL, 'links', rand);
   if (zwischen && letzte.length === 2) {
@@ -280,18 +285,28 @@ function platzierer(ctx, ab, o, rand, belegt = []) {
   if (o.achsen.y2) achsenWerte.push([ab.x1 - 0.6, ab.y0, ab.x1 + 12, ab.y1 + 2]);
   const linien = [];
   const setze = (zeilen, kandidaten, groesse = SCHRIFT) => {
+    let v = versuche(zeilen, kandidaten, groesse);
+    // zwei Zeilen finden zwischen den Kurven keinen Platz: als eine Zeile (passt in den Rand unter der Fläche)
+    if (v.best.wert >= 3 && zeilen.length > 1) {
+      const eine = versuche([zeilen.join(';  ')], kandidaten, groesse);
+      if (eine.best.wert < v.best.wert) v = eine;
+    }
+    belegt.push(v.best.k);
+    v.zeilen.forEach((z, i) => formelLinks(ctx, z, v.best.x0, v.best.y + i * v.zeilenH, groesse, rand));
+  };
+  const versuche = (zeilen, kandidaten, groesse) => {
     const zeilenH = groesse * 1.15;
     const b = Math.max(...zeilen.map((z) => formelBreite(zerlegeFormel(z, komma), groesse)));
     const h = zeilen.length * zeilenH;
     let best = null;
     const pruefe = (x0, y, grund) => {
-      const k = [x0 - 0.5, y - zeilenH / 2 - 0.2, x0 + b + 0.5, y - zeilenH / 2 + h + 0.2];
+      const k = [x0 - 0.8, y - zeilenH / 2 - 0.3, x0 + b + 0.8, y - zeilenH / 2 + h + 0.3];
       let wert = grund;
-      for (const q of hinder) if (q[0] > k[0] - 0.7 && q[0] < k[2] + 0.7 && q[1] > k[1] - 0.7 && q[1] < k[3] + 0.7) wert += 3;
-      for (const q of belegt) if (schneidet(k, q)) wert += 40;
-      for (const q of achsenWerte) if (schneidet(k, q)) wert += 40;
-      for (const [lx0, ly0, lx1, ly1] of linien) if (schneidet(k, [Math.min(lx0, lx1) - 0.3, Math.min(ly0, ly1) - 0.3, Math.max(lx0, lx1) + 0.3, Math.max(ly0, ly1) + 0.3])) wert += 40;
-      if (k[0] < ab.x0 - 14 || k[2] > ab.x1 + 14 || k[1] < ab.y0 - 8 || k[3] > ab.y1 + 9) wert += 200;
+      for (const q of hinder) if (q[0] > k[0] - 0.9 && q[0] < k[2] + 0.9 && q[1] > k[1] - 0.9 && q[1] < k[3] + 0.9) wert += 3;
+      for (const q of belegt) if (schneidet(k, q)) wert += 1000;
+      for (const q of achsenWerte) if (schneidet(k, q)) wert += 1000;
+      for (const [lx0, ly0, lx1, ly1] of linien) if (schneidet(k, [Math.min(lx0, lx1) - 0.3, Math.min(ly0, ly1) - 0.3, Math.max(lx0, lx1) + 0.3, Math.max(ly0, ly1) + 0.3])) wert += 1000;
+      if (k[0] < ab.x0 - 14 || k[2] > ab.x1 + 14 || k[1] < ab.y0 - 8 || k[3] > ab.y1 + 9) wert += 5000;
       if (!best || wert < best.wert) best = { wert, x0, y, k };
     };
     kandidaten.forEach(([x, y, ausr], i) => pruefe(ausr === 'mitte' ? x - b / 2 : ausr === 'rechts' ? x - b : x, y, i * 0.01));
@@ -299,12 +314,13 @@ function platzierer(ctx, ab, o, rand, belegt = []) {
     if (best.wert >= 3) {
       const [ax0, ay0, a0] = kandidaten[0];
       const cx = a0 === 'mitte' ? ax0 - b / 2 : a0 === 'rechts' ? ax0 - b : ax0;
-      for (let y = ab.y0 + zeilenH; y <= ab.y1 - h + zeilenH / 2; y += 1.2) {
+      // in der Fläche und im Rand darunter (dort läuft keine Kurve)
+      for (let y = ab.y0 + zeilenH; y <= ab.y1 + 8.6 - h + zeilenH / 2; y += 1.2) {
+        if (y - zeilenH / 2 < ab.y1 + 0.8 && y - zeilenH / 2 + h > ab.y1 - 0.8) continue;      // nicht auf dem Flächenrand
         for (let x = ab.x0 + 1.5; x <= ab.x1 - b - 1.5; x += 1.5) pruefe(x, y, 1 + Math.hypot(x - cx, y - ay0) * 0.03);
       }
     }
-    belegt.push(best.k);
-    zeilen.forEach((z, i) => formelLinks(ctx, z, best.x0, best.y + i * zeilenH, groesse, rand));
+    return { best, zeilen, zeilenH };
   };
   return { setze, hinder, belegt, linien };
 }
@@ -726,6 +742,7 @@ export function zeichneDiagramm(ctx, o, u) {
   ctx.lineWidth = 0.35;
   const enthaeltNull = (a) => !a.log && Math.min(a.von, a.bis) <= 0 && Math.max(a.von, a.bis) >= 0;
   const vier = enthaeltNull(o.achsen.x) && enthaeltNull(o.achsen.y) && (ab.yAchseX > ab.x0 + 0.01 || ab.xAchseY < ab.y1 - 0.01);
+  titelKaesten = [];
   const mitKasten = (o.legende || 'aus') === 'kasten' && legende.length > 0;
   const punkteAlle = gleichungsHindernisse(ab, o);
   // Bezugslinien und Maßlinien: Hindernisse für die Legende und alle freien Texte
@@ -748,6 +765,7 @@ export function zeichneDiagramm(ctx, o, u) {
   if (o.achsen.y2) { ctx.strokeStyle = tinte; ctx.fillStyle = tinte; zeichneAchse(ctx, ab, o, u, 'y2', rand, true); }
 
   const platz = platzierer(ctx, ab, o, rand, mitKasten ? [legendenKasten(ab, legende)] : []);
+  platz.belegt.push(...titelKaesten);
   platz.linien.push(...hilfsLinien);
   // Markierungspunkte sind Hindernisse für alle Texte
   for (const m of markenVon(o)) platz.hinder.push(ab.zuMm(m.x, m.y, m.achse));

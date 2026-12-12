@@ -32,7 +32,8 @@ ankreuzen; bei „nein“ kurz notieren, was zu sehen war (am besten mit Foto).
 - Ein Update der Seite wird erst aktiv, wenn kein Fenster der Tafel mehr offen ist (eine laufende Stunde wird nie
   neu geladen).
 - Im laufenden Fenster „Rotierender Zeiger“ bewegen sich Zeiger und Projektionslinien; bei mehr als vier Zeigern
-  können Scheitelwert-Texte dort kurz von einer Linie gekreuzt werden. Das Standbild auf der Tafel ist davon frei.
+  können Texte dort (Scheitelwerte, φ und Δt, Achsentitel) von einer Linie oder Kurve gekreuzt werden – zwischen
+  so vielen Kurven bleibt keine freie Stelle. Das Standbild auf der Tafel ist davon frei.
 - Achsenzahlen einer Achse in der Flächenmitte tragen einen Lichthof; Kurven laufen darunter hindurch. Texte, für
   die am Maßpfeil kein freier Platz ist, stehen an der nächsten freien Stelle.
 
