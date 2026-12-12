@@ -63,7 +63,7 @@ html[data-leiste="links"] .seitenleiste {
 }
 .sl-eintrag.aktuell .sl-mini { border-color: var(--akzent); box-shadow: inset 0 0 0 2px var(--akzent); }
 .sl-eintrag.aktuell .sl-nr { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
-.sl-eintrag .sl-griff { padding: 0; min-width: 36px; width: 36px; touch-action: none; cursor: grab; background: transparent; }
+.sl-eintrag .sl-griff { padding: 0; min-width: var(--ziel); width: var(--ziel); touch-action: none; cursor: grab; background: transparent; }
 .sl-eintrag.zieht { z-index: 2; opacity: 0.9; box-shadow: var(--schatten); }
 .sl-eintrag.zieht .sl-griff { cursor: grabbing; }
 .sl-eintrag.ziel-vor::before, .sl-eintrag.ziel-nach::after {

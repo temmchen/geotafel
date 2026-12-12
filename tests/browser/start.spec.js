@@ -137,3 +137,17 @@ test('Seitenleiste, Einstellungen, Meine Tafeln und Hilfe: beschriftet, groß ge
   expect.soft(fehler).toEqual([]);
   expect(befunde).toEqual([]);
 });
+
+for (const thema of ['hell', 'dunkel']) {
+  test(`Bildschirmfoto des Starts (${thema}) zum Ansehen`, async ({ page }, info) => {
+    test.skip(info.project.name === 'safari', 'Fotos aus mac, display4k und iphone genügen');
+    await oeffne(page, `?lang=de&thema=${thema}`);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `tests/browser/ausgabe/start-${info.project.name}-${thema}.png` });
+    if (info.project.name === 'iphone') {
+      await oeffne(page, `?lang=de&thema=${thema}&beamer=1`);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `tests/browser/ausgabe/start-${info.project.name}-${thema}-beamer.png` });
+    }
+  });
+}

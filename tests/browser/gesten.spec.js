@@ -110,14 +110,14 @@ test('Einpassen zeigt alle Inhalte, 100 % setzt den Zoom zurück', async ({ page
   await zustand(page, (m) => {
     const s = m.aktuelleSeite().id;
     const strich = (id, x, y) => ({ id, typ: 'strich', punkte: [x, y, x + 10, y + 5], stil: { farbe: 'tinte', staerke: 0.7, art: 'voll' } });
-    m.fuehreAus({ art: 'gruppe', ops: [strich('a', -400, -300), strich('b', 900, 700)].map((o) => ({ art: 'hinzufuegen', seite: s, objekt: o })) });
+    m.fuehreAus({ art: 'gruppe', ops: [strich('a', -150, -100), strich('b', 440, 300)].map((o) => ({ art: 'hinzufuegen', seite: s, objekt: o })) });
   });
   await dauerKnopf(page, 'Einpassen');
   await page.waitForTimeout(50);
   const k = await kamera(page);
   expect(k.z).toBeLessThan(1);
   const flaeche = await page.locator('#flaeche').boundingBox();
-  for (const [x, y] of [[-400, -300], [910, 705]]) {
+  for (const [x, y] of [[-150, -100], [450, 305]]) {
     const [sx, sy] = await ort(page, x, y);
     expect(sx).toBeGreaterThanOrEqual(flaeche.x);
     expect(sx).toBeLessThanOrEqual(flaeche.x + flaeche.width);

@@ -23,7 +23,7 @@ const PALETTEN = {
     rot:     ['#D12B2B', '#FF7A70'],
     blau:    ['#1F5CC6', '#7DB4FF'],
     gruen:   ['#1E8A3C', '#7EE08F'],
-    orange:  ['#D9730D', '#FFB057'],
+    orange:  ['#B85C00', '#FFB057'],
     violett: ['#7B3FC4', '#C9A2FF'],
     tuerkis: ['#0E8C8C', '#5FE0DA'],
     grau:    ['#6E7076', '#B5B8BF'],
@@ -33,15 +33,15 @@ const PALETTEN = {
   // Farbtöne nach Okabe und Ito, auch bei Rot-Grün-Schwäche unterscheidbar
   farbenblind: {
     tinte:   ['#17181A', '#F5F4EF'],
-    rot:     ['#D55E00', '#FF9A4D'],
+    rot:     ['#C24E00', '#FF9A4D'],
     blau:    ['#0072B2', '#6CC3F5'],
     gruen:   ['#009E73', '#4FE0B5'],
-    orange:  ['#E69F00', '#FFC64D'],
-    violett: ['#CC79A7', '#F2A9CF'],
-    tuerkis: ['#56B4E9', '#9AD6F7'],
+    orange:  ['#9C6500', '#FFC64D'],
+    violett: ['#A2467C', '#F2A9CF'],
+    tuerkis: ['#1F7FB8', '#9AD6F7'],
     grau:    ['#6E7076', '#B5B8BF'],
     gelb:    ['#F0E442', '#FFF27A'],
-    rosa:    ['#CC79A7', '#F2A9CF'],
+    rosa:    ['#A2467C', '#F2A9CF'],
   },
 };
 

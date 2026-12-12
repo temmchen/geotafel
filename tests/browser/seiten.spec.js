@@ -15,6 +15,12 @@ async function seiten(page) {
   return zustand(page, (m) => m.zustand.dok.seiten.map((s) => ({ id: s.id, papier: s.papier, tafel: s.tafel, n: s.objekte.length })));
 }
 
+/// am schmalen Bildschirm liegt die Seitenleiste als Blatt über allem – vor Knöpfen der Dauerleiste schließen
+async function schliesseFallsBlatt(page) {
+  const blatt = await page.evaluate(() => matchMedia('(max-width: 640px)').matches);
+  if (blatt && await leiste(page).isVisible()) await leiste(page).getByRole('button', { name: 'Seitenleiste schließen' }).click();
+}
+
 const index = (page) => zustand(page, (m) => m.zustand.seitenIndex);
 
 test('neue Seite über die Dauerleiste und Wechsel unter 100 ms', async ({ page }, info) => {
@@ -113,11 +119,13 @@ test('Seite löschen mit Rückfrage, Rückgängig und Papierkorb', async ({ page
   await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click();
   expect(await seiten(page)).toHaveLength(1);
   // Rückgängig über die Dauerleiste
+  await schliesseFallsBlatt(page);
   await knopf(page, 'Rückgängig').click();
   expect(await seiten(page)).toHaveLength(2);
   expect(await zustand(page, (m) => JSON.stringify(m.zustand.dok.seiten[1]))).toBe(vorher);
   // nochmals löschen und aus dem Papierkorb zurückholen
   await zustand(page, (m) => m.geheZuSeite(1));
+  await oeffneLeiste(page);
   await L.getByRole('button', { name: 'Seite löschen' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click();
   expect(await seiten(page)).toHaveLength(1);

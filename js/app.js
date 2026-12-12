@@ -17,7 +17,7 @@ import { Zeichner } from './ansicht/zeichner.js';
 import { Eingabe } from './eingabe/zeiger-ereignisse.js';
 import { werkzeug } from './werkzeuge/register.js';
 import { t, setzeSprache, waehleSprache, beiSprachwechsel } from './i18n.js';
-import { gesamtGrenzen } from './modell/objekte.js';
+import { gesamtGrenzen, grenzen, unbegrenzt } from './modell/objekte.js';
 import { kannRueck, kannVor } from './zustand.js';
 import './werkzeuge/stift.js';
 import './werkzeuge/hand.js';
@@ -141,16 +141,40 @@ function kameraBewegt() {
 
 // MARK: Ereignisse → Darstellung
 
-let ergaenzt = false;
-an('operation', ({ op, quelle }) => {
-  if (quelle === 'lokal' && op.art === 'hinzufuegen' && typeof op.index !== 'number' && op.seite === aktuelleSeite().id) {
-    const o = aktuelleSeite().objekte[aktuelleSeite().objekte.length - 1];
-    zeichner.ergaenze(o);
-    ergaenzt = true;
+/// Weltgrenzen, die eine Operation berührt – nur für Hinzufügen und Entfernen begrenzter Objekte; sonst null
+function bereichVon(op, umkehr, seiteId) {
+  if (!umkehr) return null;
+  if (op.art === 'gruppe') {
+    if (umkehr.art !== 'gruppe' || umkehr.ops.length !== op.ops.length) return null;
+    let g = null;
+    const n = op.ops.length;
+    for (let i = 0; i < n; i++) {
+      const b = bereichVon(op.ops[i], umkehr.ops[n - 1 - i], seiteId);
+      if (!b) return null;
+      g = g ? [Math.min(g[0], b[0]), Math.min(g[1], b[1]), Math.max(g[2], b[2]), Math.max(g[3], b[3])] : b;
+    }
+    return g;
   }
+  if (op.seite !== seiteId) return null;
+  const o = op.art === 'hinzufuegen' ? op.objekt : (op.art === 'entfernen' ? umkehr.objekt : null);
+  if (!o || unbegrenzt(o)) return null;
+  return grenzen(o);
+}
+
+let erledigt = false;
+an('operation', ({ op, umkehr, quelle }) => {
+  const seite = aktuelleSeite();
+  if (quelle === 'lokal' && op.art === 'hinzufuegen' && typeof op.index !== 'number' && op.seite === seite.id) {
+    zeichner.ergaenze(seite.objekte[seite.objekte.length - 1]);
+    erledigt = true;
+    return;
+  }
+  // kleine Änderung bei viel Inhalt: nur den betroffenen Bereich neu zeichnen
+  const g = seite.objekte.length > 150 ? bereichVon(op, umkehr, seite.id) : null;
+  if (g) { zeichner.planeBereich(g); erledigt = true; }
 });
 an('objekte', ({ seite }) => {
-  if (ergaenzt) { ergaenzt = false; return; }
+  if (erledigt) { erledigt = false; return; }
   if (seite === aktuelleSeite().id) zeichner.plane('inhalt');
 });
 an('seite', ladeAusschnitt);

@@ -90,6 +90,7 @@ export class Zeichner {
     this.dauer = 0;               // Dauer des letzten vollständigen Zeichnens der Inhaltsebene (ms)
     this.bild = null;             // Kamera, mit der die Inhaltsebene gezeichnet wurde
     this.nachzug = 0;
+    this.bereich = null;          // Weltgrenzen eines Teilbereichs, der neu gezeichnet werden soll
     this.breite = 1;
     this.hoehe = 1;
     this.dpr = 1;
@@ -112,6 +113,15 @@ export class Zeichner {
     this.plane('alles');
   }
 
+  /// merkt einen Teil der Inhaltsebene (Weltgrenzen [x0, y0, x1, y1]) zum Neuzeichnen vor – für kleine Änderungen
+  /// bei viel Inhalt (Radieren, neuer Strich); mehrere Bereiche eines Bildes werden zusammengefasst
+  planeBereich(g) {
+    if (this.schmutz.inhalt || this.ebenen.inhalt.canvas.style.transform) { this.plane('inhalt'); return; }
+    const b = this.bereich;
+    this.bereich = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice();
+    if (!this.rahmen) this.rahmen = requestAnimationFrame(() => { this.rahmen = 0; this.rendern(); });
+  }
+
   /// merkt eine Ebene ('grund' | 'inhalt' | 'aktiv' | 'alles') zum Neuzeichnen vor
   plane(was = 'alles') {
     if (was === 'alles') { this.schmutz.grund = this.schmutz.inhalt = this.schmutz.aktiv = true; }
@@ -123,7 +133,7 @@ export class Zeichner {
   /// skaliert; scharf neu gezeichnet wird, sobald die Bewegung kurz ruht.
   kameraBewegt() {
     this.schmutz.grund = this.schmutz.aktiv = true;
-    if (this.dauer > 7 && this.bild) {
+    if ((this.dauer > 4 || this.k.seite().objekte.length > 400) && this.bild) {
       const c = this.k.kamera, b = this.bild;
       const f = c.massstab / b.m;
       const tx = (b.x - c.x) * c.massstab, ty = (b.y - c.y) * c.massstab;
@@ -166,6 +176,24 @@ export class Zeichner {
       ctx.fillRect(0, 0, this.breite, this.hoehe);
       zeichneRaster(ctx, s, { x: c.x, y: c.y, massstab: c.massstab, breite: this.breite, hoehe: this.hoehe });
     }
+    if (this.bereich && !this.schmutz.inhalt) {
+      // nur den geänderten Bereich neu zeichnen (auf ganze Gerätepixel gerundet, mit etwas Rand)
+      const g = this.bereich, e = this.ebenen.inhalt, f = c.massstab * dpr;
+      const x0 = Math.floor((g[0] - c.x) * f) - 3, y0 = Math.floor((g[1] - c.y) * f) - 3;
+      const x1 = Math.ceil((g[2] - c.x) * f) + 3, y1 = Math.ceil((g[3] - c.y) * f) + 3;
+      e.ctx.save();
+      e.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      e.ctx.beginPath();
+      e.ctx.rect(x0, y0, x1 - x0, y1 - y0);
+      e.ctx.clip();
+      e.ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+      this.inWelt(e.ctx);
+      const u = this.umgebung();
+      u.sicht = [x0 / f + c.x, y0 / f + c.y, x1 / f + c.x, y1 / f + c.y];
+      zeichneObjekte(e.ctx, s.objekte, u);
+      e.ctx.restore();
+    }
+    this.bereich = null;
     if (this.schmutz.inhalt) {
       this.schmutz.inhalt = false;
       const t0 = performance.now();
