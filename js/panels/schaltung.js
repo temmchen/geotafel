@@ -195,10 +195,11 @@ function baue(k) {
   schuetzeKnoepfe(inhalt);
 
   // Eingaben → neu rechnen
-  ausdruck.addEventListener('input', aenderung);
+  // Ereignis nicht als Argument durchreichen (sonst gälte es als „nur Werte“ und neue Bauteile bekämen kein Feld)
+  ausdruck.addEventListener('input', () => aenderung());
   for (const e of [quellArt, betrag, winkel, f, bezug, mitRechenweg.eingabe, mitWerten.eingabe]) {
-    e.addEventListener('input', aenderung);
-    e.addEventListener('change', aenderung);
+    e.addEventListener('input', () => aenderung());
+    e.addEventListener('change', () => aenderung());
   }
   rw.addEventListener('toggle', () => { if (rw.open) zeigeRechenweg(); });
 
@@ -313,6 +314,7 @@ let geplant = false;
 let letzterAusdruck = null;
 /// nur Werte geändert (kein neuer Ausdruck): Zeilen bleiben bestehen und behalten den Fokus
 function aenderung(nurWerte = false) {
+  nurWerte = nurWerte === true;
   setzeEinheitenTexte();
   if (!nurWerte) {
     const baum = liesAusdruck(teile.ausdruck.value);

@@ -109,8 +109,8 @@ export function zeichneKoerper(ctx, o, u) {
     ctx.arc(e.x, e.y, Math.max(0.55, w * 1.1), 0, Math.PI * 2);
     ctx.fill();
     const b = textBreite(e.text, SCHRIFT_MM, false, false);
-    const ab = SCHRIFT_MM * 0.55;
-    schreibeZeile(ctx, e.text, e.x + e.dx * (ab + b / 2) - b / 2, e.y + e.dy * ab * 1.15, SCHRIFT_MM, false, false, grund);
+    const ab = SCHRIFT_MM * 0.7;
+    schreibeZeile(ctx, e.text, e.x + e.dx * (ab + b / 2) - b / 2, e.y + e.dy * ab * 1.25, SCHRIFT_MM, false, false, grund);
     ctx.globalAlpha = alt;
   }
   ctx.restore();

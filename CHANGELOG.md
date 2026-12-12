@@ -15,6 +15,8 @@
   „Schaltung eingeben“ mit ausführlicher komplexer Rechnung; nachträglich änderbar.
 - Bemaßung als eigene Gruppe „Messen“, immer sichtbar.
 - Einfache Ansicht nach Abschnitt 5 (Stift, Textmarker, Radierer, Geodreieck, Zirkel); Hilfe mit Animationen, Tour.
+- Zeigerbeschriftungen weichen auch Pfeilspitzen aus, auch bei φ ≈ 0; Eckennamen der Körper liegen neben den Kanten;
+  am Handy steht „Vorlagen“ vorne in der Leiste; ein PDF ersetzt eine leere Startseite.
 
 ## 0.6.0 – 12.12.2026 (Kopplung lokal)
 

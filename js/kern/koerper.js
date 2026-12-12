@@ -551,6 +551,37 @@ function streckenText(plan, a, b, text, art, kursiv = true) {
   plan.texte.push({ text, x: mx + nx * abstand, y: my + ny * abstand, art, kursiv });
 }
 
+/// Richtung (Einheitsvektor) in der Mitte der besten Lücke zwischen den Linien, die am Punkt p beginnen oder enden;
+/// aussen = Richtung weg von der Bildmitte (bevorzugt). null, wenn keine Linie am Punkt liegt.
+export function freieRichtung(linien, p, aussen) {
+  const eps = 1e-6, winkel = [];
+  for (const l of linien) {
+    const pts = l.pts;
+    for (let i = 0; i < pts.length; i++) {
+      if (Math.abs(pts[i][0] - p[0]) > eps || Math.abs(pts[i][1] - p[1]) > eps) continue;
+      for (const j of [i - 1, i + 1]) {
+        if (j < 0 || j >= pts.length) continue;
+        const vx = pts[j][0] - p[0], vy = pts[j][1] - p[1];
+        if (Math.hypot(vx, vy) > eps) winkel.push(Math.atan2(vy, vx));
+      }
+    }
+  }
+  if (!winkel.length) return null;
+  winkel.sort((a, b) => a - b);
+  const wa = Math.atan2(aussen[1], aussen[0]);
+  let best = null;
+  for (let i = 0; i < winkel.length; i++) {
+    const a = winkel[i], b = i + 1 < winkel.length ? winkel[i + 1] : winkel[0] + 2 * Math.PI;
+    const luecke = b - a;
+    if (luecke < 1e-6) continue;
+    const mitte = a + luecke / 2;
+    const nachAussen = Math.cos(mitte - wa);           // 1 = genau nach außen
+    const wert = Math.min(luecke, Math.PI) + 0.35 * nachAussen;
+    if (!best || wert > best.wert) best = { wert, mitte };
+  }
+  return best ? [Math.cos(best.mitte), Math.sin(best.mitte)] : null;
+}
+
 function eckenAnzeigen(o, plan, namen, lage) {
   if (!o.ecken) return;
   let sx = 0, sy = 0;
@@ -562,6 +593,9 @@ function eckenAnzeigen(o, plan, namen, lage) {
     let dx = l.p[0] - cx, dy = l.p[1] - cy;
     const d = Math.hypot(dx, dy);
     if (d < 1e-6) { dx = 0; dy = -1; } else { dx /= d; dy /= d; }
+    // Name in die größte Lücke zwischen den Kanten an dieser Ecke (bevorzugt nach außen), damit er keine Kante berührt
+    const r = freieRichtung(plan.linien, l.p, [dx, dy]);
+    if (r) { dx = r[0]; dy = r[1]; }
     plan.punkte.push({ text, x: l.p[0], y: l.p[1], dx, dy, verdeckt: !l.sichtbar });
   });
 }

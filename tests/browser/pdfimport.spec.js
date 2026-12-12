@@ -45,19 +45,18 @@ test('PDF importieren: zwei Seiten, gesperrte Blätter in Originalgröße, ein R
   await start(page);
   expect(await anzahl(page)).toBe(1);
   await importiere(page, pdfDatei('arbeitsblatt-2seiten.pdf'));
-  await warteAufSeiten(page, 3);
+  await warteAufSeiten(page, 2);
 
   const s = await seiten(page);
-  // hinter der aktuellen Seite, Seite 2 (erstes Blatt) ist geöffnet
-  expect(s[0].objekte).toHaveLength(0);
-  const b1 = s[1].objekte, b2 = s[2].objekte;
+  // die leere Startseite wird ersetzt; das erste Blatt ist geöffnet
+  const b1 = s[0].objekte, b2 = s[1].objekte;
   expect(b1).toHaveLength(1);
   expect(b1[0]).toMatchObject({ typ: 'bild', gesperrt: true, x: 0, y: 0, b: 210, h: 297 });
   expect(b2[0]).toMatchObject({ typ: 'bild', gesperrt: true, x: 0, y: 0, b: 297, h: 210 });
-  expect(s[1].papier).toBe('leer');
-  expect(s[1].name).toBe('arbeitsblatt-2seiten (1/2)');
-  expect(s[2].name).toBe('arbeitsblatt-2seiten (2/2)');
-  expect(await page.evaluate(() => window.__k.zustand.seitenIndex)).toBe(1);
+  expect(s[0].papier).toBe('leer');
+  expect(s[0].name).toBe('arbeitsblatt-2seiten (1/2)');
+  expect(s[1].name).toBe('arbeitsblatt-2seiten (2/2)');
+  expect(await page.evaluate(() => window.__k.zustand.seitenIndex)).toBe(0);
 
   // 200 dpi: 595 × 842 pt = 1653 × 2339 Pixel (A4 genau wären 1654 × 2339), Querformat 2339 × 1653
   const masse = await page.evaluate(async ([q1, q2]) => {
@@ -102,7 +101,7 @@ test('PDF importieren: zwei Seiten, gesperrte Blätter in Originalgröße, ein R
     const d = dok.dok || dok;
     return { seiten: d.seiten.length, bilder: Object.keys(JSON.parse(text).bilder || {}).length };
   });
-  expect(rund).toEqual({ seiten: 3, bilder: 2 });
+  expect(rund).toEqual({ seiten: 2, bilder: 2 });
 
   // PNG-Export der Seite enthält das Blatt (hohe Auflösung, nicht leer)
   const png = await page.evaluate(async () => {
@@ -114,13 +113,14 @@ test('PDF importieren: zwei Seiten, gesperrte Blätter in Originalgröße, ein R
   expect(png.typ).toBe('image/png');
   expect(png.groesse).toBeGreaterThan(5000);
 
-  // EIN Rückgängig nimmt beide importierten Seiten zurück, Wiederholen bringt sie wieder
+  // EIN Rückgängig nimmt beide importierten Seiten zurück (die leere Startseite kehrt zurück), Wiederholen bringt sie wieder
   await page.evaluate(() => window.__k.setzeAuswahl([]));
-  await page.evaluate(() => window.__k.geheZuSeite(0));
-  await page.evaluate(() => window.__k.rueckgaengig());
+  await page.evaluate(() => window.__k.rueckgaengig());   // der Strich
+  await page.evaluate(() => window.__k.rueckgaengig());   // der Import
   expect(await anzahl(page)).toBe(1);
+  expect((await seiten(page))[0].objekte).toHaveLength(0);
   await page.evaluate(() => window.__k.wiederholen());
-  expect(await anzahl(page)).toBe(3);
+  expect(await anzahl(page)).toBe(2);
   expect(fehler).toEqual([]);
 });
 
@@ -138,9 +138,9 @@ test('PDF auf die Tafel ziehen', async ({ page }) => {
     el.dispatchEvent(new DragEvent('dragover', opt));
     el.dispatchEvent(new DragEvent('drop', opt));
   }, { b64: d.buffer.toString('base64'), name: d.name });
-  await warteAufSeiten(page, 3);
+  await warteAufSeiten(page, 2);
   const s = await seiten(page);
-  expect(s[1].objekte[0]).toMatchObject({ typ: 'bild', gesperrt: true, b: 210, h: 297 });
+  expect(s[0].objekte[0]).toMatchObject({ typ: 'bild', gesperrt: true, b: 210, h: 297 });
   expect(fehler).toEqual([]);
 });
 
@@ -158,7 +158,7 @@ test('beschädigte und passwortgeschützte PDF: freundliche Meldung, nichts eing
   await expect(page.locator('.pdfimport-fenster')).toBeHidden();
   // danach geht ein Import wieder (kein hängengebliebener Zustand)
   await importiere(page, pdfDatei('arbeitsblatt-2seiten.pdf'));
-  await warteAufSeiten(page, 3);
+  await warteAufSeiten(page, 2);
   // Fehler beim Laden der Datei sind erwartet (pdf.js meldet beschädigte Dateien als Warnung), aber keine Ausnahme
   expect(fehler.filter((f) => !/Invalid PDF|password|Password|Failed to load resource/i.test(f))).toEqual([]);
 });
@@ -180,7 +180,7 @@ test('viele Seiten: Rückfrage, Abbrechen mitten im Import, nichts eingefügt', 
   expect(await anzahl(page)).toBe(1);
   // nach dem Abbruch ist ein neuer Import möglich
   await importiere(page, pdfDatei('arbeitsblatt-2seiten.pdf'));
-  await warteAufSeiten(page, 3);
+  await warteAufSeiten(page, 2);
 });
 
 test('Aktion „PDF importieren“ steht in der Werkzeugleiste, Texte in drei Sprachen', async ({ page }) => {
@@ -208,5 +208,21 @@ test('Stick-Fassung: freundlich „im Stick nicht verfügbar“', async ({ page 
   await page.locator('.gt-gruppe').filter({ hasText: gruppe }).first().click();
   await page.getByRole('button', { name: 'PDF importieren', exact: true }).click();
   await expect(page.locator('.meldung-text', { hasText: 'Im Stick nicht verfügbar' })).toBeVisible();
+  expect(fehler).toEqual([]);
+});
+
+test('Seite mit Inhalt bleibt: die Blätter kommen dahinter', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await start(page);
+  const [x0, y0] = await ort(page, 40, 150);
+  const [x1, y1] = await ort(page, 120, 160);
+  await page.evaluate(() => window.__k.setzeWerkzeug('stift'));
+  await ziehe(page, [[x0, y0], [x1, y1]], 'maus');
+  await importiere(page, pdfDatei('arbeitsblatt-2seiten.pdf'));
+  await warteAufSeiten(page, 3);
+  const s = await seiten(page);
+  expect(s[0].objekte.filter((o) => o.typ === 'strich')).toHaveLength(1);
+  expect(s[1].name).toBe('arbeitsblatt-2seiten (1/2)');
+  expect(await page.evaluate(() => window.__k.zustand.seitenIndex)).toBe(1);
   expect(fehler).toEqual([]);
 });

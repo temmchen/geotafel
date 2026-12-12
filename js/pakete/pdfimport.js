@@ -190,8 +190,15 @@ async function importiereEine(datei) {
 /// alle Blätter als neue Seiten hinter der aktuellen – EIN Rückgängig-Schritt; Ansicht je Seite auf das Blatt
 function fuegeEin(blaetter, dateiname) {
   const dok = k.zustand.dok;
-  const nach = dok.seiten.findIndex((s) => s.id === k.seite().id) + 1;
+  const aktuell = k.seite();
+  // eine leere Seite (z. B. die Startseite einer neuen Tafel) ersetzt der Import, statt sie stehen zu lassen
+  const leer = !aktuell.objekte.length && !aktuell.name;
+  let nach = dok.seiten.findIndex((s) => s.id === aktuell.id) + 1;
   const { seiten, op } = importOperation(blaetter, nach, dateiname);
+  if (leer) {
+    op.ops.push({ art: 'seite_entfernen', id: aktuell.id });   // im selben Rückgängig-Schritt
+    nach -= 1;
+  }
   k.fuehreAus(op);
   for (let i = seiten.length - 1; i >= 0; i--) {
     k.geheZuSeite(nach + i);

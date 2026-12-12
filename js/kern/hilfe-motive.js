@@ -347,6 +347,14 @@ export const MOTIVE = {
   },
 
   // allgemeines Standbild: Tafel mit Linien; das Symbol des Werkzeugs setzt hilfe-animation.js darüber
+  // Vorlagen: Kachel antippen → Drehstrom-Stern erscheint (drei Zeiger um 120° versetzt)
+  vorlagen: {
+    svg: [0, 1].map((r) => [0, 1].map((c) => `<rect class="ha-g ha-fl" x="${10 + c * 22}" y="${12 + r * 26}" width="18" height="22" rx="3"/>`).join('')).join('') +
+      '<rect data-s="wahl" class="ha-a ha-strich" x="8" y="10" width="22" height="26" rx="4"/>' +
+      zug('z1', 'M86 38L110 38', 'ha-a ha-dick') + zug('z2', 'M86 38L74 17.2', 'ha-a ha-dick') + zug('z3', 'M86 38L74 58.8', 'ha-a ha-dick') +
+      '<circle class="ha-fa" cx="86" cy="38" r="2.6"/>',
+    spuren: mehr(pop('wahl', 0.08, 0.2), zeich('z1', 0.28, 0.45), zeich('z2', 0.42, 0.59), zeich('z3', 0.56, 0.73)),
+  },
   allgemein: {
     svg: pfad('M14 20H70M14 34H56M14 48H64', 'ha-g'),
     spuren: [],
@@ -364,7 +372,7 @@ const DIREKT = {
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',
   tangente: 'tangente', masse: 'masse', hilfslinienAus: 'hilfslinien', text: 'text', formel: 'formel', pfeil: 'pfeil',
   stempel: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
-  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei',
+  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen',
 };
 
 /// Muster im Namen für Werkzeuge anderer Pakete (Reihenfolge zählt)

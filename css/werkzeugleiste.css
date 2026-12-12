@@ -120,7 +120,7 @@ html[data-leiste="rechts"] .gt-werkzeugleiste > * + * { border-left: 0; padding-
   border-color: transparent;
   flex: none;
 }
-.gt-wz .gt-text, .gt-gruppe .gt-text { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+.gt-wz .gt-text, .gt-gruppe .gt-text { max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; }
 .gt-wz[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
 .gt-gruppe { color: var(--schrift-leise); min-width: var(--ziel); }
 .gt-gruppe[aria-expanded="true"] { background: var(--flaeche-2); color: var(--schrift); }

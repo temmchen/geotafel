@@ -260,6 +260,13 @@ function werkzeugleiste(k) {
     return b;
   }
 
+  // beim Wechsel zwischen schmal und breit neu aufbauen (Lage der festen Einträge)
+  if (typeof matchMedia === 'function') {
+    const mq = matchMedia('(max-width: 719px)');
+    const neu = () => bauen();
+    if (mq.addEventListener) mq.addEventListener('change', neu); else if (mq.addListener) mq.addListener(neu);
+  }
+
   function bauen() {
     knoepfe = [];
     el.textContent = '';
@@ -282,7 +289,19 @@ function werkzeugleiste(k) {
       return;
     }
 
-    for (const [g, liste] of gruppen) {
+    // schmaler Bildschirm (Handy): feste Einträge wie „Vorlagen“ gleich nach Rückgängig/Wiederholen, damit sie ohne
+    // Wischen sichtbar sind
+    const schmal = typeof matchMedia === 'function' && matchMedia('(max-width: 719px)').matches;
+    if (schmal) {
+      const vorne = document.createElement('div');
+      vorne.className = 'gt-abschnitt gt-fest';
+      vorne.setAttribute('role', 'group');
+      for (const [g, liste] of gruppen) for (const x of liste) if (x.def.fest) vorne.appendChild(werkzeugKnopf(x, g));
+      if (vorne.childNodes.length) el.appendChild(vorne);
+    }
+
+    for (const [g, alle] of gruppen) {
+      const liste = schmal ? alle.filter((x) => !x.def.fest) : alle;
       if (!liste.length) continue;
       const abschnitt = document.createElement('div');
       abschnitt.className = 'gt-abschnitt';

@@ -259,7 +259,7 @@ html[data-leiste="rechts"] .gt-werkzeugleiste > * + * { border-left: 0; padding-
   border-color: transparent;
   flex: none;
 }
-.gt-wz .gt-text, .gt-gruppe .gt-text { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+.gt-wz .gt-text, .gt-gruppe .gt-text { max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; }
 .gt-wz[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
 .gt-gruppe { color: var(--schrift-leise); min-width: var(--ziel); }
 .gt-gruppe[aria-expanded="true"] { background: var(--flaeche-2); color: var(--schrift); }
@@ -13369,6 +13369,13 @@ function werkzeugleiste(k) {
     return b;
   }
 
+  // beim Wechsel zwischen schmal und breit neu aufbauen (Lage der festen Einträge)
+  if (typeof matchMedia === 'function') {
+    const mq = matchMedia('(max-width: 719px)');
+    const neu = () => bauen();
+    if (mq.addEventListener) mq.addEventListener('change', neu); else if (mq.addListener) mq.addListener(neu);
+  }
+
   function bauen() {
     knoepfe = [];
     el.textContent = '';
@@ -13391,7 +13398,19 @@ function werkzeugleiste(k) {
       return;
     }
 
-    for (const [g, liste] of gruppen) {
+    // schmaler Bildschirm (Handy): feste Einträge wie „Vorlagen“ gleich nach Rückgängig/Wiederholen, damit sie ohne
+    // Wischen sichtbar sind
+    const schmal = typeof matchMedia === 'function' && matchMedia('(max-width: 719px)').matches;
+    if (schmal) {
+      const vorne = document.createElement('div');
+      vorne.className = 'gt-abschnitt gt-fest';
+      vorne.setAttribute('role', 'group');
+      for (const [g, liste] of gruppen) for (const x of liste) if (x.def.fest) vorne.appendChild(werkzeugKnopf(x, g));
+      if (vorne.childNodes.length) el.appendChild(vorne);
+    }
+
+    for (const [g, alle] of gruppen) {
+      const liste = schmal ? alle.filter((x) => !x.def.fest) : alle;
       if (!liste.length) continue;
       const abschnitt = document.createElement('div');
       abschnitt.className = 'gt-abschnitt';
@@ -15277,6 +15296,8 @@ function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
   const fest = opt.fest || [];
   const linien = linienVon(objekte.concat(fest), ms);
   const belegt = textKaesten(fest, ms).map((t) => t.k);
+  // Pfeilspitzen sind Hindernisse wie die Schäfte (Kasten um die Spitze)
+  const spitzen = objekte.concat(fest).filter((o) => o.typ === 'zeiger').map((o) => { const s = spitzeVon(o, ms); return [o.id, [s[0] - 1.6, s[1] - 1.6, s[0] + 1.6, s[1] + 1.6]]; });
   // Schwerpunkt aller Endpunkte
   let cx = 0, cy = 0, n = 0;
   for (const o of zeiger) { const s = spitzeVon(o, ms); cx += o.ursprung[0] + s[0]; cy += o.ursprung[1] + s[1]; n += 2; }
@@ -15288,6 +15309,7 @@ function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
       const r = id === eigen ? 0.2 : 1.1;
       if (streckeImKasten(a, b, [k[0] - r, k[1] - r, k[2] + r, k[3] + r])) z += id === eigen ? 3 : 4;
     }
+    for (const [id, s] of spitzen) if (id !== eigen && kaestenUeberlappen(k, s)) z += 4;
     return z;
   };
   for (const o of zeiger) {
@@ -15325,9 +15347,15 @@ function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
     const a = beschriftungsOrt(o);
     const m0 = beschriftungsKasten(o);
     let best = null;
+    // Lagen auf dem Bogen; bei kleinem Bogen (φ ≈ 0) zusätzlich feste Winkel daneben, sonst lägen alle Kandidaten
+    // auf der Linie der Zeiger und ihrer Spitzen
+    const spanne = o.ende - o.start, mitteW = (o.start + o.ende) / 2;
+    const lagen = [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95, -0.15, 1.15, -0.35, 1.35].map((f) => ({ w: o.start + spanne * f, abseits: f < 0 || f > 1 ? 15 : 0, f }));
+    if (Math.abs(spanne) < 0.6) {
+      for (const g of [12, 20, 30, 45, 60, 80, 100, 135, 180]) for (const s of [1, -1]) lagen.push({ w: mitteW + s * g * Math.PI / 180, abseits: 15 + g / 6, f: 0.5 });
+    }
     for (const extra of [0, 2, 4, 7, 11, 16, 22, -1]) {
-      for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95, -0.15, 1.15, -0.35, 1.35]) {
-        const w = o.start + (o.ende - o.start) * f;
+      for (const { w, abseits, f } of lagen) {
         const c = Math.cos(w), sn = -Math.sin(w);
         const halb = Math.abs(c) * m0.b / 2 + Math.abs(sn) * m0.h / 2;
         // extra < 0: innerhalb des Bogens
@@ -15335,7 +15363,7 @@ function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
         if (d < 0) continue;
         const x = o.mitte[0] + c * d, y = o.mitte[1] + sn * d;
         const k = [x - m0.b / 2, y - m0.h / 2, x + m0.b / 2, y + m0.h / 2];
-        const wert = kosten(k, null) * 100 + Math.abs(extra) * 2 + (extra < 0 ? 30 : 0) + Math.abs(f - 0.5) * 6 + (f < 0 || f > 1 ? 15 : 0);
+        const wert = kosten(k, null) * 100 + Math.abs(extra) * 2 + (extra < 0 ? 30 : 0) + Math.abs(f - 0.5) * 6 + abseits;
         if (!best || wert < best.wert) best = { wert, x, y, k };
       }
     }
@@ -16742,6 +16770,14 @@ const MOTIVE = {
   },
 
   // allgemeines Standbild: Tafel mit Linien; das Symbol des Werkzeugs setzt hilfe-animation.js darüber
+  // Vorlagen: Kachel antippen → Drehstrom-Stern erscheint (drei Zeiger um 120° versetzt)
+  vorlagen: {
+    svg: [0, 1].map((r) => [0, 1].map((c) => `<rect class="ha-g ha-fl" x="${10 + c * 22}" y="${12 + r * 26}" width="18" height="22" rx="3"/>`).join('')).join('') +
+      '<rect data-s="wahl" class="ha-a ha-strich" x="8" y="10" width="22" height="26" rx="4"/>' +
+      zug('z1', 'M86 38L110 38', 'ha-a ha-dick') + zug('z2', 'M86 38L74 17.2', 'ha-a ha-dick') + zug('z3', 'M86 38L74 58.8', 'ha-a ha-dick') +
+      '<circle class="ha-fa" cx="86" cy="38" r="2.6"/>',
+    spuren: mehr(pop('wahl', 0.08, 0.2), zeich('z1', 0.28, 0.45), zeich('z2', 0.42, 0.59), zeich('z3', 0.56, 0.73)),
+  },
   allgemein: {
     svg: pfad('M14 20H70M14 34H56M14 48H64', 'ha-g'),
     spuren: [],
@@ -16759,7 +16795,7 @@ const DIREKT = {
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',
   tangente: 'tangente', masse: 'masse', hilfslinienAus: 'hilfslinien', text: 'text', formel: 'formel', pfeil: 'pfeil',
   stempel: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
-  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei',
+  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen',
 };
 
 /// Muster im Namen für Werkzeuge anderer Pakete (Reihenfolge zählt)
@@ -35870,7 +35906,7 @@ function einrichten(k) {
 // ── js/kern/koerper.js ──
 __def["js/kern/koerper.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "normalisiere": () => normalisiere, "flaechenNormale": () => flaechenNormale, "kantenListe": () => kantenListe, "modell": () => modell, "naeherung": () => naeherung, "projektion": () => projektion, "sichtbarkeit": () => sichtbarkeit, "entfalte": () => entfalte, "netzFlaechen": () => netzFlaechen, "kantenText": () => kantenText, "raumdiagonaleLaenge": () => raumdiagonaleLaenge, "volumenUndOberflaeche": () => volumenUndOberflaeche, "zeichenplan": () => zeichenplan, "huelle": () => huelle, "ARTEN": () => ARTEN, "MASS_FELDER": () => MASS_FELDER, "STANDARD_MASSE": () => STANDARD_MASSE, "MASS_MAX": () => MASS_MAX, "SCHRAEG": () => SCHRAEG, "STANDARD_DREH": () => STANDARD_DREH, "DREH_JE_ART": () => DREH_JE_ART, "standardDreh": () => standardDreh, "KANTEN_ARTEN": () => KANTEN_ARTEN, "STUFEN": () => STUFEN, "SCHRIFT_MM": () => SCHRIFT_MM, "MASSSTAB_STANDARD": () => MASSSTAB_STANDARD, "HAT": () => HAT, "vektor3": () => vektor3, "bild": () => bild });
+__exportiere(__ns, { "normalisiere": () => normalisiere, "flaechenNormale": () => flaechenNormale, "kantenListe": () => kantenListe, "modell": () => modell, "naeherung": () => naeherung, "projektion": () => projektion, "sichtbarkeit": () => sichtbarkeit, "entfalte": () => entfalte, "netzFlaechen": () => netzFlaechen, "kantenText": () => kantenText, "raumdiagonaleLaenge": () => raumdiagonaleLaenge, "volumenUndOberflaeche": () => volumenUndOberflaeche, "zeichenplan": () => zeichenplan, "freieRichtung": () => freieRichtung, "huelle": () => huelle, "ARTEN": () => ARTEN, "MASS_FELDER": () => MASS_FELDER, "STANDARD_MASSE": () => STANDARD_MASSE, "MASS_MAX": () => MASS_MAX, "SCHRAEG": () => SCHRAEG, "STANDARD_DREH": () => STANDARD_DREH, "DREH_JE_ART": () => DREH_JE_ART, "standardDreh": () => standardDreh, "KANTEN_ARTEN": () => KANTEN_ARTEN, "STUFEN": () => STUFEN, "SCHRIFT_MM": () => SCHRIFT_MM, "MASSSTAB_STANDARD": () => MASSSTAB_STANDARD, "HAT": () => HAT, "vektor3": () => vektor3, "bild": () => bild });
 // koerper.js (Kern) – Rechenkern des Pakets Körper (F12), rein (ohne DOM), mit JavaScriptCore testbar.
 //   Körpermodelle: Würfel, Quader, dreiseitiges und sechsseitiges Prisma, quadratische Pyramide, Tetraeder
 //   (Vielflächner mit Ecken, Flächen, Kanten) sowie Zylinder, Kegel, Kegelstumpf und Kugel (Rotationskörper).
@@ -36424,6 +36460,37 @@ function streckenText(plan, a, b, text, art, kursiv = true) {
   plan.texte.push({ text, x: mx + nx * abstand, y: my + ny * abstand, art, kursiv });
 }
 
+/// Richtung (Einheitsvektor) in der Mitte der besten Lücke zwischen den Linien, die am Punkt p beginnen oder enden;
+/// aussen = Richtung weg von der Bildmitte (bevorzugt). null, wenn keine Linie am Punkt liegt.
+function freieRichtung(linien, p, aussen) {
+  const eps = 1e-6, winkel = [];
+  for (const l of linien) {
+    const pts = l.pts;
+    for (let i = 0; i < pts.length; i++) {
+      if (Math.abs(pts[i][0] - p[0]) > eps || Math.abs(pts[i][1] - p[1]) > eps) continue;
+      for (const j of [i - 1, i + 1]) {
+        if (j < 0 || j >= pts.length) continue;
+        const vx = pts[j][0] - p[0], vy = pts[j][1] - p[1];
+        if (Math.hypot(vx, vy) > eps) winkel.push(Math.atan2(vy, vx));
+      }
+    }
+  }
+  if (!winkel.length) return null;
+  winkel.sort((a, b) => a - b);
+  const wa = Math.atan2(aussen[1], aussen[0]);
+  let best = null;
+  for (let i = 0; i < winkel.length; i++) {
+    const a = winkel[i], b = i + 1 < winkel.length ? winkel[i + 1] : winkel[0] + 2 * Math.PI;
+    const luecke = b - a;
+    if (luecke < 1e-6) continue;
+    const mitte = a + luecke / 2;
+    const nachAussen = Math.cos(mitte - wa);           // 1 = genau nach außen
+    const wert = Math.min(luecke, Math.PI) + 0.35 * nachAussen;
+    if (!best || wert > best.wert) best = { wert, mitte };
+  }
+  return best ? [Math.cos(best.mitte), Math.sin(best.mitte)] : null;
+}
+
 function eckenAnzeigen(o, plan, namen, lage) {
   if (!o.ecken) return;
   let sx = 0, sy = 0;
@@ -36435,6 +36502,9 @@ function eckenAnzeigen(o, plan, namen, lage) {
     let dx = l.p[0] - cx, dy = l.p[1] - cy;
     const d = Math.hypot(dx, dy);
     if (d < 1e-6) { dx = 0; dy = -1; } else { dx /= d; dy /= d; }
+    // Name in die größte Lücke zwischen den Kanten an dieser Ecke (bevorzugt nach außen), damit er keine Kante berührt
+    const r = freieRichtung(plan.linien, l.p, [dx, dy]);
+    if (r) { dx = r[0]; dy = r[1]; }
     plan.punkte.push({ text, x: l.p[0], y: l.p[1], dx, dy, verdeckt: !l.sichtbar });
   });
 }
@@ -36794,8 +36864,8 @@ function zeichneKoerper(ctx, o, u) {
     ctx.arc(e.x, e.y, Math.max(0.55, w * 1.1), 0, Math.PI * 2);
     ctx.fill();
     const b = textBreite(e.text, SCHRIFT_MM, false, false);
-    const ab = SCHRIFT_MM * 0.55;
-    schreibeZeile(ctx, e.text, e.x + e.dx * (ab + b / 2) - b / 2, e.y + e.dy * ab * 1.15, SCHRIFT_MM, false, false, grund);
+    const ab = SCHRIFT_MM * 0.7;
+    schreibeZeile(ctx, e.text, e.x + e.dx * (ab + b / 2) - b / 2, e.y + e.dy * ab * 1.25, SCHRIFT_MM, false, false, grund);
     ctx.globalAlpha = alt;
   }
   ctx.restore();
@@ -39703,8 +39773,15 @@ async function importiereEine(datei) {
 /// alle Blätter als neue Seiten hinter der aktuellen – EIN Rückgängig-Schritt; Ansicht je Seite auf das Blatt
 function fuegeEin(blaetter, dateiname) {
   const dok = k.zustand.dok;
-  const nach = dok.seiten.findIndex((s) => s.id === k.seite().id) + 1;
+  const aktuell = k.seite();
+  // eine leere Seite (z. B. die Startseite einer neuen Tafel) ersetzt der Import, statt sie stehen zu lassen
+  const leer = !aktuell.objekte.length && !aktuell.name;
+  let nach = dok.seiten.findIndex((s) => s.id === aktuell.id) + 1;
   const { seiten, op } = importOperation(blaetter, nach, dateiname);
+  if (leer) {
+    op.ops.push({ art: 'seite_entfernen', id: aktuell.id });   // im selben Rückgängig-Schritt
+    nach -= 1;
+  }
   k.fuehreAus(op);
   for (let i = seiten.length - 1; i >= 0; i--) {
     k.geheZuSeite(nach + i);
@@ -41313,10 +41390,11 @@ function baue(k) {
   schuetzeKnoepfe(inhalt);
 
   // Eingaben → neu rechnen
-  ausdruck.addEventListener('input', aenderung);
+  // Ereignis nicht als Argument durchreichen (sonst gälte es als „nur Werte“ und neue Bauteile bekämen kein Feld)
+  ausdruck.addEventListener('input', () => aenderung());
   for (const e of [quellArt, betrag, winkel, f, bezug, mitRechenweg.eingabe, mitWerten.eingabe]) {
-    e.addEventListener('input', aenderung);
-    e.addEventListener('change', aenderung);
+    e.addEventListener('input', () => aenderung());
+    e.addEventListener('change', () => aenderung());
   }
   rw.addEventListener('toggle', () => { if (rw.open) zeigeRechenweg(); });
 
@@ -41431,6 +41509,7 @@ let geplant = false;
 let letzterAusdruck = null;
 /// nur Werte geändert (kein neuer Ausdruck): Zeilen bleiben bestehen und behalten den Fokus
 function aenderung(nurWerte = false) {
+  nurWerte = nurWerte === true;
   setzeEinheitenTexte();
   if (!nurWerte) {
     const baum = liesAusdruck(teile.ausdruck.value);

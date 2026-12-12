@@ -14,7 +14,7 @@ import { alleKacheln, kachelZeiger, vorschauSvg, GRUPPEN } from '../js/kern/vorl
 import { berechne, vorlageObjekte, VORLAGEN, standardWerte, vorlage } from '../js/kern/zeiger-vorlagen.js';
 import { spitzeVon, STANDARD_FARBE } from '../js/kern/zeiger.js';
 import { anwenden } from '../js/modell/operationen.js';
-import { mitMassstaeben } from '../js/modell/typen-zeiger.js';
+import { mitMassstaeben, textKaesten, linienVon, kaestenUeberlappen } from '../js/modell/typen-zeiger.js';
 import '../js/modell/typen-formel.js';
 import { BEREICHE } from '../js/sprachen/liste.js';
 import { vorbereiteLatex, katexOptionen, ladeKatex } from '../js/kern/formelsatz.js';
@@ -556,4 +556,47 @@ run('Vorlagen-Übersicht: Kacheln', () => {
   check(unsym.some((z) => z.name === 'I_N'), 'unsymmetrisch: Neutralleiterstrom');
   // Drehstrom 230 V: Außenleiterspannung 398,4 V mit 30° Versatz (Abnahme F8)
   near(stern.find((z) => z.name === 'U_12').betrag, 398.3717, 1e-6, 'U_12 = 398,4 V');
+});
+
+// ---------- keine Kollision von Text mit Text, Zeigerschäften oder Pfeilspitzen ----------
+
+/// schneidet die Strecke a–b das Rechteck k? (einfaches Abtasten genügt für den Test)
+function streckeTrifft(a, b, k) {
+  for (let i = 0; i <= 40; i++) {
+    const x = a[0] + (b[0] - a[0]) * i / 40, y = a[1] + (b[1] - a[1]) * i / 40;
+    if (x > k[0] && x < k[2] && y > k[1] && y < k[3]) return true;
+  }
+  return false;
+}
+
+function kollisionen(objekte, ms) {
+  const kaesten = textKaesten(objekte, ms).filter((t) => t.art !== 'legende');
+  const linien = linienVon(objekte, ms);
+  const spitzen = objekte.filter((o) => o.typ === 'zeiger').map((o) => { const s = spitzeVon(o, ms); return { id: o.id, k: [s[0] - 1.2, s[1] - 1.2, s[0] + 1.2, s[1] + 1.2] }; });
+  const fehler = [];
+  for (let i = 0; i < kaesten.length; i++) {
+    for (let j = i + 1; j < kaesten.length; j++) if (kaestenUeberlappen(kaesten[i].k, kaesten[j].k)) fehler.push(`Text ${kaesten[i].id}/${kaesten[j].id}`);
+    for (const [a, b, id] of linien) if (id !== kaesten[i].id && streckeTrifft(a, b, kaesten[i].k)) fehler.push(`Text ${kaesten[i].id} auf Linie ${id}`);
+    for (const s of spitzen) if (s.id !== kaesten[i].id && kaestenUeberlappen(s.k, kaesten[i].k)) fehler.push(`Text ${kaesten[i].id} auf Spitze ${s.id}`);
+  }
+  return fehler;
+}
+
+run('Schaltung: Beschriftungen kollidieren nicht (auch bei φ ≈ 0)', () => {
+  const XL = 2 * Math.PI * 50 * 0.5, XC = 1 / (2 * Math.PI * 50 * 20e-6);
+  const faelle = [
+    ['R1 + L1 + C1', bt(100, XL, XC)],
+    ['R1 + L1 + C1', bt(100, 150, 50)],
+    ['R1 + L1 + C1', bt(100, 100, 100)],
+    ['R1 + L1', bt(100, 94.25)],
+    ['R1 + C1', bt(100, undefined, 60)],
+    ['R1 || L1 || C1', bt(100, 150, 50)],
+    ['R1 + (L1 || C1)', bt(47, 150, 170)],
+    ['(R1 + L1) || C1', bt(30, 80, 120)],
+  ];
+  for (const [a, b] of faelle) {
+    const { objekte, massstaebe } = diagrammObjekte(rechne(def(a, b)));
+    const f = kollisionen(objekte, massstaebe);
+    check(f.length === 0, `${a} (${Object.values(b).map((x) => Math.round(x.wert)).join('/')}): ${f.length ? f.slice(0, 3).join('; ') : 'frei'}`);
+  }
 });

@@ -312,10 +312,10 @@ test('Schaltung eingeben: Sprachwechsel französisch und englisch', async ({ pag
   const fehler = sammleFehler(page);
   await oeffne(page, '?lang=de');
   await page.evaluate(async () => { const m = await import(new URL('js/i18n.js', document.baseURI).href); m.setzeSprache('en'); });
-  await oeffneVorlagenFenster(page).catch(() => {});
-  await page.evaluate(async () => { const { k } = await import(new URL('js/app.js', document.baseURI).href); k.melde('vorlagen-fenster'); });
+  // genau einmal öffnen (das Ereignis schaltet das Fenster um)
   const f = page.locator('.fenster-vorlagen');
-  if (!(await f.isVisible())) await page.evaluate(async () => { const { k } = await import(new URL('js/app.js', document.baseURI).href); k.melde('vorlagen-fenster'); });
+  await page.evaluate(async () => { const { k } = await import(new URL('js/app.js', document.baseURI).href); k.melde('vorlagen-fenster'); });
+  await expect(f).toBeVisible();
   await expect(f).toContainText('Impedance triangle');
   await page.evaluate(async () => { const m = await import(new URL('js/i18n.js', document.baseURI).href); m.setzeSprache('fr'); });
   await expect(f).toContainText('Triangle des impédances');
@@ -339,5 +339,23 @@ test('Schaltung eingeben: schmaler Bildschirm (Blatt von unten), Tafel danach', 
   await page.waitForTimeout(300);
   await foto(page, 'tafel-schmal', info);
   expect(farbenGueltig(await objekte(page))).toBe(true);
+  expect(fehler).toEqual([]);
+});
+
+test('Schaltung eingeben: von Hand getippte neue Bauteile bekommen ein Wertefeld', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await oeffneVorlagenFenster(page);
+  await kachel(page, 'schaltung').click();
+  // R2 und L2 gibt es vorher nicht: die Felder müssen beim Tippen entstehen
+  await tippeSchaltung(page, '(R1 + R2) || L2', { R1: ['10', 'Ω'], R2: ['20', 'Ω'], L2: ['30', 'Ω'] });
+  await expect(page.locator('.fenster-schaltung input[name="wert-R2"]')).toHaveValue('20');
+  await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
+  // Einfügen ist asynchron (Formelsatz des Rechenwegs): auf die Zeiger warten
+  await expect.poll(async () => (await objekte(page)).filter((x) => x.typ === 'zeiger').length).toBeGreaterThan(0);
+  const o = await objekte(page);
+  // Z = (30 · j30) / (30 + j30) = 15 + j15 Ω → I = 230 V / 21,213 Ω = 10,842 A
+  expect(o.find((x) => x.typ === 'zeiger' && x.name === 'I').betrag).toBeCloseTo(10.842, 2);
+  expect(farbenGueltig(o)).toBe(true);
   expect(fehler).toEqual([]);
 });

@@ -230,6 +230,8 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
   const fest = opt.fest || [];
   const linien = linienVon(objekte.concat(fest), ms);
   const belegt = textKaesten(fest, ms).map((t) => t.k);
+  // Pfeilspitzen sind Hindernisse wie die Schäfte (Kasten um die Spitze)
+  const spitzen = objekte.concat(fest).filter((o) => o.typ === 'zeiger').map((o) => { const s = spitzeVon(o, ms); return [o.id, [s[0] - 1.6, s[1] - 1.6, s[0] + 1.6, s[1] + 1.6]]; });
   // Schwerpunkt aller Endpunkte
   let cx = 0, cy = 0, n = 0;
   for (const o of zeiger) { const s = spitzeVon(o, ms); cx += o.ursprung[0] + s[0]; cy += o.ursprung[1] + s[1]; n += 2; }
@@ -241,6 +243,7 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
       const r = id === eigen ? 0.2 : 1.1;
       if (streckeImKasten(a, b, [k[0] - r, k[1] - r, k[2] + r, k[3] + r])) z += id === eigen ? 3 : 4;
     }
+    for (const [id, s] of spitzen) if (id !== eigen && kaestenUeberlappen(k, s)) z += 4;
     return z;
   };
   for (const o of zeiger) {
@@ -278,9 +281,15 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
     const a = beschriftungsOrt(o);
     const m0 = beschriftungsKasten(o);
     let best = null;
+    // Lagen auf dem Bogen; bei kleinem Bogen (φ ≈ 0) zusätzlich feste Winkel daneben, sonst lägen alle Kandidaten
+    // auf der Linie der Zeiger und ihrer Spitzen
+    const spanne = o.ende - o.start, mitteW = (o.start + o.ende) / 2;
+    const lagen = [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95, -0.15, 1.15, -0.35, 1.35].map((f) => ({ w: o.start + spanne * f, abseits: f < 0 || f > 1 ? 15 : 0, f }));
+    if (Math.abs(spanne) < 0.6) {
+      for (const g of [12, 20, 30, 45, 60, 80, 100, 135, 180]) for (const s of [1, -1]) lagen.push({ w: mitteW + s * g * Math.PI / 180, abseits: 15 + g / 6, f: 0.5 });
+    }
     for (const extra of [0, 2, 4, 7, 11, 16, 22, -1]) {
-      for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95, -0.15, 1.15, -0.35, 1.35]) {
-        const w = o.start + (o.ende - o.start) * f;
+      for (const { w, abseits, f } of lagen) {
         const c = Math.cos(w), sn = -Math.sin(w);
         const halb = Math.abs(c) * m0.b / 2 + Math.abs(sn) * m0.h / 2;
         // extra < 0: innerhalb des Bogens
@@ -288,7 +297,7 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
         if (d < 0) continue;
         const x = o.mitte[0] + c * d, y = o.mitte[1] + sn * d;
         const k = [x - m0.b / 2, y - m0.h / 2, x + m0.b / 2, y + m0.h / 2];
-        const wert = kosten(k, null) * 100 + Math.abs(extra) * 2 + (extra < 0 ? 30 : 0) + Math.abs(f - 0.5) * 6 + (f < 0 || f > 1 ? 15 : 0);
+        const wert = kosten(k, null) * 100 + Math.abs(extra) * 2 + (extra < 0 ? 30 : 0) + Math.abs(f - 0.5) * 6 + abseits;
         if (!best || wert < best.wert) best = { wert, x, y, k };
       }
     }
