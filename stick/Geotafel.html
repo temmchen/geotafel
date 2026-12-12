@@ -5071,26 +5071,36 @@ __def["js/eingabe/geisterklick.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "schuetzeKnoepfe": () => schuetzeKnoepfe });
 // geisterklick.js – Schutz vor dem „Geisterklick“: Nach einem Tipp mit dem Finger schickt der Browser einen Klick
-// hinterher (an dieselbe Stelle). Geht dort inzwischen ein Eingabefenster auf, träfe dieser Klick einen seiner Knöpfe
-// (Baustein einfügen, OK, Abbrechen …). Darum zählt kurz nach dem Öffnen ein Klick auf einen Knopf nur, wenn auf
-// genau diesem Knopf ein eigener pointerdown lag. Tastatur-Klicks (detail 0, auch Enter im Formular, das den
-// Absende-Knopf klickt) gelten immer. Ein verworfener Klick auf einen Absende-Knopf schickt das Formular nicht ab.
+// hinterher (an dieselbe Stelle). Geht dort inzwischen ein Eingabefenster auf, träfe dieser Klick eines seiner
+// Steuerelemente (Knopf, Schalter, Auswahlfeld, Beschriftung eines Schalters …). Darum zählt kurz nach dem Öffnen ein
+// Klick auf ein Steuerelement nur, wenn auf genau diesem Element (bzw. seiner Beschriftung) ein eigener pointerdown
+// lag. Tastatur-Klicks (detail 0, auch Enter im Formular, das den Absende-Knopf klickt) gelten immer. Ein verworfener
+// Klick schickt kein Formular ab und schaltet keinen Schalter um.
 //   schuetzeKnoepfe(wurzel, ms = 600) → { geoeffnet() }  – geoeffnet() bei jedem erneuten Öffnen aufrufen
 //   (bei Fenstern, die einmal gebaut und wiederverwendet werden); beim Anlegen gilt das Fenster als eben geöffnet.
 
-const KNOPF = 'button, input[type="submit"], input[type="button"], input[type="reset"]';
+const STEUER = 'button, label, input, select, textarea, [role="button"], [role="switch"], [role="tab"], [role="radio"], '
+  + '[role="checkbox"], [role="option"], [role="menuitem"]';
+
+/// gehören Druck und Klick zum selben Steuerelement (auch Beschriftung ↔ Feld)?
+function gleich(druck, ziel) {
+  if (!druck || !ziel) return false;
+  if (druck === ziel || druck.contains(ziel) || ziel.contains(druck)) return true;
+  return druck.control === ziel || ziel.control === druck;
+}
 
 function schuetzeKnoepfe(wurzel, ms = 600) {
   let offenSeit = performance.now();
-  let druckAuf = null;      // Knopf mit eigenem pointerdown seit dem Öffnen
-  wurzel.addEventListener('pointerdown', (e) => { druckAuf = e.target.closest ? e.target.closest(KNOPF) : null; }, true);
+  let druckAuf = null;      // Steuerelement mit eigenem pointerdown seit dem Öffnen
+  wurzel.addEventListener('pointerdown', (e) => { druckAuf = e.target.closest ? e.target.closest(STEUER) : null; }, true);
   wurzel.addEventListener('click', (e) => {
-    const b = e.target.closest ? e.target.closest(KNOPF) : null;
+    const b = e.target.closest ? e.target.closest(STEUER) : null;
     if (!b || e.detail === 0) return;
-    const eigen = b === druckAuf;
-    druckAuf = null;
+    const eigen = gleich(druckAuf, b);
+    // eine Beschriftung leitet ihren Klick an das Feld weiter – der Druck gilt dann auch für diesen zweiten Klick
+    if (!(eigen && b.tagName === 'LABEL')) druckAuf = null;
     if (!eigen && performance.now() - offenSeit < ms) {
-      e.preventDefault();             // verhindert auch das Absenden über einen submit-Knopf
+      e.preventDefault();             // verhindert Absenden, Umschalten und das Weiterleiten einer Beschriftung
       e.stopImmediatePropagation();
     }
   }, true);
@@ -8077,7 +8087,7 @@ __def["js/oberflaeche/fenster.js"] = function (__ns, __hole) {
 __exportiere(__ns, { "fenster": () => fenster, "vorderstesFenster": () => vorderstesFenster });
 // fenster.js – schwebende Fenster über der Tafel: verschieben, einklappen, Größe ziehen, an den Rand andocken.
 // fenster({ id, titel (Sprachschlüssel), inhalt (Element oder HTML), breite?, hoehe?, klasse? })
-//   → { el, inhalt, oeffnen(), schliessen(), umschalten(), offen }
+//   → { el, inhalt, oeffnen({ fokus? }), schliessen(), umschalten(), setzeLage(x, y), groesse, offen }
 // Lage, Größe, eingeklappt, angedockt und offen werden je id in localStorage ('geotafel.fenster') gemerkt.
 // Unter 600 px Breite erscheint das Fenster als Blatt von unten über die volle Breite.
 const { t } = __hole('js/i18n.js');
@@ -8186,7 +8196,8 @@ function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse = '' }) 
     el,
     inhalt: innen,
     get offen() { return !el.hidden; },
-    oeffnen() {
+    /// opt.fokus = false: den Fokus nicht ins Fenster setzen (geöffnet durch einen Tipp auf der Tafel)
+    oeffnen(opt = {}) {
       if (!el.hidden) { nachVorne(); return; }
       vorherFokus = document.activeElement;
       el.hidden = false;
@@ -8195,6 +8206,7 @@ function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse = '' }) 
       stapel.push(f);
       nachVorne();
       anwenden();
+      if (opt.fokus === false) return;
       requestAnimationFrame(() => {
         const ziel = innen.querySelector(FOKUSSIERBAR) || el;
         try { ziel.focus({ preventScroll: true }); } catch (e) { ziel.focus(); }
@@ -8216,6 +8228,9 @@ function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse = '' }) 
       }
     },
     umschalten() { if (el.hidden) f.oeffnen(); else f.schliessen(); },
+    /// Lage (links oben, Pixel in #app) setzen, z. B. neben den bearbeiteten Objekten; angedockt/Blatt: ohne Wirkung
+    setzeLage(x, y) { if (lage.dock || schmal()) return; lage.x = x; lage.y = y; anwenden(); sichern(); },
+    get groesse() { const r = el.getBoundingClientRect(); return [r.width, r.height]; },
     _anwenden: () => { if (!el.hidden) anwenden(); },
     _texte: texte,
   };
@@ -13382,6 +13397,299 @@ function normRad(x) {
 }
 };
 
+// ── js/kern/vektor.js ──
+__def["js/kern/vektor.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einheitMm": () => einheitMm, "verschiebung": () => verschiebung, "laengeMm": () => laengeMm, "komponenten": () => komponenten, "betrag": () => betrag, "richtung": () => richtung, "ausKomponenten": () => ausKomponenten, "ausPolar": () => ausPolar, "summe": () => summe, "linearkombination": () => linearkombination, "skalarprodukt": () => skalarprodukt, "winkelZwischen": () => winkelZwischen, "normale": () => normale, "zerlege": () => zerlege, "schiefeEbene": () => schiefeEbene, "repraesentant": () => repraesentant, "verschobenExakt": () => verschobenExakt, "summeKopfAnFuss": () => summeKopfAnFuss, "summeParallelogramm": () => summeParallelogramm, "differenz": () => differenz, "resultierende": () => resultierende, "zwischenstand": () => zwischenstand, "versatzDaneben": () => versatzDaneben, "naechsterName": () => naechsterName, "zerlegeName": () => zerlegeName, "nameLatex": () => nameLatex, "ergebnisName": () => ergebnisName, "SPITZEN": () => SPITZEN, "ANZEIGEN": () => ANZEIGEN, "KRAFT_MASSSTAB": () => KRAFT_MASSSTAB, "plus": () => plus, "minus": () => minus, "mal": () => mal, "gleicherPunkt": () => gleich });
+// vektor.js – Rechenkern der Vektoren (rein, ohne DOM, mit JavaScriptCore testbar).
+// Welt in mm, y nach unten. Komponenten für die Anzeige in Einheiten des Rasters mit y nach OBEN
+// (1 Einheit = Rasterweite der Seite, siehe einheitMm); Winkel in Bogenmaß, mathematisch positiv wie am Bildschirm
+// gesehen: Richtung (dx, dy) hat den Winkel atan2(−dy, dx).
+//   vektor { von: [x, y], bis: [x, y], d?: [dx, dy] (gespeicherte Verschiebung, siehe verschiebung), name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
+//            massstab?: { mm, wert, einheit }, verknuepft?, spitze?: 'pfeil' | 'offen' | 'gross', stil }
+// Alle Operationen arbeiten mit der Verschiebung d = bis − von (mm) und liefern neue Objekte bzw. Punkte; die
+// Werkzeuge machen daraus EINE Operation. Bei Rasterkoordinaten sind alle Ergebnisse exakt (ganze Vielfache der
+// Rasterweite, keine Rundung).
+
+const SPITZEN = ['pfeil', 'offen', 'gross'];
+const ANZEIGEN = ['spalte', 'betrag', 'winkel', 'komponenten', 'ortsvektor'];
+const KRAFT_MASSSTAB = { mm: 10, wert: 10, einheit: 'N' };   // 1 cm ≙ 10 N
+const NAMEN = 'abcdefghijklmnopqrstuvwxyz';
+const TAU = Math.PI * 2;
+
+/// Länge einer Einheit (mm) auf dem Papier der Seite: Rasterweite (Karo und Punkte 5 mm, sonst 10 mm)
+function einheitMm(papier) {
+  return papier === 'karo5' || papier === 'punkte' ? 5 : 10;
+}
+
+/// Verschiebung d = bis − von in mm (Bildschirmrichtung, y nach unten). Ein gespeichertes Feld `d` (beim
+/// Parallelverschieben und bei verknüpften Änderungen gesetzt) ist maßgeblich, solange es bis auf die Rundung der
+/// Gleitkommarechnung mit bis − von übereinstimmt: so bleiben Komponenten, Betrag und Winkel beim Verschieben auch
+/// bei freien Koordinaten bitgenau erhalten. Weicht es ab (anderes Werkzeug hat von/bis geändert), gilt bis − von.
+function verschiebung(o) {
+  const dx = o.bis[0] - o.von[0], dy = o.bis[1] - o.von[1];
+  const d = o.d;
+  if (Array.isArray(d) && d.length === 2 && Number.isFinite(d[0]) && Number.isFinite(d[1])
+    && Math.abs(d[0] - dx) <= GENAU * Math.max(1, Math.abs(d[0])) && Math.abs(d[1] - dy) <= GENAU * Math.max(1, Math.abs(d[1]))) {
+    return [d[0], d[1]];
+  }
+  return [dx, dy];
+}
+const GENAU = 1e-9;
+
+/// Länge in mm
+function laengeMm(o) {
+  const d = verschiebung(o);
+  return Math.hypot(d[0], d[1]);
+}
+
+/// Komponenten in Einheiten, y nach oben: [a_x, a_y]. Mit Maßstab in dessen Einheit (z. B. N).
+function komponenten(o, einheit = 10) {
+  const d = verschiebung(o);
+  if (o.massstab && o.massstab.mm > 0) {
+    const f = o.massstab.wert / o.massstab.mm;
+    return [d[0] * f, -d[1] * f].map(ohneMinusNull);
+  }
+  return [d[0] / einheit, -d[1] / einheit].map(ohneMinusNull);
+}
+
+/// Betrag in Einheiten (bzw. in der Einheit des Maßstabs)
+function betrag(o, einheit = 10) {
+  const [x, y] = komponenten(o, einheit);
+  return Math.hypot(x, y);
+}
+
+/// Richtungswinkel (Bogenmaß, 0 … 2π) gegen die positive x-Achse
+function richtung(o) {
+  const d = verschiebung(o);
+  if (d[0] === 0 && d[1] === 0) return 0;
+  const w = Math.atan2(-d[1], d[0]);
+  return w < 0 ? w + TAU : w;
+}
+
+const ohneMinusNull = (v) => (Object.is(v, -0) ? 0 : v);
+
+/// Verschiebung (mm) aus Komponenten in Einheiten (y nach oben)
+function ausKomponenten(komp, einheit = 10, massstab = null) {
+  const f = massstab && massstab.mm > 0 ? massstab.mm / massstab.wert : einheit;
+  return [ohneMinusNull(komp[0] * f), ohneMinusNull(-komp[1] * f)];
+}
+
+/// Verschiebung (mm) aus Betrag (Einheiten) und Richtungswinkel (Bogenmaß)
+function ausPolar(b, w, einheit = 10, massstab = null) {
+  return ausKomponenten([b * Math.cos(w), b * Math.sin(w)], einheit, massstab);
+}
+
+// ---------- Rechnen mit Verschiebungen (mm) ----------
+
+const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const mal = (k, a) => [ohneMinusNull(k * a[0]), ohneMinusNull(k * a[1])];
+
+/// Summe beliebig vieler Verschiebungen
+function summe(liste) {
+  let s = [0, 0];
+  for (const d of liste) s = plus(s, d);
+  return s;
+}
+
+/// Linearkombination Σ kᵢ · dᵢ aus [[k, d], …]
+function linearkombination(paare) {
+  return summe(paare.map(([k, d]) => mal(k, d)));
+}
+
+/// Skalarprodukt zweier Vektoren in Einheiten² (bzw. Einheit des Maßstabs²)
+function skalarprodukt(a, b, einheit = 10) {
+  const p = komponenten(a, einheit), q = komponenten(b, einheit);
+  return p[0] * q[0] + p[1] * q[1];
+}
+
+/// Winkel zwischen zwei Vektoren (Bogenmaß, 0 … π); NaN, wenn einer die Länge 0 hat
+function winkelZwischen(a, b) {
+  const p = verschiebung(a), q = verschiebung(b);
+  const lp = Math.hypot(p[0], p[1]), lq = Math.hypot(q[0], q[1]);
+  if (!(lp > 0) || !(lq > 0)) return NaN;
+  // atan2 aus Kreuz- und Skalarprodukt: genauer als acos bei kleinen Winkeln
+  return Math.abs(Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]));
+}
+
+/// Normalenvektor: um +90° gedreht (mathematisch positiv, am Bildschirm nach links), gleiche Länge
+function normale(d) {
+  return [ohneMinusNull(d[1]), ohneMinusNull(-d[0])];
+}
+
+/// zerlegt d in Anteile längs der Richtungen u und v (Winkel in Bogenmaß): [d_u, d_v] mit d = d_u + d_v;
+/// null, wenn u und v parallel sind
+function zerlege(d, wu, wv) {
+  const u = [Math.cos(wu), -Math.sin(wu)], v = [Math.cos(wv), -Math.sin(wv)];
+  const det = u[0] * v[1] - u[1] * v[0];
+  if (Math.abs(det) < 1e-12) return null;
+  const a = (d[0] * v[1] - d[1] * v[0]) / det;
+  const b = (u[0] * d[1] - u[1] * d[0]) / det;
+  return [mal(a, u), mal(b, v)];
+}
+
+/// Kraftzerlegung an der schiefen Ebene mit Neigungswinkel alpha (Bogenmaß): Hangabtrieb (parallel zur Ebene,
+/// hangabwärts nach rechts) und Normalanteil (senkrecht in die Ebene). Ergebnis { hang, normal, ebene } mit
+/// ebene = Richtungswinkel der Ebene (hangabwärts)
+function schiefeEbene(d, alpha) {
+  const ebene = -alpha;                      // hangabwärts nach rechts
+  const z = zerlege(d, ebene, ebene - Math.PI / 2);
+  return { hang: z[0], normal: z[1], ebene };
+}
+
+// ---------- neue Vektoren aus Operationen ----------
+
+/// Repräsentant mit Fuß in p und Verschiebung d; d wird mitgespeichert, damit die Komponenten bitgenau bleiben
+function repraesentant(p, d) {
+  return { von: [p[0], p[1]], bis: [p[0] + d[0], p[1] + d[1]], d: [d[0], d[1]] };
+}
+
+/// Felder, die einen Vektor um (dx|dy) verschieben, ohne seine Komponenten auch nur um eine Stelle zu ändern
+function verschobenExakt(o, dx, dy) {
+  const d = verschiebung(o);
+  const von = [o.von[0] + dx, o.von[1] + dy];
+  return { von, bis: [von[0] + d[0], von[1] + d[1]], d };
+}
+
+const gleich = (p, q, tol = 1e-9) => Math.abs(p[0] - q[0]) <= tol && Math.abs(p[1] - q[1]) <= tol;
+
+
+/// Summe a + b Kopf an Fuß: b' am Kopf von a, Ergebnis vom Fuß von a zum Kopf von b'
+function summeKopfAnFuss(a, b) {
+  const db = verschiebung(b);
+  const kopie = repraesentant(a.bis, db);
+  return { hilfen: [kopie], ergebnis: { von: a.von.slice(), bis: kopie.bis.slice() } };
+}
+
+/// Summe a + b als Parallelogramm am Fuß von a: b' (falls nötig) am Fuß von a, gestrichelte Gegenseiten a'' und
+/// b'', Ergebnis = Diagonale
+function summeParallelogramm(a, b) {
+  const da = verschiebung(a), db = verschiebung(b);
+  const hilfen = [];
+  const b1 = gleich(a.von, b.von) ? null : repraesentant(a.von, db);
+  if (b1) hilfen.push(b1);
+  const kopfB = plus(a.von, db);
+  hilfen.push(repraesentant(kopfB, da), repraesentant(a.bis, db));
+  return { hilfen, gegenseiten: b1 ? [1, 2] : [0, 1], ergebnis: { von: a.von.slice(), bis: plus(a.bis, db) } };
+}
+
+/// Differenz a − b: bei gemeinsamem Fuß vom Kopf von b zum Kopf von a, sonst −b' am Kopf von a
+function differenz(a, b) {
+  const da = verschiebung(a), db = verschiebung(b);
+  if (gleich(a.von, b.von)) return { hilfen: [], ergebnis: { von: b.bis.slice(), bis: a.bis.slice() } };
+  const gegen = repraesentant(a.bis, mal(-1, db));
+  return { hilfen: [gegen], ergebnis: { von: a.von.slice(), bis: plus(a.von, minus(da, db)) } };
+}
+
+/// Resultierende mehrerer Vektoren als Kette Kopf an Fuß ab dem Fuß des ersten
+function resultierende(liste) {
+  if (!liste.length) return null;
+  const hilfen = [];
+  let p = liste[0].bis.slice();
+  for (let i = 1; i < liste.length; i++) {
+    const r = repraesentant(p, verschiebung(liste[i]));
+    hilfen.push(r);
+    p = r.bis;
+  }
+  return { hilfen, ergebnis: { von: liste[0].von.slice(), bis: p.slice() } };
+}
+
+/// Zwischenstand der Animation „b wandert an den Kopf von a“ (t = 0 … 1, sanft beschleunigt)
+function zwischenstand(start, ziel, t) {
+  const s = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  return [start[0] + (ziel[0] - start[0]) * s, start[1] + (ziel[1] - start[1]) * s];
+}
+
+/// Versatz für einen neuen Repräsentanten neben o: zwei Einheiten senkrecht zum Vektor (links), auf das Raster
+/// gerundet (bei Rasterkoordinaten bleiben dann alle Werte exakt)
+function versatzDaneben(o, einheit = 10, schritte = 2) {
+  const d = verschiebung(o);
+  const l = Math.hypot(d[0], d[1]);
+  if (!(l > 0)) return [schritte * einheit, 0];
+  const n = [d[1] / l, -d[0] / l];
+  const x = Math.round(n[0] * schritte) * einheit, y = Math.round(n[1] * schritte) * einheit;
+  return x === 0 && y === 0 ? [0, -schritte * einheit] : [ohneMinusNull(x), ohneMinusNull(y)];
+}
+
+// ---------- Namen ----------
+
+/// nächster freier Name auf der Seite: a, b, c … (bei Kräften F_1, F_2 …)
+function naechsterName(objekte, kraft = false) {
+  const belegt = new Set();
+  for (const o of objekte || []) if ((o.typ === 'vektor' || o.typ === 'zeiger') && o.name) belegt.add(o.name);
+  if (kraft) {
+    for (let i = 1; ; i++) if (!belegt.has('F_' + i)) return 'F_' + i;
+  }
+  for (const c of NAMEN) if (!belegt.has(c)) return c;
+  for (let i = 1; ; i++) if (!belegt.has('a_' + i)) return 'a_' + i;
+}
+
+/// zerlegt einen Namen in Stücke zum Setzen: [{ text, pfeil, index? }]. Jede Buchstabenfolge bekommt einen Pfeil
+/// (a → a⃗, AB → Pfeil über AB), ein Index mit „_“ hängt daran (F_1, F_R); Zahlen, Rechenzeichen und Leerzeichen
+/// bleiben ohne Pfeil („2a+b“ → 2·a⃗ + b⃗). Rechenzeichen werden typografisch gesetzt (− statt -).
+function zerlegeName(name) {
+  const s = String(name || '');
+  const erg = [];
+  let i = 0;
+  const buchstabe = (c) => /[A-Za-zÄÖÜäöüßα-ωΑ-Ω]/.test(c);
+  while (i < s.length) {
+    const c = s[i];
+    if (buchstabe(c)) {
+      let j = i;
+      while (j < s.length && buchstabe(s[j])) j++;
+      const stueck = { text: s.slice(i, j), pfeil: true };
+      if (s[j] === '_') {
+        let e = j + 1;
+        if (s[e] === '{') { const z = s.indexOf('}', e); e = z < 0 ? s.length : z; stueck.index = s.slice(j + 2, e); j = Math.min(s.length, e + 1); } else {
+          while (e < s.length && /[A-Za-z0-9]/.test(s[e])) e++;
+          stueck.index = s.slice(j + 1, e);
+          j = e;
+        }
+      }
+      erg.push(stueck);
+      i = j;
+    } else {
+      let j = i;
+      while (j < s.length && !buchstabe(s[j])) j++;
+      const t = s.slice(i, j).replace(/-/g, '−').replace(/\*/g, '·');
+      erg.push({ text: t, pfeil: false });
+      i = j;
+    }
+  }
+  return erg;
+}
+
+/// Name als LaTeX für eine Formel: „F_R“ → \vec{F}_{R}, „2a-b“ → 2\vec{a}-\vec{b}, „AB“ → \overrightarrow{AB}
+function nameLatex(name) {
+  return zerlegeName(name).map((st) => {
+    if (!st.pfeil) return st.text.replace(/−/g, '-').replace(/·/g, '\\cdot ');
+    const kern = st.text.length > 1 ? `\\overrightarrow{${st.text}}` : `\\vec{${st.text}}`;
+    return st.index ? `${kern}_{${st.index}}` : kern;
+  }).join('');
+}
+
+/// Name eines Ergebnisses: Summe „a+b“, Differenz „a-b“, Gegenvektor „-a“, Vielfaches „2a“, Linearkombination
+/// „2a+3b“; zahlText formatiert die Faktoren (Dezimalkomma je Sprache)
+function ergebnisName(art, namen, faktoren = [], zahlText = String) {
+  const n = namen.map((x) => (zerlegeName(x).filter((s) => s.pfeil).length > 1 ? `(${x})` : x));
+  const faktor = (k, name, erster) => {
+    if (k === 1) return (erster ? '' : '+') + name;
+    if (k === -1) return '-' + name;
+    const z = zahlText(Math.abs(k));
+    return (k < 0 ? '-' : erster ? '' : '+') + z + name;
+  };
+  switch (art) {
+    case 'summe': return n.join('+');
+    case 'differenz': return `${n[0]}-${n[1]}`;
+    case 'gegen': return '-' + n[0];
+    case 'vielfach': return faktor(faktoren[0], n[0], true);
+    case 'linear': return n.map((x, i) => faktor(faktoren[i], x, i === 0)).join('');
+    default: return n[0] || '';
+  }
+}
+};
+
 // ── js/kern/verknuepfung.js ──
 __def["js/kern/verknuepfung.js"] = function (__ns, __hole) {
 'use strict';
@@ -13394,7 +13702,7 @@ __exportiere(__ns, { "registriereVerknuepfbar": () => registriereVerknuepfbar, "
 //
 // Was „Komponenten“ sind, legt der Typ fest:
 //   registriereVerknuepfbar(typ, {
-//     komponenten(o)        → Zahlenliste (Vektor: [dx, dy] = bis − von in mm; Zeiger: [betrag, winkel])
+//     komponenten(o)        → Zahlenliste (Vektor: [dx, dy] = gespeichertes d bzw. bis − von in mm; Zeiger: [betrag, winkel])
 //     mitKomponenten(o, k)  → Felder für eine Operation „aendern“, die o diese Komponenten gibt und seinen Ort
 //                             (Vektor: Fuß `von`; Zeiger: `ursprung`) behält
 //   })
@@ -13413,6 +13721,7 @@ __exportiere(__ns, { "registriereVerknuepfbar": () => registriereVerknuepfbar, "
 //   neueVerknuepfung()             → frische Kennung einer Gruppe
 //   gleicheKomponenten(a, b)       → true, wenn beide Komponentenlisten exakt gleich sind
 const { neueId, klon } = __hole('js/modell/objekte.js');
+const { verschiebung } = __hole('js/kern/vektor.js');
 
 const arten = new Map();
 
@@ -13425,8 +13734,9 @@ function istVerknuepfbar(o) {
 }
 
 registriereVerknuepfbar('vektor', {
-  komponenten: (o) => [o.bis[0] - o.von[0], o.bis[1] - o.von[1]],
-  mitKomponenten: (o, k) => ({ bis: [o.von[0] + k[0], o.von[1] + k[1]] }),
+  // Komponenten = gespeicherte Verschiebung d bzw. bis − von; d wird mitgeschrieben (bitgenau)
+  komponenten: (o) => verschiebung(o),
+  mitKomponenten: (o, k) => ({ bis: [o.von[0] + k[0], o.von[1] + k[1]], d: [k[0], k[1]] }),
 });
 
 registriereVerknuepfbar('zeiger', {
@@ -13517,7 +13827,7 @@ function ergaenzeVerknuepfung(seite, op) {
 // ── js/kern/zeiger.js ──
 __def["js/kern/zeiger.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "neuerZeiger": () => neuerZeiger, "massstabVon": () => massstabVon, "laengeMm": () => laengeMm, "spitzeVon": () => spitzeVon, "ausSpitze": () => ausSpitze, "komplexVon": () => komplexVon, "ausKomplex": () => ausKomplex, "scheitelwert": () => scheitelwert, "effektivwert": () => effektivwert, "momentanwert": () => momentanwert, "gedreht": () => gedreht, "phasenwinkel": () => phasenwinkel, "wertUmschalten": () => wertUmschalten, "stellenFuer": () => stellenFuer, "formatZahl": () => formatZahl, "formatBetrag": () => formatBetrag, "formatWinkel": () => formatWinkel, "formatTeile": () => formatTeile, "formatText": () => formatText, "liesName": () => liesName, "aendereZeigerOps": () => aendereZeigerOps, "parallelKopie": () => parallelKopie, "parallelVerschiebenOps": () => parallelVerschiebenOps, "kopfAnFuss": () => kopfAnFuss, "additionObjekte": () => additionObjekte, "phasenObjekte": () => phasenObjekte, "bezugOps": () => bezugOps, "massstabVorschlag": () => massstabVorschlag, "ebeneObjekte": () => ebeneObjekte, "legendenZeilen": () => legendenZeilen, "freierName": () => freierName, "WURZEL2": () => WURZEL2, "GROESSEN": () => GROESSEN, "STANDARD_EINHEIT": () => STANDARD_EINHEIT, "STANDARD_MASSSTAB": () => STANDARD_MASSSTAB, "STANDARD_FARBE": () => STANDARD_FARBE, "STANDARD_SPITZE": () => STANDARD_SPITZE, "STANDARD_NAME": () => STANDARD_NAME, "SPITZEN": () => SPITZEN, "ANZEIGEN": () => ANZEIGEN, "ZEIGER_STAERKE": () => ZEIGER_STAERKE, "GETEILTE_FELDER": () => GETEILTE_FELDER });
+__exportiere(__ns, { "neuerZeiger": () => neuerZeiger, "massstabVon": () => massstabVon, "laengeMm": () => laengeMm, "spitzeVon": () => spitzeVon, "ausSpitze": () => ausSpitze, "komplexVon": () => komplexVon, "ausKomplex": () => ausKomplex, "scheitelwert": () => scheitelwert, "effektivwert": () => effektivwert, "momentanwert": () => momentanwert, "gedreht": () => gedreht, "phasenwinkel": () => phasenwinkel, "wertUmschalten": () => wertUmschalten, "stellenFuer": () => stellenFuer, "formatZahl": () => formatZahl, "formatBetrag": () => formatBetrag, "formatWinkel": () => formatWinkel, "formatTeile": () => formatTeile, "formatText": () => formatText, "liesName": () => liesName, "aendereZeigerOps": () => aendereZeigerOps, "parallelKopie": () => parallelKopie, "parallelVerschiebenOps": () => parallelVerschiebenOps, "kopfAnFuss": () => kopfAnFuss, "additionObjekte": () => additionObjekte, "phasenObjekte": () => phasenObjekte, "diagrammVon": () => diagrammVon, "bezugOps": () => bezugOps, "massstabVorschlag": () => massstabVorschlag, "ebeneObjekte": () => ebeneObjekte, "legendenZeilen": () => legendenZeilen, "freierName": () => freierName, "WURZEL2": () => WURZEL2, "GROESSEN": () => GROESSEN, "STANDARD_EINHEIT": () => STANDARD_EINHEIT, "STANDARD_MASSSTAB": () => STANDARD_MASSSTAB, "STANDARD_FARBE": () => STANDARD_FARBE, "STANDARD_SPITZE": () => STANDARD_SPITZE, "STANDARD_NAME": () => STANDARD_NAME, "SPITZEN": () => SPITZEN, "ANZEIGEN": () => ANZEIGEN, "ZEIGER_STAERKE": () => ZEIGER_STAERKE, "GETEILTE_FELDER": () => GETEILTE_FELDER });
 // zeiger.js – Rechenkern der Zeiger und Zeigerdiagramme (rein, ohne DOM, mit JavaScriptCore testbar).
 // Objekt (Vertrag in docs/ARCHITEKTUR.md):
 //   zeiger { ursprung: [x, y], betrag, winkel, groesse, name, einheit, komplex?, wert: 'effektiv' | 'scheitel',
@@ -13886,33 +14196,64 @@ function phasenObjekte(u, i, opt = {}) {
     id: neueId(), typ: 'bogen', mitte, r, start, ende: start + Math.abs(w),
     pfeile: w >= 0 ? { ende: 'pfeil' } : { anfang: 'pfeil' },
     stil: { farbe: (opt.farbe || 'tinte'), staerke: 0.35, art: 'voll' },
-    beschriftung: { text: opt.text || `φ = ${formatWinkel(phi)}` },
-    zeigerHilfe: 'phase',
+    beschriftung: { text: opt.text || `φ = ${formatWinkel(phi)}`, groesse: 3.8 },
+    zeigerHilfe: 'phase', diagramm: u.diagramm || u.id,
   };
   return { objekte: [bogen], phi };
 }
 
-/// Bezugszeiger: dreht alle Zeiger der Seite und die Hilfsobjekte (außer der Zahlenebene) so, dass der Zeiger id
-/// waagerecht nach rechts zeigt (Winkel 0). Liefert EINE Operation oder null.
+/// Diagramm, zu dem der Zeiger id gehört: alle Zeiger, die über gemeinsame Ursprünge/Spitzen (Kette) oder dieselbe
+/// Kennung diagramm (Vorlage) verbunden sind, dazu ihre Hilfsobjekte (Phasenbogen, Phasentext: Feld diagramm gleich
+/// der Kennung oder der id eines Zeigers der Gruppe). Liefert eine Menge von ids.
+function diagrammVon(seite, id, ms = seite.massstaebe || {}) {
+  const zeiger = seite.objekte.filter((o) => o.typ === 'zeiger');
+  const start = zeiger.find((o) => o.id === id);
+  const menge = new Set();
+  if (!start) return menge;
+  const punkte = new Map(zeiger.map((o) => [o.id, [o.ursprung, spitzeVon(o, ms)]]));
+  const nahe = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+  const kennungen = new Set();
+  const liste = [start];
+  menge.add(start.id);
+  while (liste.length) {
+    const o = liste.pop();
+    if (o.diagramm) kennungen.add(o.diagramm);
+    const [a, b] = punkte.get(o.id);
+    for (const z of zeiger) {
+      if (menge.has(z.id)) continue;
+      const [c, d] = punkte.get(z.id);
+      const verbunden = (o.diagramm && z.diagramm === o.diagramm) || nahe(a, c) || nahe(a, d) || nahe(b, c) || nahe(b, d);
+      if (verbunden) { menge.add(z.id); liste.push(z); }
+    }
+  }
+  for (const o of seite.objekte) {
+    if (!o.zeigerHilfe || o.zeigerHilfe === 'ebene' || o.zeigerHilfe === 'ergebnis') continue;
+    if (o.diagramm && (kennungen.has(o.diagramm) || menge.has(o.diagramm))) menge.add(o.id);
+  }
+  return menge;
+}
+
+/// Bezugszeiger: dreht die Zeiger des Diagramms, zu dem id gehört (siehe diagrammVon), samt Phasenbogen und -text so,
+/// dass der Zeiger id waagerecht nach rechts zeigt (Winkel 0). Andere Diagramme, Zahlenebene, Ergebnisblock und
+/// Legende bleiben stehen. Liefert EINE Operation oder null.
 function bezugOps(seite, id) {
   const b = seite.objekte.find((x) => x.id === id && x.typ === 'zeiger');
   if (!b) return null;
   const w = b.winkel;
   if (Math.abs(normRad(w)) < 1e-12) return null;
   const m = drehung(-w, b.ursprung[0], b.ursprung[1]);
+  const gruppe = diagrammVon(seite, id);
   const ops = [];
   for (const o of seite.objekte) {
-    if (o.gesperrt) continue;
+    if (o.gesperrt || !gruppe.has(o.id)) continue;
     let felder = null;
     if (o.typ === 'zeiger') {
       felder = { ursprung: abbildePunkt(m, o.ursprung), winkel: o.id === id ? 0 : normRad(o.winkel - w) };
-    } else if (o.zeigerHilfe && o.zeigerHilfe !== 'ebene') {
-      if (o.typ === 'text' || o.typ === 'zeigertext') {
-        const p = abbildePunkt(m, [o.x, o.y]);
-        felder = { x: p[0], y: p[1] };
-      } else {
-        felder = transformiert(o, m);
-      }
+    } else if (o.typ === 'text' || o.typ === 'zeigertext') {
+      const p = abbildePunkt(m, [o.x, o.y]);
+      felder = { x: p[0], y: p[1] };
+    } else {
+      felder = transformiert(o, m);
     }
     if (felder && Object.keys(felder).length) ops.push({ art: 'aendern', seite: seite.id, id: o.id, felder });
   }
@@ -14202,11 +14543,13 @@ function linienVon(objekte, ms = massstaebe()) {
 /// legt Zeigernamen (o.lage) und Bogentexte (beschriftung.lage) so, dass sie weder einander noch fremde Linien
 /// berühren: Zeigernamen bevorzugt auf der vom Diagramm abgewandten Seite (bei gleicher Lage Spannung links,
 /// Strom rechts der Pfeilrichtung), Bogentexte außerhalb des Bogens. Ändert die Objekte; liefert sie.
-/// opt.zeigerFest: Zeigernamen bleiben, wo sie sind (nur Bogentexte werden gelegt)
+/// Zeigertexte mit Feld nahe: [x, y] kommen frei neben diesen Punkt (nahe wird danach entfernt).
+/// opt.zeigerFest: Zeigernamen bleiben, wo sie sind; opt.fest: weitere Objekte der Seite als Hindernisse (unverändert)
 function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
   const zeiger = objekte.filter((o) => o.typ === 'zeiger');
-  const linien = linienVon(objekte, ms);
-  const belegt = [];
+  const fest = opt.fest || [];
+  const linien = linienVon(objekte.concat(fest), ms);
+  const belegt = textKaesten(fest, ms).map((t) => t.k);
   // Schwerpunkt aller Endpunkte
   let cx = 0, cy = 0, n = 0;
   for (const o of zeiger) { const s = spitzeVon(o, ms); cx += o.ursprung[0] + s[0]; cy += o.ursprung[1] + s[1]; n += 2; }
@@ -14270,6 +14613,24 @@ function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
       }
     }
     o.beschriftung.lage = [best.x - a[0], best.y - a[1]];
+    belegt.push(best.k);
+  }
+  for (const o of objekte) {
+    if (o.typ !== 'zeigertext' || !Array.isArray(o.nahe)) continue;
+    const m = zeigertextMasse(o);
+    const [px, py] = o.nahe;
+    delete o.nahe;
+    let best = null;
+    for (const r of [3, 6, 10, 15, 21, 28, 36]) {
+      for (let i = 0; i < 16; i++) {
+        const w = i * Math.PI / 8;
+        const x = px + Math.cos(w) * (r + m.b / 2) - m.b / 2, y = py - Math.sin(w) * (r + m.h / 2) - m.h / 2;
+        const k = [x, y, x + m.b, y + m.h];
+        const wert = kosten(k, null) * 100 + r;
+        if (!best || wert < best.wert) best = { wert, x, y, k };
+      }
+    }
+    o.x = best.x; o.y = best.y;
     belegt.push(best.k);
   }
   return objekte;
@@ -19675,282 +20036,6 @@ function einrichten(kontext) {
 /// für Tests und andere Module: Export ohne Fenster
 };
 
-// ── js/kern/vektor.js ──
-__def["js/kern/vektor.js"] = function (__ns, __hole) {
-'use strict';
-__exportiere(__ns, { "einheitMm": () => einheitMm, "verschiebung": () => verschiebung, "laengeMm": () => laengeMm, "komponenten": () => komponenten, "betrag": () => betrag, "richtung": () => richtung, "ausKomponenten": () => ausKomponenten, "ausPolar": () => ausPolar, "summe": () => summe, "linearkombination": () => linearkombination, "skalarprodukt": () => skalarprodukt, "winkelZwischen": () => winkelZwischen, "normale": () => normale, "zerlege": () => zerlege, "schiefeEbene": () => schiefeEbene, "repraesentant": () => repraesentant, "summeKopfAnFuss": () => summeKopfAnFuss, "summeParallelogramm": () => summeParallelogramm, "differenz": () => differenz, "resultierende": () => resultierende, "zwischenstand": () => zwischenstand, "versatzDaneben": () => versatzDaneben, "naechsterName": () => naechsterName, "zerlegeName": () => zerlegeName, "nameLatex": () => nameLatex, "ergebnisName": () => ergebnisName, "SPITZEN": () => SPITZEN, "ANZEIGEN": () => ANZEIGEN, "KRAFT_MASSSTAB": () => KRAFT_MASSSTAB, "plus": () => plus, "minus": () => minus, "mal": () => mal, "gleicherPunkt": () => gleich });
-// vektor.js – Rechenkern der Vektoren (rein, ohne DOM, mit JavaScriptCore testbar).
-// Welt in mm, y nach unten. Komponenten für die Anzeige in Einheiten des Rasters mit y nach OBEN
-// (1 Einheit = Rasterweite der Seite, siehe einheitMm); Winkel in Bogenmaß, mathematisch positiv wie am Bildschirm
-// gesehen: Richtung (dx, dy) hat den Winkel atan2(−dy, dx).
-//   vektor { von: [x, y], bis: [x, y], name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
-//            massstab?: { mm, wert, einheit }, verknuepft?, spitze?: 'pfeil' | 'offen' | 'gross', stil }
-// Alle Operationen arbeiten mit der Verschiebung d = bis − von (mm) und liefern neue Objekte bzw. Punkte; die
-// Werkzeuge machen daraus EINE Operation. Bei Rasterkoordinaten sind alle Ergebnisse exakt (ganze Vielfache der
-// Rasterweite, keine Rundung).
-
-const SPITZEN = ['pfeil', 'offen', 'gross'];
-const ANZEIGEN = ['spalte', 'betrag', 'winkel', 'komponenten', 'ortsvektor'];
-const KRAFT_MASSSTAB = { mm: 10, wert: 10, einheit: 'N' };   // 1 cm ≙ 10 N
-const NAMEN = 'abcdefghijklmnopqrstuvwxyz';
-const TAU = Math.PI * 2;
-
-/// Länge einer Einheit (mm) auf dem Papier der Seite: Rasterweite (Karo und Punkte 5 mm, sonst 10 mm)
-function einheitMm(papier) {
-  return papier === 'karo5' || papier === 'punkte' ? 5 : 10;
-}
-
-/// Verschiebung d = bis − von in mm (Bildschirmrichtung, y nach unten)
-function verschiebung(o) {
-  return [o.bis[0] - o.von[0], o.bis[1] - o.von[1]];
-}
-
-/// Länge in mm
-function laengeMm(o) {
-  const d = verschiebung(o);
-  return Math.hypot(d[0], d[1]);
-}
-
-/// Komponenten in Einheiten, y nach oben: [a_x, a_y]. Mit Maßstab in dessen Einheit (z. B. N).
-function komponenten(o, einheit = 10) {
-  const d = verschiebung(o);
-  if (o.massstab && o.massstab.mm > 0) {
-    const f = o.massstab.wert / o.massstab.mm;
-    return [d[0] * f, -d[1] * f].map(ohneMinusNull);
-  }
-  return [d[0] / einheit, -d[1] / einheit].map(ohneMinusNull);
-}
-
-/// Betrag in Einheiten (bzw. in der Einheit des Maßstabs)
-function betrag(o, einheit = 10) {
-  const [x, y] = komponenten(o, einheit);
-  return Math.hypot(x, y);
-}
-
-/// Richtungswinkel (Bogenmaß, 0 … 2π) gegen die positive x-Achse
-function richtung(o) {
-  const d = verschiebung(o);
-  if (d[0] === 0 && d[1] === 0) return 0;
-  const w = Math.atan2(-d[1], d[0]);
-  return w < 0 ? w + TAU : w;
-}
-
-const ohneMinusNull = (v) => (Object.is(v, -0) ? 0 : v);
-
-/// Verschiebung (mm) aus Komponenten in Einheiten (y nach oben)
-function ausKomponenten(komp, einheit = 10, massstab = null) {
-  const f = massstab && massstab.mm > 0 ? massstab.mm / massstab.wert : einheit;
-  return [ohneMinusNull(komp[0] * f), ohneMinusNull(-komp[1] * f)];
-}
-
-/// Verschiebung (mm) aus Betrag (Einheiten) und Richtungswinkel (Bogenmaß)
-function ausPolar(b, w, einheit = 10, massstab = null) {
-  return ausKomponenten([b * Math.cos(w), b * Math.sin(w)], einheit, massstab);
-}
-
-// ---------- Rechnen mit Verschiebungen (mm) ----------
-
-const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];
-const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
-const mal = (k, a) => [ohneMinusNull(k * a[0]), ohneMinusNull(k * a[1])];
-
-/// Summe beliebig vieler Verschiebungen
-function summe(liste) {
-  let s = [0, 0];
-  for (const d of liste) s = plus(s, d);
-  return s;
-}
-
-/// Linearkombination Σ kᵢ · dᵢ aus [[k, d], …]
-function linearkombination(paare) {
-  return summe(paare.map(([k, d]) => mal(k, d)));
-}
-
-/// Skalarprodukt zweier Vektoren in Einheiten² (bzw. Einheit des Maßstabs²)
-function skalarprodukt(a, b, einheit = 10) {
-  const p = komponenten(a, einheit), q = komponenten(b, einheit);
-  return p[0] * q[0] + p[1] * q[1];
-}
-
-/// Winkel zwischen zwei Vektoren (Bogenmaß, 0 … π); NaN, wenn einer die Länge 0 hat
-function winkelZwischen(a, b) {
-  const p = verschiebung(a), q = verschiebung(b);
-  const lp = Math.hypot(p[0], p[1]), lq = Math.hypot(q[0], q[1]);
-  if (!(lp > 0) || !(lq > 0)) return NaN;
-  // atan2 aus Kreuz- und Skalarprodukt: genauer als acos bei kleinen Winkeln
-  return Math.abs(Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]));
-}
-
-/// Normalenvektor: um +90° gedreht (mathematisch positiv, am Bildschirm nach links), gleiche Länge
-function normale(d) {
-  return [ohneMinusNull(d[1]), ohneMinusNull(-d[0])];
-}
-
-/// zerlegt d in Anteile längs der Richtungen u und v (Winkel in Bogenmaß): [d_u, d_v] mit d = d_u + d_v;
-/// null, wenn u und v parallel sind
-function zerlege(d, wu, wv) {
-  const u = [Math.cos(wu), -Math.sin(wu)], v = [Math.cos(wv), -Math.sin(wv)];
-  const det = u[0] * v[1] - u[1] * v[0];
-  if (Math.abs(det) < 1e-12) return null;
-  const a = (d[0] * v[1] - d[1] * v[0]) / det;
-  const b = (u[0] * d[1] - u[1] * d[0]) / det;
-  return [mal(a, u), mal(b, v)];
-}
-
-/// Kraftzerlegung an der schiefen Ebene mit Neigungswinkel alpha (Bogenmaß): Hangabtrieb (parallel zur Ebene,
-/// hangabwärts nach rechts) und Normalanteil (senkrecht in die Ebene). Ergebnis { hang, normal, ebene } mit
-/// ebene = Richtungswinkel der Ebene (hangabwärts)
-function schiefeEbene(d, alpha) {
-  const ebene = -alpha;                      // hangabwärts nach rechts
-  const z = zerlege(d, ebene, ebene - Math.PI / 2);
-  return { hang: z[0], normal: z[1], ebene };
-}
-
-// ---------- neue Vektoren aus Operationen ----------
-
-/// Repräsentant mit Fuß in p und Verschiebung d (Komponenten bleiben unverändert erhalten)
-function repraesentant(p, d) {
-  return { von: [p[0], p[1]], bis: [p[0] + d[0], p[1] + d[1]] };
-}
-
-const gleich = (p, q, tol = 1e-9) => Math.abs(p[0] - q[0]) <= tol && Math.abs(p[1] - q[1]) <= tol;
-
-
-/// Summe a + b Kopf an Fuß: b' am Kopf von a, Ergebnis vom Fuß von a zum Kopf von b'
-function summeKopfAnFuss(a, b) {
-  const db = verschiebung(b);
-  const kopie = repraesentant(a.bis, db);
-  return { hilfen: [kopie], ergebnis: { von: a.von.slice(), bis: kopie.bis.slice() } };
-}
-
-/// Summe a + b als Parallelogramm am Fuß von a: b' (falls nötig) am Fuß von a, gestrichelte Gegenseiten a'' und
-/// b'', Ergebnis = Diagonale
-function summeParallelogramm(a, b) {
-  const da = verschiebung(a), db = verschiebung(b);
-  const hilfen = [];
-  const b1 = gleich(a.von, b.von) ? null : repraesentant(a.von, db);
-  if (b1) hilfen.push(b1);
-  const kopfB = plus(a.von, db);
-  hilfen.push(repraesentant(kopfB, da), repraesentant(a.bis, db));
-  return { hilfen, gegenseiten: b1 ? [1, 2] : [0, 1], ergebnis: { von: a.von.slice(), bis: plus(a.bis, db) } };
-}
-
-/// Differenz a − b: bei gemeinsamem Fuß vom Kopf von b zum Kopf von a, sonst −b' am Kopf von a
-function differenz(a, b) {
-  const da = verschiebung(a), db = verschiebung(b);
-  if (gleich(a.von, b.von)) return { hilfen: [], ergebnis: { von: b.bis.slice(), bis: a.bis.slice() } };
-  const gegen = repraesentant(a.bis, mal(-1, db));
-  return { hilfen: [gegen], ergebnis: { von: a.von.slice(), bis: plus(a.von, minus(da, db)) } };
-}
-
-/// Resultierende mehrerer Vektoren als Kette Kopf an Fuß ab dem Fuß des ersten
-function resultierende(liste) {
-  if (!liste.length) return null;
-  const hilfen = [];
-  let p = liste[0].bis.slice();
-  for (let i = 1; i < liste.length; i++) {
-    const r = repraesentant(p, verschiebung(liste[i]));
-    hilfen.push(r);
-    p = r.bis;
-  }
-  return { hilfen, ergebnis: { von: liste[0].von.slice(), bis: p.slice() } };
-}
-
-/// Zwischenstand der Animation „b wandert an den Kopf von a“ (t = 0 … 1, sanft beschleunigt)
-function zwischenstand(start, ziel, t) {
-  const s = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-  return [start[0] + (ziel[0] - start[0]) * s, start[1] + (ziel[1] - start[1]) * s];
-}
-
-/// Versatz für einen neuen Repräsentanten neben o: zwei Einheiten senkrecht zum Vektor (links), auf das Raster
-/// gerundet (bei Rasterkoordinaten bleiben dann alle Werte exakt)
-function versatzDaneben(o, einheit = 10, schritte = 2) {
-  const d = verschiebung(o);
-  const l = Math.hypot(d[0], d[1]);
-  if (!(l > 0)) return [schritte * einheit, 0];
-  const n = [d[1] / l, -d[0] / l];
-  const x = Math.round(n[0] * schritte) * einheit, y = Math.round(n[1] * schritte) * einheit;
-  return x === 0 && y === 0 ? [0, -schritte * einheit] : [ohneMinusNull(x), ohneMinusNull(y)];
-}
-
-// ---------- Namen ----------
-
-/// nächster freier Name auf der Seite: a, b, c … (bei Kräften F_1, F_2 …)
-function naechsterName(objekte, kraft = false) {
-  const belegt = new Set();
-  for (const o of objekte || []) if ((o.typ === 'vektor' || o.typ === 'zeiger') && o.name) belegt.add(o.name);
-  if (kraft) {
-    for (let i = 1; ; i++) if (!belegt.has('F_' + i)) return 'F_' + i;
-  }
-  for (const c of NAMEN) if (!belegt.has(c)) return c;
-  for (let i = 1; ; i++) if (!belegt.has('a_' + i)) return 'a_' + i;
-}
-
-/// zerlegt einen Namen in Stücke zum Setzen: [{ text, pfeil, index? }]. Jede Buchstabenfolge bekommt einen Pfeil
-/// (a → a⃗, AB → Pfeil über AB), ein Index mit „_“ hängt daran (F_1, F_R); Zahlen, Rechenzeichen und Leerzeichen
-/// bleiben ohne Pfeil („2a+b“ → 2·a⃗ + b⃗). Rechenzeichen werden typografisch gesetzt (− statt -).
-function zerlegeName(name) {
-  const s = String(name || '');
-  const erg = [];
-  let i = 0;
-  const buchstabe = (c) => /[A-Za-zÄÖÜäöüßα-ωΑ-Ω]/.test(c);
-  while (i < s.length) {
-    const c = s[i];
-    if (buchstabe(c)) {
-      let j = i;
-      while (j < s.length && buchstabe(s[j])) j++;
-      const stueck = { text: s.slice(i, j), pfeil: true };
-      if (s[j] === '_') {
-        let e = j + 1;
-        if (s[e] === '{') { const z = s.indexOf('}', e); e = z < 0 ? s.length : z; stueck.index = s.slice(j + 2, e); j = Math.min(s.length, e + 1); } else {
-          while (e < s.length && /[A-Za-z0-9]/.test(s[e])) e++;
-          stueck.index = s.slice(j + 1, e);
-          j = e;
-        }
-      }
-      erg.push(stueck);
-      i = j;
-    } else {
-      let j = i;
-      while (j < s.length && !buchstabe(s[j])) j++;
-      const t = s.slice(i, j).replace(/-/g, '−').replace(/\*/g, '·');
-      erg.push({ text: t, pfeil: false });
-      i = j;
-    }
-  }
-  return erg;
-}
-
-/// Name als LaTeX für eine Formel: „F_R“ → \vec{F}_{R}, „2a-b“ → 2\vec{a}-\vec{b}, „AB“ → \overrightarrow{AB}
-function nameLatex(name) {
-  return zerlegeName(name).map((st) => {
-    if (!st.pfeil) return st.text.replace(/−/g, '-').replace(/·/g, '\\cdot ');
-    const kern = st.text.length > 1 ? `\\overrightarrow{${st.text}}` : `\\vec{${st.text}}`;
-    return st.index ? `${kern}_{${st.index}}` : kern;
-  }).join('');
-}
-
-/// Name eines Ergebnisses: Summe „a+b“, Differenz „a-b“, Gegenvektor „-a“, Vielfaches „2a“, Linearkombination
-/// „2a+3b“; zahlText formatiert die Faktoren (Dezimalkomma je Sprache)
-function ergebnisName(art, namen, faktoren = [], zahlText = String) {
-  const n = namen.map((x) => (zerlegeName(x).filter((s) => s.pfeil).length > 1 ? `(${x})` : x));
-  const faktor = (k, name, erster) => {
-    if (k === 1) return (erster ? '' : '+') + name;
-    if (k === -1) return '-' + name;
-    const z = zahlText(Math.abs(k));
-    return (k < 0 ? '-' : erster ? '' : '+') + z + name;
-  };
-  switch (art) {
-    case 'summe': return n.join('+');
-    case 'differenz': return `${n[0]}-${n[1]}`;
-    case 'gegen': return '-' + n[0];
-    case 'vielfach': return faktor(faktoren[0], n[0], true);
-    case 'linear': return n.map((x, i) => faktor(faktoren[i], x, i === 0)).join('');
-    default: return n[0] || '';
-  }
-}
-};
-
 // ── js/ansicht/zeichner-vektor.js ──
 __def["js/ansicht/zeichner-vektor.js"] = function (__ns, __hole) {
 'use strict';
@@ -20268,7 +20353,7 @@ __exportiere(__ns, { "einheitDerSeite": () => einheitDerSeite, "neuerVektor": ()
 const { fenster } = __hole('js/oberflaeche/fenster.js');
 const { symbol, registriereSymbol, hatSymbol } = __hole('js/oberflaeche/symbole.js');
 const { zahl, liesZahl } = __hole('js/kern/zahlformat.js');
-const { neueId, klon } = __hole('js/modell/objekte.js');
+const { neueId, klon, grenzen } = __hole('js/modell/objekte.js');
 const { komponenten, betrag, richtung, verschiebung, ausKomponenten, ausPolar, einheitMm, summeKopfAnFuss, summeParallelogramm, differenz, resultierende, repraesentant, mal, plus, normale, linearkombination, winkelZwischen, skalarprodukt, schiefeEbene, versatzDaneben, ergebnisName, nameLatex, zwischenstand, gleicherPunkt, KRAFT_MASSSTAB, ANZEIGEN, SPITZEN } = __hole('js/kern/vektor.js');
 
 
@@ -20277,6 +20362,7 @@ const { komponenten, betrag, richtung, verschiebung, ausKomponenten, ausPolar, e
 
 const { verknuepfteOps, partner, neueVerknuepfung } = __hole('js/kern/verknuepfung.js');
 const { winkelBei } = __hole('js/kern/geometrie.js');
+const { freieFlaeche } = __hole('js/instrumente/platte.js');
 const { zeichneVektor } = __hole('js/ansicht/zeichner-vektor.js');
 const { formelBereit } = __hole('js/ansicht/zeichner-formel.js');
 __hole('js/modell/typen-formel.js');
@@ -20328,6 +20414,7 @@ const zahlName = (v) => zahl(v, 2, { kuerzen: true });
 function hilfsVektor(k, quelle, rep) {
   const st = { ...(quelle.stil || {}), art: 'strich' };
   const o = neuerVektor(k, rep.von, rep.bis, { stil: st, hilfe: true, massstab: massstabVon(k, quelle) });
+  if (rep.d) o.d = rep.d.slice();
   if (quelle.spitze) o.spitze = quelle.spitze;
   return o;
 }
@@ -20335,6 +20422,7 @@ function hilfsVektor(k, quelle, rep) {
 function ergebnisVektor(k, quelle, rep, name, farbe = ERGEBNIS_FARBE) {
   const st = { ...(quelle.stil || {}), farbe, art: 'voll' };
   const o = neuerVektor(k, rep.von, rep.bis, { stil: st, name, massstab: massstabVon(k, quelle) });
+  if (rep.d) o.d = rep.d.slice();
   if (quelle.spitze) o.spitze = quelle.spitze;
   return o;
 }
@@ -20417,8 +20505,8 @@ function vektorOps(k, art, opt = {}) {
       const d = verschiebung(a);
       const kopie = klon(a);
       kopie.id = neueId();
-      kopie.von = plus(a.von, v);
-      kopie.bis = plus(kopie.von, d);
+      // Komponenten bitgenau: d mitspeichern (bis − von kann bei freien Koordinaten in der letzten Stelle abweichen)
+      Object.assign(kopie, repraesentant(plus(a.von, v), d));
       delete kopie.hilfe;
       const ops = [];
       if (opt.verknuepft) {
@@ -20899,9 +20987,42 @@ function einrichten(k) {
     });
   }
 
+  /// legt das Fenster in die freie Fläche (ohne Leisten), nicht über die gewählten Vektoren
+  function platziere() {
+    const liste = vektoren();
+    if (!liste.length || !f.offen) return;
+    const fl = k.flaeche.getBoundingClientRect(), ap = k.app.getBoundingClientRect();
+    const [x0, y0, x1, y1] = freieFlaeche(k);
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const o of liste) {
+      const g = grenzen(o);
+      for (const [wx, wy] of [[g[0], g[1]], [g[2], g[3]]]) {
+        const [sx, sy] = k.kamera.zuSchirm(wx, wy);
+        bx0 = Math.min(bx0, sx); bx1 = Math.max(bx1, sx); by0 = Math.min(by0, sy); by1 = Math.max(by1, sy);
+      }
+    }
+    const [w, h] = f.groesse;
+    const rand = 12;
+    const passt = (x, y) => x >= x0 && y >= y0 && x + w <= x1 && y + h <= y1;
+    const frei = (x, y) => x + w <= bx0 - rand || x >= bx1 + rand || y + h <= by0 - rand || y >= by1 + rand;
+    const jetzt = f.el.getBoundingClientRect();
+    const jx = jetzt.left - fl.left, jy = jetzt.top - fl.top;
+    if (passt(jx, jy) && frei(jx, jy)) return;              // liegt schon gut
+    const y = Math.max(y0 + rand, Math.min(y1 - h - rand, (by0 + by1) / 2 - h / 2));
+    const kandidaten = [[bx1 + rand * 2, y], [bx0 - w - rand * 2, y], [x1 - w - rand, y0 + rand], [x0 + rand, y0 + rand],
+      [x1 - w - rand, y1 - h - rand], [x0 + rand, y1 - h - rand]];
+    const ziel = kandidaten.find(([x, yy]) => passt(x, yy) && frei(x, yy))
+      || kandidaten.find(([x, yy]) => passt(x, yy)) || null;
+    if (ziel) f.setzeLage(ziel[0] + fl.left - ap.left, ziel[1] + fl.top - ap.top);
+  }
+
+  // { offen: true, tipp: true } = durch Antippen auf der Tafel geöffnet: kein Fokus ins Fenster (Entf löscht weiter
+  // die Auswahl), Fenster neben die Vektoren legen
   k.an('vektor-fenster', (d) => {
-    if (d && d.offen) f.oeffnen(); else if (d && d.offen === false) f.schliessen(); else f.umschalten();
+    const tipp = !!(d && d.tipp);
+    if (d && d.offen) f.oeffnen({ fokus: !tipp }); else if (d && d.offen === false) f.schliessen(); else f.umschalten();
     if (f.offen) bauen();
+    if (f.offen && tipp) platziere();
   });
   k.an('auswahl', spaeter);
   k.an('objekte', spaeter);
@@ -21093,7 +21214,7 @@ registriereZeichner('zeigertext', zeichneZeigertext);
 // ── js/panels/zeiger-eingabe.js ──
 __def["js/panels/zeiger-eingabe.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "zeigerFensterOffen": () => zeigerFensterOffen, "schliesseZeigerFenster": () => schliesseZeigerFenster, "knopfEl": () => knopfEl, "feldEl": () => feldEl, "zahlFeld": () => zahlFeld, "wahlFeld": () => wahlFeld, "schalterFeld": () => schalterFeld, "baueDialog": () => baueDialog, "zahlText": () => zahlText, "setzeFormel": () => setzeFormel, "oeffneZeigerEingabe": () => oeffneZeigerEingabe, "zeigerEingabeOffen": () => zeigerEingabeOffen, "oeffneZeigerEinstellungen": () => oeffneZeigerEinstellungen });
+__exportiere(__ns, { "zeigerFensterOffen": () => zeigerFensterOffen, "schliesseZeigerFenster": () => schliesseZeigerFenster, "knopfEl": () => knopfEl, "feldEl": () => feldEl, "zahlFeld": () => zahlFeld, "wahlFeld": () => wahlFeld, "schalterFeld": () => schalterFeld, "klartext": () => klartext, "formelText": () => formelText, "baueDialog": () => baueDialog, "zahlText": () => zahlText, "setzeFormel": () => setzeFormel, "oeffneZeigerEingabe": () => oeffneZeigerEingabe, "zeigerEingabeOffen": () => zeigerEingabeOffen, "oeffneZeigerEinstellungen": () => oeffneZeigerEinstellungen });
 // zeiger-eingabe.js – Eingabefenster des Zeiger-Werkzeugs und Fenster „Maßstab und Darstellung“.
 // Zeiger: Name (U_R, I, U_1N …), Größe, Einheit, Betrag und Winkel (° oder rad) ODER Real- und Imaginärteil,
 // komplex (unterstrichen), Effektiv-/Scheitelwert, Anzeigeform; Zahlen mit Komma oder Punkt; Live-Vorschau.
@@ -21185,9 +21306,40 @@ function schalterFeld(name, schluessel) {
   return { zeile, eingabe: c };
 }
 
+const TIEF = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', a: 'ₐ', e: 'ₑ', h: 'ₕ', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', o: 'ₒ', p: 'ₚ', r: 'ᵣ', s: 'ₛ', t: 'ₜ', u: 'ᵤ', v: 'ᵥ', x: 'ₓ' };
+const HOCH = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', j: 'ʲ', 'φ': 'ᵠ', n: 'ⁿ', i: 'ⁱ' };
+
+/// reiner Text für Stellen ohne Auszeichnung (Auswahllisten, Kurzinfo): _x und ^x als Unicode-Index, sonst ohne Zeichen
+function klartext(s) {
+  return String(s).replace(/([_^])(\{[^}]*\}|[0-9A-Za-zα-ω]+)/g, (_, art, z) => {
+    const inhalt = z.replace(/[{}]/g, '');
+    const tab = art === '_' ? TIEF : HOCH;
+    const um = Array.from(inhalt).map((c) => tab[c] || tab[c.toLowerCase()]);
+    return um.every(Boolean) ? um.join('') : inhalt;
+  });
+}
+
+/// setzt s in el: Wörter mit _ oder ^ (X_L, U_1N, e^jφ) im Formelsatz – Formelzeichen kursiv, Index tief, Exponent
+/// hoch –, alles andere als reiner Text (sicher über DOM-Knoten, nie als HTML)
+function formelText(el, s) {
+  el.textContent = '';
+  for (const teil of String(s).split(/(\s+)/)) {
+    if (!/[_^]/.test(teil)) { el.appendChild(document.createTextNode(teil)); continue; }
+    for (const l of zerlegeFormel(teil, { komma: false })) {
+      const n = document.createElement(l.lage === 'tief' ? 'sub' : l.lage === 'hoch' ? 'sup' : l.kursiv ? 'i' : 'span');
+      n.textContent = l.text;
+      if (l.kursiv && n.tagName !== 'I') n.style.fontStyle = 'italic';
+      el.appendChild(n);
+    }
+  }
+}
+
 function texte(wurzel) {
-  for (const n of wurzel.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
-  for (const n of wurzel.querySelectorAll('[data-t-label]')) { const s = t(n.dataset.tLabel); n.setAttribute('aria-label', s); n.title = s; }
+  for (const n of wurzel.querySelectorAll('[data-t]')) {
+    const s = t(n.dataset.t);
+    if (n.tagName === 'OPTION') n.textContent = klartext(s); else formelText(n, s);
+  }
+  for (const n of wurzel.querySelectorAll('[data-t-label]')) { const s = klartext(t(n.dataset.tLabel)); n.setAttribute('aria-label', s); n.title = s; }
   for (const n of wurzel.querySelectorAll('[data-t-platz]')) n.placeholder = t(n.dataset.tPlatz);
 }
 
@@ -21628,8 +21780,8 @@ __exportiere(__ns, { "vorlage": () => vorlage, "standardWerte": () => standardWe
 // Konventionen: Reihenschaltung mit dem Strom als Bezug (waagerecht), Parallelschaltung mit der Spannung;
 // Blindwiderstände positiv eingeben; Drehstrom mit U_1N senkrecht nach oben (Startwinkel einstellbar),
 // Phasenfolge L1 → L2 → L3 im Uhrzeigersinn (die Zeiger drehen mathematisch positiv).
-const { Komplex, GRAD } = __hole('js/kern/komplex.js');
-const { neuerZeiger, spitzeVon, massstabVorschlag, phasenObjekte, STANDARD_EINHEIT, STANDARD_MASSSTAB, formatBetrag, formatWinkel, formatZahl } = __hole('js/kern/zeiger.js');
+const { Komplex, GRAD, normRad } = __hole('js/kern/komplex.js');
+const { neuerZeiger, spitzeVon, massstabVorschlag, phasenObjekte, STANDARD_EINHEIT, STANDARD_MASSSTAB, formatBetrag, formatWinkel, formatZahl, laengeMm } = __hole('js/kern/zeiger.js');
 
 
 
@@ -21936,6 +22088,7 @@ function ergebnisText(e) {
 /// Objekte der Vorlage: Zeiger mit runden Maßstäben je Größenart, Phasenbogen, Ergebnistext und Legende,
 /// zentriert um opt.mitte. Liefert { objekte, massstaebe } (massstaebe: vollständige neue Tabelle der Seite)
 function vorlageObjekte(erg, opt = {}) {
+  erg = { ...erg };
   const massstaebe = { ...(opt.massstaebe || {}) };
   // größter Betrag je Maßstab → runder Maßstab
   const groesster = {};
@@ -21943,23 +22096,41 @@ function vorlageObjekte(erg, opt = {}) {
     const m = STANDARD_MASSSTAB[z.groesse];
     groesster[m] = Math.max(groesster[m] || 0, z.betrag);
   }
-  for (const [m, g] of Object.entries(groesster)) {
-    const v = massstabVorschlag(g, opt.mmZiel || 90);
-    const z = erg.zeiger.find((x) => STANDARD_MASSSTAB[x.groesse] === m);
-    massstaebe[m] = { mm: v.mm, wert: v.wert, einheit: STANDARD_EINHEIT[z.groesse], groesse: z.groesse };
-  }
-  const objekte = [];
-  for (const z of erg.zeiger) {
-    const felder = {
-      name: z.name, groesse: z.groesse, betrag: z.betrag, winkel: z.grad * GRAD,
-      einheit: z.einheit || STANDARD_EINHEIT[z.groesse], anzeige: z.anzeige || 'keine',
-    };
-    if (z.komplex) felder.komplex = true;
-    const o = neuerZeiger(felder);
-    if (z.art) o.stil.art = z.art;
-    if (z.farbe) o.stil.farbe = z.farbe;
-    o.ursprung = typeof z.an === 'number' ? spitzeVon(objekte[z.an], massstaebe) : [0, 0];
-    objekte.push(o);
+  const bau = (faktorStrom) => {
+    for (const [m, g] of Object.entries(groesster)) {
+      const z = erg.zeiger.find((x) => STANDARD_MASSSTAB[x.groesse] === m);
+      const v = massstabVorschlag(g, (opt.mmZiel || 90) * (z.groesse === 'strom' ? faktorStrom : 1));
+      massstaebe[m] = { mm: v.mm, wert: v.wert, einheit: STANDARD_EINHEIT[z.groesse], groesse: z.groesse };
+    }
+    const liste = [];
+    for (const z of erg.zeiger) {
+      const felder = {
+        name: z.name, groesse: z.groesse, betrag: z.betrag, winkel: z.grad * GRAD,
+        einheit: z.einheit || STANDARD_EINHEIT[z.groesse], anzeige: z.anzeige || 'keine',
+      };
+      if (z.komplex) felder.komplex = true;
+      const o = neuerZeiger(felder);
+      if (z.art) o.stil.art = z.art;
+      if (z.farbe) o.stil.farbe = z.farbe;
+      o.ursprung = typeof z.an === 'number' ? spitzeVon(liste[z.an], massstaebe) : [0, 0];
+      liste.push(o);
+    }
+    return liste;
+  };
+  // ein Strom, der deckungsgleich auf einer Spannung läge (Vorlage R), wird im eigenen Maßstab kürzer gezeichnet
+  const deckt = (liste) => liste.some((i) => i.groesse === 'strom' && liste.some((u) => u !== i && u.groesse !== 'strom'
+    && Math.abs(u.ursprung[0] - i.ursprung[0]) < 0.01 && Math.abs(u.ursprung[1] - i.ursprung[1]) < 0.01
+    && Math.abs(normRad(u.winkel - i.winkel)) < 1e-6
+    && Math.abs(laengeMm(u, massstaebe) - laengeMm(i, massstaebe)) < 0.25 * laengeMm(u, massstaebe)));
+  let objekte = bau(1);
+  const phasenPaar = erg.phase ? [erg.zeiger[erg.phase[0]], erg.zeiger[erg.phase[1]]] : null;
+  if (deckt(objekte)) {
+    for (const f of [0.7, 0.5, 0.35]) { objekte = bau(f); if (!deckt(objekte)) break; }
+    // Ströme zuletzt zeichnen: der kürzere Strompfeil liegt sichtbar auf der Spannung
+    const reihenfolge = objekte.map((o, n) => [o, n]).sort((a, b) => (a[0].groesse === 'strom') - (b[0].groesse === 'strom') || a[1] - b[1]);
+    const zuZeiger = new Map(objekte.map((o, n) => [erg.zeiger[n], o]));
+    objekte = reihenfolge.map(([o]) => o);
+    if (phasenPaar) erg = { ...erg, phase: phasenPaar.map((z) => objekte.indexOf(zuZeiger.get(z))) };
   }
   // Grenzen der Zeiger (Ursprung und Spitze)
   let g = [0, 0, 0, 0];
@@ -21982,7 +22153,7 @@ function vorlageObjekte(erg, opt = {}) {
     const t = {
       id: neueId(), typ: 'zeigertext', x: g[0], y: unten, groesse: 4, rahmen: true,
       zeilen: erg.ergebnisse.map(ergebnisText),
-      stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'text',
+      stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'ergebnis',
     };
     extra.push(t);
     rechts = g[0] + zeigertextMasse(t).b + 8;
@@ -21994,6 +22165,8 @@ function vorlageObjekte(erg, opt = {}) {
     extra.push(l);
   }
   const alle = objekte.concat(extra);
+  const kennung = neueId();
+  for (const o of alle) if (o.typ === 'zeiger' || o.zeigerHilfe === 'phase') o.diagramm = kennung;
   // um opt.mitte zentrieren (Mitte der Zeiger)
   if (opt.mitte) {
     const dx = opt.mitte[0] - (g[0] + g[2]) / 2, dy = opt.mitte[1] - (g[1] + g[3]) / 2;
@@ -22221,7 +22394,7 @@ const de = {
   'zeiger.anzeige.betrag': 'Betrag',
   'zeiger.anzeige.komponenten': 'Re + jIm',
   'zeiger.anzeige.polar': 'U∠φ',
-  'zeiger.anzeige.exponential': 'U·e^jφ',
+  'zeiger.anzeige.exponential': 'U·eʲᵠ',
   'zeiger.komplex': 'Komplex (unterstrichen)',
   'zeiger.verknuepfen': 'Verknüpft',
   'zeiger.knopf.eingabe': 'Eingabe …',
@@ -22340,7 +22513,7 @@ const fr = {
   'zeiger.anzeige.betrag': 'Module',
   'zeiger.anzeige.komponenten': 'Re + jIm',
   'zeiger.anzeige.polar': 'U∠φ',
-  'zeiger.anzeige.exponential': 'U·e^jφ',
+  'zeiger.anzeige.exponential': 'U·eʲᵠ',
   'zeiger.komplex': 'Complexe (souligné)',
   'zeiger.verknuepfen': 'Liés',
   'zeiger.knopf.eingabe': 'Saisie …',
@@ -22459,7 +22632,7 @@ const en = {
   'zeiger.anzeige.betrag': 'Magnitude',
   'zeiger.anzeige.komponenten': 'Re + jIm',
   'zeiger.anzeige.polar': 'U∠φ',
-  'zeiger.anzeige.exponential': 'U·e^jφ',
+  'zeiger.anzeige.exponential': 'U·eʲᵠ',
   'zeiger.komplex': 'Complex (underlined)',
   'zeiger.verknuepfen': 'Linked',
   'zeiger.knopf.eingabe': 'Enter …',
@@ -22592,7 +22765,7 @@ const { setzeMassstabQuelle, massstaebe, mitMassstaeben, ordneBeschriftungen } =
 __hole('js/ansicht/zeichner-zeiger.js');
 const { zeichneZeiger } = __hole('js/ansicht/zeichner-zeiger.js');
 const { verberge, zeige } = __hole('js/ansicht/zeichner-text.js');
-const { treffer } = __hole('js/modell/objekte.js');
+const { treffer, neueId } = __hole('js/modell/objekte.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
 const { registriereSymbol, hatSymbol } = __hole('js/oberflaeche/symbole.js');
 const { oeffneZeigerEingabe, oeffneZeigerEinstellungen } = __hole('js/panels/zeiger-eingabe.js');
@@ -22751,7 +22924,7 @@ function eingabe(k, o = null, sx, sy) {
 
 function parallel(k) {
   const w = gewaehlteZeiger(k);
-  if (!w.length) { meldung(t('zeiger.meldung.einsOderMehr')); return; }
+  if (!w.length) { melde(t('zeiger.meldung.einsOderMehr')); return; }
   const verkn = stilVon(k).verknuepfen !== false;
   const ops = [], neu = [];
   for (const o of w) {
@@ -22766,62 +22939,91 @@ function parallel(k) {
   }
   fuehre(k, ops);
   k.setzeAuswahl(neu.map((r) => r.kopie.id));
-  meldung(t('zeiger.meldung.parallel'));
+  melde(t('zeiger.meldung.parallel'));
 }
 
+/// Bezugszeiger: dreht das Diagramm des gewählten Zeigers und legt danach seine Beschriftungen neu
 function bezug(k) {
   const w = gewaehlteZeiger(k);
-  if (w.length !== 1) { meldung(t('zeiger.meldung.eins')); return; }
-  const op = bezugOps(k.seite(), w[0].id);
-  if (op) k.fuehreAus(op);
-  meldung(t('zeiger.meldung.bezug', w[0].name));
+  if (w.length !== 1) { melde(t('zeiger.meldung.eins')); return; }
+  const seite = k.seite();
+  const op = bezugOps(seite, w[0].id);
+  if (op) {
+    const ms = massstaebe();
+    const neu = new Map();
+    for (const x of op.ops) {
+      const o = seite.objekte.find((y) => y.id === x.id);
+      neu.set(x.id, JSON.parse(JSON.stringify({ ...o, ...x.felder })));
+    }
+    const gedreht = Array.from(neu.values());
+    for (const o of gedreht) if (o.typ === 'zeigertext' && o.zeigerHilfe === 'text') o.nahe = [o.x, o.y];
+    ordneBeschriftungen(gedreht, ms, { fest: seite.objekte.filter((o) => !neu.has(o.id)) });
+    for (const x of op.ops) {
+      const o = neu.get(x.id);
+      if (o.typ === 'zeiger') x.felder.lage = o.lage;
+      else if (o.typ === 'bogen' && o.beschriftung) x.felder.beschriftung = o.beschriftung;
+      else if (o.typ === 'zeigertext') { x.felder.x = o.x; x.felder.y = o.y; }
+    }
+    k.fuehreAus(op);
+  }
+  melde(t('zeiger.meldung.bezug', w[0].name));
 }
 
-/// Phasenwinkel zwischen zwei gewählten Zeigern (Spannung gegen Strom, sonst erster gegen zweiten)
+/// Phasenwinkel zwischen zwei gewählten Zeigern (Spannung gegen Strom, sonst erster gegen zweiten): Bogen mit φ und
+/// Text „eilt vor/nach“, beide frei von vorhandenen Zeigern, Texten und Bögen
 function phase(k) {
   const w = gewaehlteZeiger(k);
-  if (w.length !== 2) { meldung(t('zeiger.meldung.zwei')); return; }
+  if (w.length !== 2) { melde(t('zeiger.meldung.zwei')); return; }
   let [u, i] = w;
   if (u.groesse === 'strom' && i.groesse !== 'strom') [u, i] = [i, u];
   const st = stilVon(k);
-  const r = phasenObjekte(u, i, { massstaebe: massstaebe(), regel: st.regel });
-  const objekte = ordneBeschriftungen(r.objekte.concat(k.seite().objekte), massstaebe(), { zeigerFest: true }).slice(0, r.objekte.length);
+  const ms = massstaebe();
+  const seite = k.seite();
+  const r = phasenObjekte(u, i, { massstaebe: ms, regel: st.regel });
+  const b = r.objekte[0];
+  const nahe = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+  const gleich = seite.objekte.find((o) => o.typ === 'bogen' && nahe(o.mitte, b.mitte) && Math.abs(o.start - b.start) < 1e-6 && Math.abs(o.ende - b.ende) < 1e-6);
+  // derselbe Winkel ist schon eingetragen (z. B. aus der Vorlage): nur der Text kommt dazu; sonst ein eigener Radius
+  const neu = gleich ? [] : [b];
+  if (!gleich) b.r += 7 * seite.objekte.filter((o) => o.typ === 'bogen' && nahe(o.mitte, b.mitte)).length;
   const d = Math.abs(((u.winkel - i.winkel) / GRAD + 540) % 360 - 180);
   const w0 = formatWinkel(d * GRAD);
   const vz = ((u.winkel - i.winkel) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
   const text = d < 0.05 ? t('zeiger.meldung.phasengleich', u.name, i.name)
     : t(vz > 0 ? 'zeiger.meldung.vor' : 'zeiger.meldung.nach', u.name, i.name, w0);
   if (st.eilt !== false) {
-    const b = objekte[0];
-    const mitte = (b.start + b.ende) / 2;
-    objekte.push({
-      id: 'zp' + b.id, typ: 'zeigertext', x: b.mitte[0] + Math.cos(mitte) * (b.r + 14), y: b.mitte[1] - Math.sin(mitte) * (b.r + 14),
-      zeilen: [text], groesse: 3.5, stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'text',
+    const bb = gleich || b;
+    const mitte = (bb.start + bb.ende) / 2;
+    neu.push({
+      id: neueId(), typ: 'zeigertext', x: 0, y: 0, nahe: [bb.mitte[0] + Math.cos(mitte) * (bb.r + 12), bb.mitte[1] - Math.sin(mitte) * (bb.r + 12)],
+      zeilen: [text], groesse: 3.5, stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'text', diagramm: u.diagramm || u.id,
     });
   }
-  fuehre(k, objekte.map((o) => hinzu(k, o)));
-  meldung(text.replace(/_/g, ''));
+  if (!neu.length) { melde(text.replace(/_/g, '')); return; }
+  ordneBeschriftungen(neu, ms, { fest: seite.objekte });
+  fuehre(k, neu.map((o) => hinzu(k, o)));
+  melde(text.replace(/_/g, ''));
 }
 
 function addiere(k, minus) {
   const w = gewaehlteZeiger(k);
-  if (minus ? w.length !== 2 : w.length < 2) { meldung(t(minus ? 'zeiger.meldung.zwei' : 'zeiger.meldung.zweiOderMehr')); return; }
+  if (minus ? w.length !== 2 : w.length < 2) { melde(t(minus ? 'zeiger.meldung.zwei' : 'zeiger.meldung.zweiOderMehr')); return; }
   const st = stilVon(k);
   const liste = w.map((o, n) => ({ o, faktor: minus && n === 1 ? -1 : 1 }));
   const name = freierName(k.seite().objekte, STANDARD_NAME[w[0].groesse] || w[0].name);
   const r = additionObjekte(liste, { art: st.addition, massstaebe: massstaebe(), name, verknuepfen: st.verknuepfen !== false });
-  if (!r) { meldung(t('zeiger.meldung.einheiten')); return; }
+  if (!r) { melde(t('zeiger.meldung.einheiten')); return; }
   const seite = k.seite().id;
   const ops = r.aendern.map((a) => ({ art: 'aendern', seite, id: a.id, felder: { verknuepft: a.verknuepft } }));
   fuehre(k, ops.concat(r.objekte.map((o) => hinzu(k, o))));
   const e = r.objekte[r.objekte.length - 1];
   k.setzeAuswahl([e.id]);
-  meldung(t('zeiger.meldung.ergebnis', `${e.name} = ${formatText(e, 'polar')}`));
+  melde(t('zeiger.meldung.ergebnis', `${e.name} = ${formatText(e, 'polar')}`));
 }
 
 function scheitel(k) {
   const w = gewaehlteZeiger(k);
-  if (!w.length) { meldung(t('zeiger.meldung.einsOderMehr')); return; }
+  if (!w.length) { melde(t('zeiger.meldung.einsOderMehr')); return; }
   const ops = [];
   const gruppen = new Set();
   for (const o of w) {
@@ -22902,6 +23104,15 @@ function einrichten(k) {
     eingabe(k, z.o, e.sx + k.flaeche.getBoundingClientRect().left, e.sy + k.flaeche.getBoundingClientRect().top);
   });
   k.an('seite', () => aufraeumen(null));
+  // Markierung und Griffe folgen jeder Änderung (auch Rückgängig, Bezugszeiger)
+  k.an('operation', () => { if (k.zustand.werkzeug === 'zeiger') k.plane('aktiv'); });
+}
+
+let letzte = null;
+/// Meldung des Werkzeugs; eine noch sichtbare Meldung des Werkzeugs weicht der neuen (keine Stapel gleicher Texte)
+function melde(text) {
+  if (letzte) letzte.schliessen();
+  letzte = meldung(text);
 }
 
 const anzahl = (n) => (k) => gewaehlteZeiger(k).length !== n;
@@ -25517,6 +25728,68 @@ function zeichneLegende(ctx, ab, o, u, rand, eintraege) {
   });
 }
 
+// MARK: Platz für die Gleichungen der Ausgleichskurven
+
+/// Kasten der Legende [x0, y0, x1, y1] (wie zeichneLegende)
+function legendenKasten(ab, eintraege) {
+  const g = SCHRIFT;
+  const breite = Math.max(...eintraege.map((e) => formelBreite(zerlegeFormel(e.name, { komma: sprache() !== 'en' }), g))) + 9;
+  const hoehe = eintraege.length * g * 1.35 + 2;
+  const x = ab.x1 - breite - 1.5, y = ab.y0 + 1.5;
+  return [x, y, x + breite, y + hoehe];
+}
+
+/// Punkte (mm), die eine Gleichung nicht verdecken soll: Messpunkte, Kurven und Ausgleichskurven
+function gleichungsHindernisse(ab, o) {
+  const p = [];
+  const n = 160;
+  (o.quellen || []).forEach((q) => {
+    const achse = q.achse === 'y2' && o.achsen.y2 ? 'y2' : 'y';
+    const fs = [];
+    if (q.art === 'werte') {
+      for (const w of q.punkte || []) if (Number.isFinite(w[0]) && Number.isFinite(w[1])) p.push(ab.zuMm(w[0], w[1], achse));
+      if (q.ausgleich) { const r = regression(q.punkte, q.ausgleich); if (r) fs.push(r.f); }
+    }
+    for (const f of fs) {
+      for (let i = 0; i <= n; i++) {
+        const xw = ab.ax.log ? Math.exp(Math.log(ab.ax.von) + i / n * (Math.log(ab.ax.bis) - Math.log(ab.ax.von))) : ab.ax.von + i / n * (ab.ax.bis - ab.ax.von);
+        const y = f(xw);
+        if (Number.isFinite(y)) p.push(ab.zuMm(xw, y, achse));
+      }
+    }
+  });
+  for (const k of kurven(o)) {
+    for (let i = 0; i <= n; i++) {
+      const xw = ab.ax.von + i / n * (ab.ax.bis - ab.ax.von);
+      const y = k.f(xw);
+      if (Number.isFinite(y)) p.push(ab.zuMm(xw, y, k.achse));
+    }
+  }
+  return p;
+}
+
+const schneidet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/// erste freie Stelle für einen Kasten b × h in der Fläche (Ecken zuerst, dann Ränder), sonst null
+function freieEcke(ab, b, h, punkte, belegt) {
+  const rand = 1.5, luft = 1.2;
+  const xs = [ab.x0 + rand + 0.5, ab.x1 - b - rand, (ab.x0 + ab.x1 - b) / 2];
+  const ys = [ab.y0 + rand, ab.y1 - h - rand, (ab.y0 + ab.y1 - h) / 2];
+  const folge = [[0, 0], [1, 0], [1, 1], [0, 1], [2, 0], [2, 1], [0, 2], [1, 2]];
+  for (const [i, j] of folge) {
+    const k = [xs[i], ys[j], xs[i] + b, ys[j] + h];
+    if (k[0] < ab.x0 || k[2] > ab.x1 || k[1] < ab.y0 || k[3] > ab.y1) continue;
+    if (belegt.some((x) => schneidet(k, x))) continue;
+    const gross = [k[0] - luft, k[1] - luft, k[2] + luft, k[3] + luft];
+    if (punkte.some(([x, y]) => x >= gross[0] && x <= gross[2] && y >= gross[1] && y <= gross[3])) continue;
+    // Achsen in der Fläche (vier Quadranten) nicht überdecken
+    if (ab.xAchseY > gross[1] && ab.xAchseY < gross[3]) continue;
+    if (ab.yAchseX > gross[0] && ab.yAchseX < gross[2]) continue;
+    return k;
+  }
+  return null;
+}
+
 // MARK: Sonderformen
 
 function zeichneImpuls(ctx, ab, o, u, rand) {
@@ -25697,13 +25970,24 @@ function zeichneDiagramm(ctx, o, u) {
   zeichneMasse(ctx, ab, o, u, rand);
   zeichneMarken(ctx, ab, o, u, rand);
 
-  // Gleichungen der Ausgleichskurven links oben in der Fläche
-  ausgleichTexte.forEach((a, i) => {
-    ctx.fillStyle = a.farbe;
-    const y = ab.y0 + 3 + i * SCHRIFT * 2.6;
-    formelLinks(ctx, a.text, ab.x0 + 2, y, SCHRIFT, rand);
-    formelLinks(ctx, 'R^2 = ' + zahlText(a.r2, 4, sp), ab.x0 + 2, y + SCHRIFT * 1.2, SCHRIFT, rand);
-  });
+  // Gleichungen der Ausgleichskurven: freie Ecke der Fläche (keine Messpunkte, Kurven, Legende), sonst unter dem Diagramm
+  if (ausgleichTexte.length) {
+    const hinder = gleichungsHindernisse(ab, o, legende);
+    const belegt = (o.legende || 'aus') === 'kasten' && legende.length ? [legendenKasten(ab, legende)] : [];
+    let unten = o.y + o.h + 1;
+    ausgleichTexte.forEach((a) => {
+      const r2 = 'R^2 = ' + zahlText(a.r2, 4, sp);
+      const komma = { komma: sp !== 'en' };
+      const b = Math.max(formelBreite(zerlegeFormel(a.text, komma), SCHRIFT), formelBreite(zerlegeFormel(r2, komma), SCHRIFT));
+      const h = SCHRIFT * 2.3;
+      let kasten = freieEcke(ab, b, h, hinder, belegt);
+      if (!kasten) { kasten = [ab.x0, unten, ab.x0 + b, unten + h]; unten += h + 0.6; }
+      belegt.push(kasten);
+      ctx.fillStyle = a.farbe;
+      formelLinks(ctx, a.text, kasten[0], kasten[1] + SCHRIFT * 0.55, SCHRIFT, rand);
+      formelLinks(ctx, r2, kasten[0], kasten[1] + SCHRIFT * 1.75, SCHRIFT, rand);
+    });
+  }
 
   // Legende oder Namen an den Kurven
   const art = o.legende || 'aus';
@@ -25742,7 +26026,7 @@ registriereZeichner('diagramm', zeichneDiagramm);
 // ── js/panels/diagramm-eingabe.js ──
 __def["js/panels/diagramm-eingabe.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "schliesseDiagrammEingabe": () => schliesseDiagrammEingabe, "oeffneDiagrammEingabe": () => oeffneDiagrammEingabe, "diagrammEingabeOffen": () => diagrammEingabeOffen });
+__exportiere(__ns, { "schliesseDiagrammEingabe": () => schliesseDiagrammEingabe, "legeInFreieFlaeche": () => legeInFreieFlaeche, "oeffneDiagrammEingabe": () => oeffneDiagrammEingabe, "diagrammEingabeOffen": () => diagrammEingabeOffen });
 // diagramm-eingabe.js – Einstellungsfenster eines Diagramms (öffnet sich nach dem Anlegen und beim Doppeltipp):
 // Art (Linien, Säulen, Balken, Kreis), Achsen (Formelzeichen, Einheit, Bereich, Teilung, logarithmisch, rechte
 // Achse), Quadranten, Gitter, Legende, Kurven und Daten (Sinusgrößen, Funktionen, Wertetabellen mit Einfügen aus
@@ -25750,6 +26034,8 @@ __exportiere(__ns, { "schliesseDiagrammEingabe": () => schliesseDiagrammEingabe,
 // einem Punkt und schraffierte Flächen. Jede Änderung ist eine Operation 'aendern' (Rückgängig); Eingaben in
 // dasselbe Feld werden zu einem Schritt zusammengefasst.
 const { fenster } = __hole('js/oberflaeche/fenster.js');
+const { freieFlaeche } = __hole('js/instrumente/platte.js');
+const { grenzen } = __hole('js/modell/objekte.js');
 const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 const { t, sprache } = __hole('js/i18n.js');
 const { zahl, liesZahl } = __hole('js/kern/zahlformat.js');
@@ -26310,6 +26596,31 @@ function einrichtenFenster(kk) {
   k.an('sprache', () => { if (diagrammEingabeOffen()) zeichne(); });
 }
 
+/// legt ein Fenster in die freie Fläche der Tafel (ohne Kontext- und Werkzeugleiste), möglichst nicht über dem
+/// Weltrechteck meiden [x0, y0, x1, y1] (mm); bleibt, wo es ist, wenn es dort schon gut liegt
+function legeInFreieFlaeche(kk, f, meiden = null) {
+  if (!f.offen) return;
+  const fl = kk.flaeche.getBoundingClientRect(), ap = kk.app.getBoundingClientRect();
+  const [x0, y0, x1, y1] = freieFlaeche(kk);
+  const [w, h] = f.groesse;
+  const rand = 12;
+  let m = null;
+  if (meiden) {
+    const a = kk.kamera.zuSchirm(meiden[0], meiden[1]), b = kk.kamera.zuSchirm(meiden[2], meiden[3]);
+    m = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  }
+  const passt = (x, y) => x >= x0 && y >= y0 && x + w <= x1 && y + h <= y1;
+  const frei = (x, y) => !m || x + w <= m[0] - rand || x >= m[2] + rand || y + h <= m[1] - rand || y >= m[3] + rand;
+  const jetzt = f.el.getBoundingClientRect();
+  const jx = jetzt.left - fl.left, jy = jetzt.top - fl.top;
+  if (passt(jx, jy) && frei(jx, jy)) return;
+  const kandidaten = [[x1 - w - rand, y0 + rand], [x0 + rand, y0 + rand], [x1 - w - rand, y1 - h - rand], [x0 + rand, y1 - h - rand]];
+  if (m) kandidaten.unshift([m[2] + rand * 2, Math.max(y0 + rand, Math.min(y1 - h - rand, (m[1] + m[3]) / 2 - h / 2))], [m[0] - w - rand * 2, Math.max(y0 + rand, Math.min(y1 - h - rand, (m[1] + m[3]) / 2 - h / 2))]);
+  const ziel = kandidaten.find(([x, y]) => passt(x, y) && frei(x, y)) || kandidaten.find(([x, y]) => passt(x, y))
+    || [Math.max(x0, Math.min(x1 - w, jx)), y0 + 4];      // zu groß für die freie Fläche: wenigstens unter der oberen Leiste
+  f.setzeLage(ziel[0] + fl.left - ap.left, ziel[1] + fl.top - ap.top);
+}
+
 /// öffnet das Fenster für das Diagramm mit der Kennung oid
 function oeffneDiagrammEingabe(kk, oid) {
   if (!fen) einrichtenFenster(kk);
@@ -26317,6 +26628,7 @@ function oeffneDiagrammEingabe(kk, oid) {
   zeichne();
   fen.oeffnen();
   if (schutz) schutz.geoeffnet();
+  requestAnimationFrame(() => { const o = obj(); if (o) legeInFreieFlaeche(kk, fen, grenzen(o)); });
 }
 };
 
@@ -26337,6 +26649,7 @@ __exportiere(__ns, { "standardZustand": () => standardZustand, "normiere": () =>
 //   nulldurchgaenge(z)            ωt ∈ [0, 2π) mit y = 0 → [{ wt, steigend }]
 //   zeitachse(zustand)            Achse des Liniendiagramms (ωt in ° oder rad, t in ms)
 //   standbild(zeigerListe, zustand, opt) → Operation (Gruppe): Zeiger als Objekte 'zeiger' + ein 'diagramm'
+const { STANDARD_MASSSTAB } = __hole('js/kern/zeiger.js');
 const { schoeneZahl, rahmenFuer, achse, TAU } = __hole('js/kern/diagramm.js');
 
 const WURZEL2 = Math.SQRT2;
@@ -26501,8 +26814,9 @@ function standbild(liste, zustand, opt) {
     if (s12 && e === liste[0].einheit) gross = Math.max(gross, s12.scheitel);
     const groesse = zs[0].groesse || 'sonst';
     const neu = tafelMassstab(gross, e, groesse);
-    let nameNeu = groesse;
-    if (vorhanden[nameNeu] && vorhanden[nameNeu].einheit !== e) nameNeu = groesse + '_' + (e || 'x');
+    // Name wie bei den Zeiger-Vorlagen: Formelzeichen der Größe (U, I, Z …), Legende „U: 1 cm ≙ 200 V“
+    let nameNeu = STANDARD_MASSSTAB[groesse] || String(zs[0].name || 'X').charAt(0).toUpperCase() || 'X';
+    if (vorhanden[nameNeu] && vorhanden[nameNeu].einheit !== e) nameNeu = nameNeu + '_' + (e || 'x');
     if (vorhanden[nameNeu]) { massstabVon[e] = { name: nameNeu, ...vorhanden[nameNeu] }; continue; }
     neueMassstaebe[nameNeu] = neu;
     massstabVon[e] = { name: nameNeu, ...neu };
@@ -26517,7 +26831,7 @@ function standbild(liste, zustand, opt) {
   const baueZeiger = (z, felder = {}) => ({
     id: id(), typ: 'zeiger', ursprung: [mx, my], betrag: z.scheitel, winkel: normiere(z.phi + wt),
     groesse: z.groesse || 'sonst', name: z.name, einheit: z.einheit, ...(z.komplex ? { komplex: true } : {}),
-    wert: 'scheitel', massstab: (massstabVon[z.einheit] || {}).name || z.groesse || 'sonst',
+    wert: 'scheitel', massstab: (massstabVon[z.einheit] || {}).name || STANDARD_MASSSTAB[z.groesse] || 'X',
     stil: { farbe: z.farbe || 'blau', staerke: 0.7, art: 'voll' }, ...felder,
   });
   for (const z of liste) zeigerObjekte.push(baueZeiger(z));
@@ -26582,6 +26896,7 @@ __exportiere(__ns, { "oeffneRotation": () => oeffneRotation, "schliesseRotation"
 // Zeiger, die Projektionen und die Punkte auf den Kurven gezeichnet. requestAnimationFrame läuft nur, solange
 // das Fenster offen, die Seite sichtbar und die Animation eingeschaltet ist; die Tafel wird dabei nicht neu gezeichnet.
 const { fenster } = __hole('js/oberflaeche/fenster.js');
+const { legeInFreieFlaeche } = __hole('js/panels/diagramm-eingabe.js');
 const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
 const { t, sprache } = __hole('js/i18n.js');
@@ -26660,7 +26975,19 @@ function massPfeil(ctx, x0, x1, y, farbe) {
   zeichneSpitze(ctx, x0, y, r + Math.PI, 8);
 }
 
+/// Beschriftungen ohne Überlappung: der erste freie Kandidat [x, y, ausrichtung] wird gezeichnet (sonst der letzte)
+let belegt = [];
+function setzeText(ctx, g, lauf, kandidaten, groesse = 11) {
+  const w = laeufeBreite(lauf, groesse), h = groesse * 1.15;
+  const kasten = ([x, y, a]) => { const x0 = a === 'mitte' ? x - w / 2 : a === 'rechts' ? x - w : x; return [x0 - 2, y - h / 2, x0 + w + 2, y + h / 2]; };
+  const frei = (k) => k[0] >= 1 && k[2] <= g.b - 1 && k[1] >= 1 && k[3] <= g.h - 1 && !belegt.some((b) => k[0] < b[2] && b[0] < k[2] && k[1] < b[3] && b[1] < k[3]);
+  const wahl = kandidaten.find((c) => frei(kasten(c))) || kandidaten[kandidaten.length - 1];
+  belegt.push(kasten(wahl));
+  zeichneLaeufe(ctx, lauf, wahl[0], wahl[1], groesse, wahl[2]);
+}
+
 function zeichneGrund(ctx, g) {
+  belegt = [];
   const sp = sprache();
   ctx.fillStyle = hg();
   ctx.fillRect(0, 0, g.b, g.h);
@@ -26719,7 +27046,9 @@ function zeichneGrund(ctx, g) {
     const z = liste.find((x) => x.einheit === e);
     ctx.fillStyle = fw(z.farbe);
     const lauf = [...symbolLaeufe(augenblicksName(z.name) || 'y'), ...(e ? [{ text: ' ' + ({ de: 'in', fr: 'en', en: 'in' }[sp] || 'in') + ' ' + e, kursiv: false, lage: 'normal' }] : [])];
-    lx += zeichneLaeufe(ctx, lauf, lx, yo - 16, gs, 'links') + 16;
+    const bl = zeichneLaeufe(ctx, lauf, lx, yo - 16, gs, 'links');
+    belegt.push([lx - 2, yo - 16 - gs * 0.6, lx + bl + 2, yo - 16 + gs * 0.6]);
+    lx += bl + 16;
   }
   // Kurven
   const n = 240;
@@ -26740,9 +27069,7 @@ function zeichneGrund(ctx, g) {
   const kurz = (v, e) => mitEinheit(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2, e, { kuerzen: true });
   // Scheitelwerte am Maximum
   if (an.scheitel) {
-    // gleich hohe Scheitel (eigene Skala je Einheit): der früheste Scheitel links beschriftet, die anderen rechts
-    const scheitelX = (z) => xBei(g, ((Math.PI / 2 - z.phi) % TAU + TAU) % TAU);
-    const ersterX = Math.min(...alle.map(scheitelX));
+    // gleich hohe Scheitel (eigene Skala je Einheit): Beschriftung am Scheitel, sonst daneben oder gestaffelt
     for (const z of alle) {
       const w = ((Math.PI / 2 - z.phi) % TAU + TAU) % TAU;
       const x = xBei(g, w), y = yVon(g, z, w);
@@ -26753,16 +27080,19 @@ function zeichneGrund(ctx, g) {
       ctx.setLineDash([]);
       ctx.fillStyle = fw(z.farbe);
       const s = z.summe ? '' : scheitelName(z.name);
-      if (s) {
-        const lauf = [...symbolLaeufe(s), { text: ' = ' + kurz(z.scheitel, z.einheit), kursiv: false, lage: 'normal' }];
-        const links = x === ersterX && x - 5 - laeufeBreite(lauf, 11) >= g.xd0 + 4;     // nicht über die y-Achse
-        zeichneLaeufe(ctx, lauf, links ? x - 5 : (x === ersterX ? g.xd0 + 4 : x + 5), y - 9, 11, links ? 'rechts' : 'links');
+      if (!s) continue;
+      const lauf = [...symbolLaeufe(s), { text: ' = ' + kurz(z.scheitel, z.einheit), kursiv: false, lage: 'normal' }];
+      const kandidaten = [];
+      for (let stufe = 0; stufe < 5; stufe++) {
+        const yy = y - 9 - stufe * 13;
+        kandidaten.push([x, yy, 'mitte'], [x + 6, yy, 'links'], [x - 6, yy, 'rechts']);
       }
+      setzeText(ctx, g, lauf, kandidaten);
     }
   }
   // Effektivwertlinien
   if (an.effektiv) {
-    let rechts = g.xd1;     // Beschriftungen nebeneinander von rechts, damit gleich hohe Linien lesbar bleiben
+    const rechts = g.xd1;     // Beschriftungen von rechts, bei gleich hohen Linien nebeneinander
     for (const z of liste) {
       const y = g.mitte[1] - (g.sk[z.einheit] || 1) * effektiv(z);
       ctx.strokeStyle = fw(z.farbe);
@@ -26771,7 +27101,10 @@ function zeichneGrund(ctx, g) {
       ctx.beginPath(); ctx.moveTo(g.xd0, y); ctx.lineTo(g.xd1, y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = fw(z.farbe);
-      rechts -= zeichneLaeufe(ctx, [...symbolLaeufe(effektivName(z.name)), { text: ' = ' + kurz(effektiv(z), z.einheit), kursiv: false, lage: 'normal' }], rechts, y - 8, 11, 'rechts') + 12;
+      const lauf = [...symbolLaeufe(effektivName(z.name)), { text: ' = ' + kurz(effektiv(z), z.einheit), kursiv: false, lage: 'normal' }];
+      const kandidaten = [];
+      for (let n = 0; n < 6; n++) kandidaten.push([rechts - n * 70, y - 8, 'rechts'], [rechts - n * 70, y + 9, 'rechts']);
+      setzeText(ctx, g, lauf, kandidaten);
     }
   }
   // Nulldurchgänge
@@ -27193,7 +27526,7 @@ function oeffneRotation(kk) {
   ausAuswahl(true);
   fen.oeffnen();
   if (schutz) schutz.geoeffnet();
-  requestAnimationFrame(() => { neuGezeichnet(); starte(); });
+  requestAnimationFrame(() => { legeInFreieFlaeche(k, fen); neuGezeichnet(); starte(); });
 }
 
 function schliesseRotation() { if (fen) fen.schliessen(); }
@@ -27227,7 +27560,8 @@ const MIN_GROESSE = 30;    // mm, kleinster Rahmen
 
 registriereTyp('diagramm', {
   doppeltipp: true,
-  grenzen: (o) => [o.x, o.y, o.x + o.b, o.y + o.h],
+  // unter dem Rahmen ist Platz für Gleichungen der Ausgleichskurven, die in der Fläche keine freie Ecke finden
+  grenzen: (o) => [o.x, o.y, o.x + o.b, o.y + o.h + (o.quellen || []).filter((q) => q.art === 'werte' && q.ausgleich).length * 9],
   treffer: (o, x, y, tol) => x >= o.x - tol && x <= o.x + o.b + tol && y >= o.y - tol && y <= o.y + o.h + tol,
   verschoben: (o, dx, dy) => ({ x: o.x + dx, y: o.y + dy }),
   // Ecken der Achsenfläche und der Ursprung der Achsen fangen
@@ -27500,6 +27834,439 @@ function einrichten(k) {
     const n = fuegeTabelleEin(k, o, text);
     meldung(k.t('diagramm.eingefuegt') + ' (' + n + ')', { dauer: 2500 });
   }, true);
+}
+};
+
+// ── js/speicher/nativ.js ──
+__def["js/speicher/nativ.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "stempelVon": () => stempelVon, "unterschrift": () => unterschrift, "istLeereTafel": () => istLeereTafel, "entscheide": () => entscheide, "erkenneAenderungen": () => erkenneAenderungen, "baueHuelle": () => baueHuelle, "pruefeHuelle": () => pruefeHuelle, "einrichten": () => einrichten, "ABGLEICH": () => ABGLEICH, "TAGE30": () => TAGE30, "Abgleich": () => Abgleich });
+// nativ.js – Brücke zur Geotafel-App (iPhone, iPad, Mac): gleicht die Tafeln „Meine Tafeln“ zwischen den Geräten ab.
+// Aktiv nur, wenn die Seite in der App läuft (window.webkit.messageHandlers.geotafel); im Browser tut dieses Modul nichts.
+//
+// Wie es arbeitet:
+//  - Nach jedem Autospeichern (und alle 10 s sowie beim Verbergen der Seite) vergleicht die Brücke die gespeicherten
+//    Tafeln mit dem zuletzt gemeldeten Stand. Jede geänderte Tafel geht als „Hülle“ (JSON: Kopf + Tafel im Format von
+//    .geotafel, samt Bildern) an die App: postMessage({ art: 'schreibe', id, stempel, text }).
+//  - Die App legt je Tafel und Gerät eine eigene Datei im iCloud-Bereich ab, liest die Dateien der anderen Geräte und
+//    ruft window.geotafelNativ.uebernehme(text, datei) auf. Die jüngste Angabe gewinnt (Stempel = jüngste Zeit aus
+//    „geändert“ und „gelöscht“, beim Wiederherstellen die Zeit der Wiederherstellung). Gelöschte Tafeln wandern mit
+//    ihrem Löschzeitpunkt, endgültig entfernte als Löschmarke („entfernt“).
+//  - Die Tafel, die gerade offen ist, wird nie mitten in der Bearbeitung ersetzt: eine neuere Fassung wartet, bis kein
+//    Stift aufliegt, alles gesichert ist und 4 s nichts passiert ist – oder bis zum nächsten Seitenwechsel.
+//  - Leere, unberührte Tafeln (jedes Gerät legt beim ersten Start eine an) werden nicht abgeglichen.
+// Eingebunden in js/app.js: `einrichten(k)` wird nur in der App aufgerufen (Nachrichtenkanal geotafel vorhanden).
+// Die Geotafel-App lädt das Modul bei Bedarf auch selbst nach; mehrfaches Einrichten ist harmlos.
+// Der Kern (stempelVon, entscheide, erkenneAenderungen, baueHuelle, pruefeHuelle, Abgleich) ist ohne DOM ladbar und
+// mit JavaScriptCore getestet (tests/nativ.test.mjs); einrichten() lädt die übrigen Module erst bei Bedarf.
+
+const ABGLEICH = 1;                         // Fassung der Hülle
+const TAGE30 = 30 * 24 * 60 * 60 * 1000;    // so lange liegt eine gelöschte Tafel im Papierkorb
+const SCHLUESSEL = 'geotafel.nativ.bekannt';       // localStorage: zuletzt gemeldeter Stand je Tafel
+const RUHE = 4000;                                 // ms ohne Operation, bevor die offene Tafel ersetzt wird
+
+const zahl = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+// MARK: reine Hilfen
+
+/// Stempel einer gespeicherten Tafel: die jüngste Zeit aus „geändert“ und „gelöscht“
+function stempelVon(e) {
+  return Math.max(zahl(e && e.geaendert), zahl(e && e.geloescht));
+}
+
+/// Unterschrift für die Änderungserkennung (Kopf der Tafel, ohne Inhalt)
+function unterschrift(e) {
+  return [zahl(e.geaendert), zahl(e.geloescht), e.titel || '', zahl(e.seitenzahl)].join('|');
+}
+
+/// leere, unberührte Tafel: kein Titel, eine Seite ohne Objekte, nichts im Papierkorb
+function istLeereTafel(dok) {
+  return !!dok && !dok.titel && Array.isArray(dok.seiten) && dok.seiten.length === 1 &&
+    (dok.seiten[0].objekte || []).length === 0 && !(dok.papierkorb && dok.papierkorb.length);
+}
+
+/// Was tun mit der Hülle `fern` eines anderen Geräts?
+///   lokal: null (Tafel unbekannt) | { stempel, entfernt? } (entfernt = hier endgültig gelöscht)
+/// Ergebnis: 'neu' | 'uebernehmen' | 'entfernen' | 'behalten' | 'gleich' | 'ignorieren'
+function entscheide(lokal, fern, jetzt = Date.now()) {
+  const s = zahl(fern.stempel);
+  if (fern.entfernt) {
+    if (!lokal || lokal.entfernt) return 'ignorieren';
+    return s > lokal.stempel ? 'entfernen' : 'behalten';
+  }
+  if (!lokal) {
+    return (fern.geloescht && zahl(fern.geloescht) < jetzt - TAGE30) ? 'ignorieren' : 'neu';
+  }
+  if (lokal.entfernt) return s > lokal.stempel ? 'neu' : 'behalten';
+  if (s > lokal.stempel) return 'uebernehmen';
+  return s === lokal.stempel ? 'gleich' : 'behalten';
+}
+
+/// Welche lokalen Tafeln sind seit dem letzten Melden neu oder geändert, welche endgültig verschwunden?
+///   liste: Tafeln ohne Inhalt (db.liste()), bekannt: { id: { sig, stempel, entfernt? } }
+/// Ergebnis: { aenderungen: [{ id, stempel, sig }], entfernt: [{ id, stempel }] }
+function erkenneAenderungen(liste, bekannt, jetzt = Date.now()) {
+  const aenderungen = [];
+  const da = new Set();
+  for (const e of liste) {
+    da.add(e.id);
+    const sig = unterschrift(e);
+    const b = bekannt[e.id];
+    if (b && !b.entfernt && b.sig === sig) continue;
+    let stempel = stempelVon(e);
+    // geändert wurde nur der Papierkorb-Zustand (Wiederherstellen) oder die Uhr lief zurück: jetzt zählt die Gegenwart
+    if (b && stempel <= zahl(b.stempel)) stempel = Math.max(jetzt, zahl(b.stempel) + 1);
+    if (b && b.entfernt) stempel = Math.max(stempel, zahl(b.stempel) + 1);
+    aenderungen.push({ id: e.id, stempel, sig });
+  }
+  const entfernt = [];
+  for (const id of Object.keys(bekannt)) {
+    const b = bekannt[id];
+    if (da.has(id) || b.entfernt) continue;
+    entfernt.push({ id, stempel: Math.max(jetzt, zahl(b.stempel) + 1) });
+  }
+  return { aenderungen, entfernt };
+}
+
+/// Hülle als JSON-Text; `tafelText` ist schon JSON (alsDatei) und wird unverändert eingebettet
+function baueHuelle({ id, stempel, titel = '', erstellt = 0, geaendert = 0, geloescht = null, seitenzahl = 1, entfernt = false, von = '' }, tafelText = null) {
+  const kopf = JSON.stringify({ abgleich: ABGLEICH, id, stempel, titel, erstellt, geaendert, geloescht, seitenzahl, entfernt: !!entfernt, von });
+  return (tafelText && !entfernt) ? kopf.slice(0, -1) + ',"tafel":' + tafelText + '}' : kopf;
+}
+
+/// Hülle prüfen; null, wenn sie unbrauchbar ist (kein Objekt, falsche Fassung, ohne Kennung oder Tafel)
+function pruefeHuelle(h) {
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
+  if (h.abgleich !== ABGLEICH) return null;
+  if (typeof h.id !== 'string' || !/^[a-z0-9]{4,40}$/.test(h.id)) return null;
+  if (!(zahl(h.stempel) > 0)) return null;
+  if (!h.entfernt && (!h.tafel || typeof h.tafel !== 'object' || Array.isArray(h.tafel))) return null;
+  return {
+    id: h.id, stempel: zahl(h.stempel), titel: typeof h.titel === 'string' ? h.titel : '',
+    erstellt: zahl(h.erstellt), geaendert: zahl(h.geaendert), geloescht: h.geloescht == null ? null : zahl(h.geloescht),
+    seitenzahl: zahl(h.seitenzahl) || 1, entfernt: !!h.entfernt, von: typeof h.von === 'string' ? h.von : '', tafel: h.tafel || null,
+  };
+}
+
+// MARK: Abgleich
+
+/// Der Abgleich einer Tafelsammlung. Abhängigkeiten werden übergeben (im Test mit Ersatz, in der App echt):
+///   k           Kontext der App (zustand, setzeDokument, geheZuSeite, t)
+///   db          js/speicher/indexeddb.js (liste, lade, sichere, loescheEndgueltig)
+///   format      js/modell/format.js (alsDatei, ausDatei, bildKennungen)
+///   bilder      js/speicher/bilder.js (ladeAlle, uebernimm)
+///   senden(obj) Nachricht an die App
+///   speicher    { lade() → Objekt, sichere(Objekt) } für den gemeldeten Stand
+///   jetzt()     Uhr; hinweis(text) kurze Meldung an den Nutzer
+class Abgleich {
+  constructor({ k, db, format, bilder, senden, speicher, jetzt = () => Date.now(), hinweis = () => {}, von = '', aktiv = true }) {
+    this.k = k;
+    this.db = db;
+    this.format = format;
+    this.bilder = bilder;
+    this.senden = senden;
+    this.speicher = speicher;
+    this.jetzt = jetzt;
+    this.hinweis = hinweis;
+    this.von = von;
+    this.aktiv = aktiv;         // false, solange die App keinen iCloud-Bereich hat: nichts melden, nichts als „gemeldet“ merken
+    this.bekannt = {};
+    try { this.bekannt = (speicher && speicher.lade()) || {}; } catch (e) { this.bekannt = {}; }
+    this.wartend = {};          // id → { h, datei }: neuere Fassung der gerade offenen Tafel
+    this.zeigerUnten = false;
+    this.ungesichert = false;
+    this.letzteOperation = 0;
+    this.seitenwechsel = false;
+    this._kette = Promise.resolve();
+  }
+
+  /// führt fn nach allen bisherigen Aufträgen aus (nie zwei Abgleichschritte gleichzeitig)
+  _seriell(fn) {
+    const lauf = this._kette.then(fn, fn);
+    this._kette = lauf.then(() => {}, () => {});
+    return lauf;
+  }
+
+  _merke() {
+    try { if (this.speicher) this.speicher.sichere(this.bekannt); } catch (e) { /* voll: beim nächsten Mal neu */ }
+  }
+
+  _stempel(e) {
+    const b = this.bekannt[e.id];
+    return (b && !b.entfernt && b.sig === unterschrift(e)) ? b.stempel : stempelVon(e);
+  }
+
+  /// lokale Änderungen an die App melden
+  pruefeLokal() { return this._seriell(() => this._pruefeLokal()); }
+
+  async _pruefeLokal() {
+    if (!this.aktiv) return 0;
+    const liste = await this.db.liste();
+    const jetzt = this.jetzt();
+    const r = erkenneAenderungen(liste, this.bekannt, jetzt);
+    let gemeldet = 0;
+    for (const a of r.aenderungen) {
+      const e = await this.db.lade(a.id);
+      if (!e) continue;
+      const sig = unterschrift(e);
+      if (sig !== a.sig) continue;                       // inzwischen wieder geändert: nächste Runde
+      const erstmals = !this.bekannt[a.id];
+      if (erstmals && !e.geloescht && istLeereTafel(e.dok)) {
+        this.bekannt[a.id] = { sig, stempel: a.stempel, leer: true };
+        continue;
+      }
+      let tafelText;
+      try {
+        await this.bilder.ladeAlle(this.format.bildKennungen(e.dok));
+        tafelText = this.format.alsDatei(e.dok);
+      } catch (x) {
+        if (typeof console !== 'undefined') console.warn(x);
+        continue;
+      }
+      const text = baueHuelle({
+        id: a.id, stempel: a.stempel, titel: e.titel || '', erstellt: e.erstellt, geaendert: e.geaendert,
+        geloescht: e.geloescht == null ? null : e.geloescht, seitenzahl: e.seitenzahl, von: this.von,
+      }, tafelText);
+      this.senden({ art: 'schreibe', id: a.id, stempel: a.stempel, text });
+      this.bekannt[a.id] = { sig, stempel: a.stempel };
+      gemeldet++;
+    }
+    for (const x of r.entfernt) {
+      this.senden({ art: 'schreibe', id: x.id, stempel: x.stempel, text: baueHuelle({ id: x.id, stempel: x.stempel, entfernt: true, von: this.von }) });
+      this.bekannt[x.id] = { entfernt: true, stempel: x.stempel };
+      gemeldet++;
+    }
+    if (r.aenderungen.length || r.entfernt.length) this._merke();
+    return gemeldet;
+  }
+
+  /// Hülle eines anderen Geräts verarbeiten; liefert das Ergebnis (steht auch in der Quittung an die App)
+  uebernehme(text, datei = '') {
+    return this._seriell(() => this._uebernehme(text, datei));
+  }
+
+  _quittung(datei, ergebnis, id = '') {
+    this.senden({ art: 'quittung', datei, ergebnis, id });
+    return ergebnis;
+  }
+
+  async _uebernehme(text, datei) {
+    let h = null;
+    try { h = pruefeHuelle(JSON.parse(text)); } catch (e) { h = null; }
+    if (!h) return this._quittung(datei, 'fehler');
+    try {
+      await this._pruefeLokal();                         // eigener Stand zuerst auf dem neuesten Stand
+      return await this._bearbeite(h, datei, false);
+    } catch (e) {
+      if (typeof console !== 'undefined') console.warn(e);
+      return this._quittung(datei, 'fehler', h.id);
+    }
+  }
+
+  _offen(id) { return this.k.zustand.tafelId === id; }
+
+  _sicher() {
+    if (this.zeigerUnten || this.ungesichert) return false;
+    return this.seitenwechsel || this.jetzt() - this.letzteOperation >= RUHE;
+  }
+
+  async _lokalVon(id) {
+    const e = await this.db.lade(id);
+    if (e) return { stempel: this._stempel(e) };
+    const b = this.bekannt[id];
+    return b && b.entfernt ? { entfernt: true, stempel: b.stempel } : null;
+  }
+
+  async _bearbeite(h, datei, ausWarteschlange) {
+    const lokal = await this._lokalVon(h.id);
+    const was = entscheide(lokal, h, this.jetzt());
+    if (was === 'ignorieren' || was === 'behalten' || was === 'gleich') {
+      delete this.wartend[h.id];
+      return this._quittung(datei, was === 'gleich' ? 'gleich' : 'behalten', h.id);
+    }
+    const offen = this._offen(h.id);
+    if (offen && was === 'entfernen') {                  // die gerade benutzte Tafel nie unter den Händen löschen
+      delete this.wartend[h.id];
+      return this._quittung(datei, 'behalten', h.id);
+    }
+    if (offen && !this._sicher()) {
+      const alt = this.wartend[h.id];
+      if (!alt || alt.h.stempel < h.stempel) this.wartend[h.id] = { h, datei };
+      else if (!ausWarteschlange) this._quittung(datei, 'wartend', h.id);
+      return 'wartend';
+    }
+    delete this.wartend[h.id];
+    await this._wende(h, was);
+    if (offen && was !== 'entfernen') await this._zeigeNeu(h.id);
+    return this._quittung(datei, 'uebernommen', h.id);
+  }
+
+  /// schreibt die Fassung des anderen Geräts in den Speicher (ohne die Anzeige anzufassen)
+  async _wende(h, was) {
+    if (was === 'entfernen') {
+      await this.db.loescheEndgueltig(h.id);
+      this.bekannt[h.id] = { entfernt: true, stempel: h.stempel };
+      this._merke();
+      return;
+    }
+    const dok = this.format.ausDatei(h.tafel);
+    if (dok.bilder) {
+      try { await this.bilder.uebernimm(dok.bilder); } catch (x) { if (typeof console !== 'undefined') console.warn(x); }
+      delete dok.bilder;
+    }
+    await this.db.sichere({
+      id: h.id, titel: h.titel || dok.titel || '', erstellt: h.erstellt || h.geaendert || h.stempel,
+      geaendert: h.geaendert || h.stempel, geloescht: h.geloescht == null ? null : h.geloescht,
+      seitenzahl: dok.seiten.length, dok,
+    });
+    const e = await this.db.lade(h.id);
+    this.bekannt[h.id] = { sig: unterschrift(e), stempel: h.stempel };
+    this._merke();
+  }
+
+  /// die offene Tafel durch die soeben gespeicherte Fassung ersetzen: gleiche Seite, gleicher Ausschnitt
+  async _zeigeNeu(id) {
+    const e = await this.db.lade(id);
+    if (!e) return;
+    const alt = this.k.zustand.dok;
+    const seitenId = this.k.zustand.seitenId;
+    const neu = this.format.ausDatei(e.dok);
+    for (const s of neu.seiten) {
+      const a = alt.seiten.find((x) => x.id === s.id);
+      if (a && a.ansicht) s.ansicht = a.ansicht;
+    }
+    this.k.setzeDokument(neu, id);
+    const i = neu.seiten.findIndex((s) => s.id === seitenId);
+    if (i > 0) this.k.geheZuSeite(i);
+    this.hinweis('aktualisiert');
+  }
+
+  /// wartende Fassungen der offenen Tafel anwenden, sobald es ungefährlich ist
+  versucheWartende() {
+    if (!Object.keys(this.wartend).length) return Promise.resolve(0);
+    return this._seriell(async () => {
+      let n = 0;
+      for (const id of Object.keys(this.wartend)) {
+        const w = this.wartend[id];
+        if (!w) continue;
+        if (this._offen(id) && !this._sicher()) continue;
+        delete this.wartend[id];
+        try { await this._bearbeite(w.h, w.datei, true); } catch (e) { this._quittung(w.datei, 'fehler', id); }
+        n++;
+      }
+      return n;
+    });
+  }
+
+  /// die App meldet, ob der iCloud-Bereich zur Verfügung steht; ab jetzt wird gemeldet
+  setzeBereich(an) {
+    this.aktiv = !!an;
+    return this.aktiv ? this.pruefeLokal() : Promise.resolve(0);
+  }
+
+  /// das Schreiben einer Tafel ist in der App gescheitert: beim nächsten Lauf noch einmal melden
+  vergiss(id) {
+    delete this.bekannt[id];
+    this._merke();
+  }
+
+  /// Tafeln dieses Geräts in Kurzform (für die App und zur Kontrolle)
+  async liste() {
+    const alle = await this.db.liste();
+    return alle.map((e) => ({ id: e.id, titel: e.titel || '', stempel: this._stempel(e), geloescht: e.geloescht || null, seitenzahl: e.seitenzahl || 1 }));
+  }
+
+  // Meldungen des Zustands (von einrichten() angeschlossen)
+  beiOperation() { this.ungesichert = true; this.letzteOperation = this.jetzt(); }
+  beiGespeichert() { this.ungesichert = false; }
+}
+
+// MARK: Anschluss an die Seite
+
+const TEXTE = {
+  de: 'Tafel von einem anderen Gerät aktualisiert.',
+  fr: 'Tableau mis à jour depuis un autre appareil.',
+  en: 'Board updated from another device.',
+};
+
+let laeuft = null;
+
+/// verbindet die Seite mit der App; ohne App (Browser, Stick) passiert nichts und es wird null geliefert
+function einrichten(k, ersatz = null) {
+  if (laeuft) return laeuft;
+  const bruecke = typeof window !== 'undefined' && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.geotafel;
+  if (!bruecke && !ersatz) return null;
+  laeuft = anschliessen(k, ersatz).catch((e) => { laeuft = null; if (typeof console !== 'undefined') console.error(e); return null; });
+  return laeuft;
+}
+
+async function anschliessen(k, ersatz) {
+  const abh = ersatz || {};
+  const [db, format, bilder, auto, reg, i18n, meld] = await Promise.all([
+    abh.db || Promise.resolve().then(() => __hole('js/speicher/indexeddb.js')),
+    abh.format || Promise.resolve().then(() => __hole('js/modell/format.js')),
+    abh.bilder || Promise.resolve().then(() => __hole('js/speicher/bilder.js')),
+    abh.auto || Promise.resolve().then(() => __hole('js/speicher/autospeichern.js')),
+    abh.reg || Promise.resolve().then(() => __hole('js/werkzeuge/register.js')),
+    abh.i18n || Promise.resolve().then(() => __hole('js/i18n.js')),
+    abh.meldung || Promise.resolve().then(() => __hole('js/oberflaeche/meldung.js')),
+  ]);
+  const konfig = (typeof window !== 'undefined' && window.geotafelNativKonfig) || {};
+  const senden = abh.senden || ((o) => window.webkit.messageHandlers.geotafel.postMessage(o));
+  const speicher = abh.speicher || {
+    lade() { try { return JSON.parse(localStorage.getItem(SCHLUESSEL) || '{}'); } catch (e) { return {}; } },
+    sichere(o) { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(o)); } catch (e) { /* voll */ } },
+  };
+  const hinweis = () => {
+    try {
+      const s = i18n.sprache ? i18n.sprache() : 'de';
+      meld.meldung(TEXTE[s] || TEXTE.de, { dauer: 4000 });
+    } catch (e) { /* ohne Anzeige */ }
+  };
+  const a = new Abgleich({ k, db, format, bilder, senden, speicher, hinweis, von: konfig.name || '', aktiv: konfig.bereich !== false });
+
+  k.an('operation', () => a.beiOperation());
+  k.an('gespeichert', () => { a.beiGespeichert(); planeMelden(); });
+  k.an('seite', () => {
+    a.seitenwechsel = true;
+    a.versucheWartende().finally(() => { a.seitenwechsel = false; });
+  });
+  let t = 0;
+  const planeMelden = () => {
+    clearTimeout(t);
+    t = setTimeout(() => { a.pruefeLokal().catch(() => {}); }, 1500);
+  };
+  if (typeof document !== 'undefined') {
+    const unten = (v) => () => { a.zeigerUnten = v; };
+    document.addEventListener('pointerdown', unten(true), true);
+    document.addEventListener('pointerup', unten(false), true);
+    document.addEventListener('pointercancel', unten(false), true);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { clearTimeout(t); a.pruefeLokal().catch(() => {}); }
+    });
+    setInterval(() => { if (document.visibilityState === 'visible') a.pruefeLokal().catch(() => {}); }, 10000);
+    setInterval(() => { a.versucheWartende().catch(() => {}); }, 3000);
+  }
+
+  const befehle = {
+    neu: () => auto.neueTafel(k),
+    oeffnen: () => { const x = reg.aktion('dateiOeffnen'); if (x) x.ausfuehren(k); },
+    sichern: () => { const x = reg.aktion('dateiSichern'); if (x) x.ausfuehren(k); },
+    tafeln: () => k.melde('tafeln-oeffnen'),
+  };
+  const api = {
+    version: ABGLEICH,
+    uebernehme: (text, datei) => a.uebernehme(text, datei),
+    liste: () => a.liste(),
+    setzeBereich: (an) => a.setzeBereich(an),
+    vergiss: (id) => a.vergiss(id),
+    befehl: (name) => { const f = befehle[name]; if (!f) return false; f(); return true; },
+    abgleich: a,
+  };
+  if (typeof window !== 'undefined') window.geotafelNativ = api;
+  await a.pruefeLokal();
+  senden({ art: 'bereit', version: ABGLEICH, tafeln: (await a.liste()).length });
+  return api;
 }
 };
 
@@ -34820,7 +35587,7 @@ registriereWerkzeug({
 __def["js/modell/typen-vektor.js"] = function (__ns, __hole) {
 'use strict';
 // typen-vektor.js – Typ Vektor (rein, ohne DOM).
-//   vektor: { von: [x, y], bis: [x, y], name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
+//   vektor: { von: [x, y], bis: [x, y], d?: [dx, dy] (siehe kern/vektor.js verschiebung), name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
 //             massstab?: { mm, wert, einheit }, verknuepft?, spitze?: 'pfeil' | 'offen' | 'gross', hilfe?: true }
 //   name:    ohne Pfeil gespeichert („a“, „AB“, „F_1“, „a+b“); die Darstellung setzt den Pfeil darüber
 //   hilfe:   Hilfsvektor einer Operation (Kopf-an-Fuß-Kopie, Gegenseite im Parallelogramm), dünn und blass
@@ -34828,6 +35595,7 @@ __def["js/modell/typen-vektor.js"] = function (__ns, __hole) {
 const { registriereTyp } = __hole('js/modell/objekte.js');
 const { abbildePunkt, mitStil } = __hole('js/kern/transformation.js');
 const { abstandPunktStrecke } = __hole('js/kern/geometrie.js');
+const { verschobenExakt } = __hole('js/kern/vektor.js');
 
 const RAND = 2;            // mm: Spitze und Name ragen über die Strecke
 const RAND_ANZEIGE = 9;    // mm: Spaltenvektor, Betrag und Winkel daneben
@@ -34851,10 +35619,11 @@ registriereTyp('vektor', {
   fangGrenzen: (o) => [Math.min(o.von[0], o.bis[0]), Math.min(o.von[1], o.bis[1]),
     Math.max(o.von[0], o.bis[0]), Math.max(o.von[1], o.bis[1])],
   treffer: (o, x, y, tol) => abstandPunktStrecke(x, y, o.von[0], o.von[1], o.bis[0], o.bis[1]) <= tol,
-  verschoben: (o, dx, dy) => ({ von: [o.von[0] + dx, o.von[1] + dy], bis: [o.bis[0] + dx, o.bis[1] + dy] }),
+  // Verschieben behält die gespeicherte Verschiebung d: Betrag und Winkel bleiben bitgenau
+  verschoben: verschobenExakt,
   fangPunkte: (o) => [[o.von[0], o.von[1], 'ende'], [o.bis[0], o.bis[1], 'ende']],
   fangLinien: (o) => [{ art: 'strecke', a: o.von, b: o.bis }],
-  transformiert: (o, m) => mitStil(o, m, { von: abbildePunkt(m, o.von), bis: abbildePunkt(m, o.bis) }),
+  transformiert: (o, m) => mitStil(o, m, { von: abbildePunkt(m, o.von), bis: abbildePunkt(m, o.bis), d: null }),
 });
 };
 
@@ -34993,7 +35762,7 @@ function verstecke(k, ids) {
 
 function oeffneFenster(k) {
   fensterEinrichten(k);
-  k.melde('vektor-fenster', { offen: true });
+  k.melde('vektor-fenster', { offen: true, tipp: true });
 }
 
 function zeichneMarken(ctx, u, k) {
@@ -35224,6 +35993,7 @@ const { einrichten: zeigerEinrichten } = __hole('js/werkzeuge/zeiger.js');
 __hole('js/modell/typen-diagramm.js');
 __hole('js/ansicht/zeichner-diagramm.js');
 const { einrichten: diagrammEinrichten } = __hole('js/werkzeuge/diagramm.js');
+const { einrichten: nativEinrichten } = __hole('js/speicher/nativ.js');
 const { einrichten: speichernEinrichten } = __hole('js/speicher/autospeichern.js');
 const { einrichten: aktualisierungEinrichten } = __hole('js/oberflaeche/aktualisierung.js');
 
@@ -35429,6 +36199,8 @@ exportEinrichten(k);
 vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);
+// in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
+if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);
 
 window.geotafelBereit = true;

@@ -137,6 +137,7 @@ const FILES = [
   'js/speicher/autospeichern.js',
   'js/speicher/bilder.js',
   'js/speicher/indexeddb.js',
+  'js/speicher/nativ.js',
   'js/sprachen/alle.js',
   'js/sprachen/auswahl.js',
   'js/sprachen/beschriften.js',

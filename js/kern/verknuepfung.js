@@ -6,7 +6,7 @@
 //
 // Was „Komponenten“ sind, legt der Typ fest:
 //   registriereVerknuepfbar(typ, {
-//     komponenten(o)        → Zahlenliste (Vektor: [dx, dy] = bis − von in mm; Zeiger: [betrag, winkel])
+//     komponenten(o)        → Zahlenliste (Vektor: [dx, dy] = gespeichertes d bzw. bis − von in mm; Zeiger: [betrag, winkel])
 //     mitKomponenten(o, k)  → Felder für eine Operation „aendern“, die o diese Komponenten gibt und seinen Ort
 //                             (Vektor: Fuß `von`; Zeiger: `ursprung`) behält
 //   })
@@ -25,6 +25,7 @@
 //   neueVerknuepfung()             → frische Kennung einer Gruppe
 //   gleicheKomponenten(a, b)       → true, wenn beide Komponentenlisten exakt gleich sind
 import { neueId, klon } from '../modell/objekte.js';
+import { verschiebung } from './vektor.js';
 
 const arten = new Map();
 
@@ -37,8 +38,9 @@ export function istVerknuepfbar(o) {
 }
 
 registriereVerknuepfbar('vektor', {
-  komponenten: (o) => [o.bis[0] - o.von[0], o.bis[1] - o.von[1]],
-  mitKomponenten: (o, k) => ({ bis: [o.von[0] + k[0], o.von[1] + k[1]] }),
+  // Komponenten = gespeicherte Verschiebung d bzw. bis − von; d wird mitgeschrieben (bitgenau)
+  komponenten: (o) => verschiebung(o),
+  mitKomponenten: (o, k) => ({ bis: [o.von[0] + k[0], o.von[1] + k[1]], d: [k[0], k[1]] }),
 });
 
 registriereVerknuepfbar('zeiger', {

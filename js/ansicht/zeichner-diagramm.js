@@ -370,6 +370,68 @@ function zeichneLegende(ctx, ab, o, u, rand, eintraege) {
   });
 }
 
+// MARK: Platz für die Gleichungen der Ausgleichskurven
+
+/// Kasten der Legende [x0, y0, x1, y1] (wie zeichneLegende)
+function legendenKasten(ab, eintraege) {
+  const g = SCHRIFT;
+  const breite = Math.max(...eintraege.map((e) => formelBreite(zerlegeFormel(e.name, { komma: sprache() !== 'en' }), g))) + 9;
+  const hoehe = eintraege.length * g * 1.35 + 2;
+  const x = ab.x1 - breite - 1.5, y = ab.y0 + 1.5;
+  return [x, y, x + breite, y + hoehe];
+}
+
+/// Punkte (mm), die eine Gleichung nicht verdecken soll: Messpunkte, Kurven und Ausgleichskurven
+function gleichungsHindernisse(ab, o) {
+  const p = [];
+  const n = 160;
+  (o.quellen || []).forEach((q) => {
+    const achse = q.achse === 'y2' && o.achsen.y2 ? 'y2' : 'y';
+    const fs = [];
+    if (q.art === 'werte') {
+      for (const w of q.punkte || []) if (Number.isFinite(w[0]) && Number.isFinite(w[1])) p.push(ab.zuMm(w[0], w[1], achse));
+      if (q.ausgleich) { const r = regression(q.punkte, q.ausgleich); if (r) fs.push(r.f); }
+    }
+    for (const f of fs) {
+      for (let i = 0; i <= n; i++) {
+        const xw = ab.ax.log ? Math.exp(Math.log(ab.ax.von) + i / n * (Math.log(ab.ax.bis) - Math.log(ab.ax.von))) : ab.ax.von + i / n * (ab.ax.bis - ab.ax.von);
+        const y = f(xw);
+        if (Number.isFinite(y)) p.push(ab.zuMm(xw, y, achse));
+      }
+    }
+  });
+  for (const k of kurven(o)) {
+    for (let i = 0; i <= n; i++) {
+      const xw = ab.ax.von + i / n * (ab.ax.bis - ab.ax.von);
+      const y = k.f(xw);
+      if (Number.isFinite(y)) p.push(ab.zuMm(xw, y, k.achse));
+    }
+  }
+  return p;
+}
+
+const schneidet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/// erste freie Stelle für einen Kasten b × h in der Fläche (Ecken zuerst, dann Ränder), sonst null
+function freieEcke(ab, b, h, punkte, belegt) {
+  const rand = 1.5, luft = 1.2;
+  const xs = [ab.x0 + rand + 0.5, ab.x1 - b - rand, (ab.x0 + ab.x1 - b) / 2];
+  const ys = [ab.y0 + rand, ab.y1 - h - rand, (ab.y0 + ab.y1 - h) / 2];
+  const folge = [[0, 0], [1, 0], [1, 1], [0, 1], [2, 0], [2, 1], [0, 2], [1, 2]];
+  for (const [i, j] of folge) {
+    const k = [xs[i], ys[j], xs[i] + b, ys[j] + h];
+    if (k[0] < ab.x0 || k[2] > ab.x1 || k[1] < ab.y0 || k[3] > ab.y1) continue;
+    if (belegt.some((x) => schneidet(k, x))) continue;
+    const gross = [k[0] - luft, k[1] - luft, k[2] + luft, k[3] + luft];
+    if (punkte.some(([x, y]) => x >= gross[0] && x <= gross[2] && y >= gross[1] && y <= gross[3])) continue;
+    // Achsen in der Fläche (vier Quadranten) nicht überdecken
+    if (ab.xAchseY > gross[1] && ab.xAchseY < gross[3]) continue;
+    if (ab.yAchseX > gross[0] && ab.yAchseX < gross[2]) continue;
+    return k;
+  }
+  return null;
+}
+
 // MARK: Sonderformen
 
 function zeichneImpuls(ctx, ab, o, u, rand) {
@@ -550,13 +612,24 @@ export function zeichneDiagramm(ctx, o, u) {
   zeichneMasse(ctx, ab, o, u, rand);
   zeichneMarken(ctx, ab, o, u, rand);
 
-  // Gleichungen der Ausgleichskurven links oben in der Fläche
-  ausgleichTexte.forEach((a, i) => {
-    ctx.fillStyle = a.farbe;
-    const y = ab.y0 + 3 + i * SCHRIFT * 2.6;
-    formelLinks(ctx, a.text, ab.x0 + 2, y, SCHRIFT, rand);
-    formelLinks(ctx, 'R^2 = ' + zahlText(a.r2, 4, sp), ab.x0 + 2, y + SCHRIFT * 1.2, SCHRIFT, rand);
-  });
+  // Gleichungen der Ausgleichskurven: freie Ecke der Fläche (keine Messpunkte, Kurven, Legende), sonst unter dem Diagramm
+  if (ausgleichTexte.length) {
+    const hinder = gleichungsHindernisse(ab, o, legende);
+    const belegt = (o.legende || 'aus') === 'kasten' && legende.length ? [legendenKasten(ab, legende)] : [];
+    let unten = o.y + o.h + 1;
+    ausgleichTexte.forEach((a) => {
+      const r2 = 'R^2 = ' + zahlText(a.r2, 4, sp);
+      const komma = { komma: sp !== 'en' };
+      const b = Math.max(formelBreite(zerlegeFormel(a.text, komma), SCHRIFT), formelBreite(zerlegeFormel(r2, komma), SCHRIFT));
+      const h = SCHRIFT * 2.3;
+      let kasten = freieEcke(ab, b, h, hinder, belegt);
+      if (!kasten) { kasten = [ab.x0, unten, ab.x0 + b, unten + h]; unten += h + 0.6; }
+      belegt.push(kasten);
+      ctx.fillStyle = a.farbe;
+      formelLinks(ctx, a.text, kasten[0], kasten[1] + SCHRIFT * 0.55, SCHRIFT, rand);
+      formelLinks(ctx, r2, kasten[0], kasten[1] + SCHRIFT * 1.75, SCHRIFT, rand);
+    });
+  }
 
   // Legende oder Namen an den Kurven
   const art = o.legende || 'aus';

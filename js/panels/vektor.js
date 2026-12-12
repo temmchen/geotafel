@@ -14,7 +14,7 @@
 import { fenster } from '../oberflaeche/fenster.js';
 import { symbol, registriereSymbol, hatSymbol } from '../oberflaeche/symbole.js';
 import { zahl, liesZahl } from '../kern/zahlformat.js';
-import { neueId, klon } from '../modell/objekte.js';
+import { neueId, klon, grenzen } from '../modell/objekte.js';
 import {
   komponenten, betrag, richtung, verschiebung, ausKomponenten, ausPolar, einheitMm, summeKopfAnFuss,
   summeParallelogramm, differenz, resultierende, repraesentant, mal, plus, normale, linearkombination,
@@ -23,6 +23,7 @@ import {
 } from '../kern/vektor.js';
 import { verknuepfteOps, partner, neueVerknuepfung } from '../kern/verknuepfung.js';
 import { winkelBei } from '../kern/geometrie.js';
+import { freieFlaeche } from '../instrumente/platte.js';
 import { zeichneVektor } from '../ansicht/zeichner-vektor.js';
 import { formelBereit } from '../ansicht/zeichner-formel.js';
 import '../modell/typen-formel.js';
@@ -74,6 +75,7 @@ const zahlName = (v) => zahl(v, 2, { kuerzen: true });
 function hilfsVektor(k, quelle, rep) {
   const st = { ...(quelle.stil || {}), art: 'strich' };
   const o = neuerVektor(k, rep.von, rep.bis, { stil: st, hilfe: true, massstab: massstabVon(k, quelle) });
+  if (rep.d) o.d = rep.d.slice();
   if (quelle.spitze) o.spitze = quelle.spitze;
   return o;
 }
@@ -81,6 +83,7 @@ function hilfsVektor(k, quelle, rep) {
 function ergebnisVektor(k, quelle, rep, name, farbe = ERGEBNIS_FARBE) {
   const st = { ...(quelle.stil || {}), farbe, art: 'voll' };
   const o = neuerVektor(k, rep.von, rep.bis, { stil: st, name, massstab: massstabVon(k, quelle) });
+  if (rep.d) o.d = rep.d.slice();
   if (quelle.spitze) o.spitze = quelle.spitze;
   return o;
 }
@@ -163,8 +166,8 @@ export function vektorOps(k, art, opt = {}) {
       const d = verschiebung(a);
       const kopie = klon(a);
       kopie.id = neueId();
-      kopie.von = plus(a.von, v);
-      kopie.bis = plus(kopie.von, d);
+      // Komponenten bitgenau: d mitspeichern (bis − von kann bei freien Koordinaten in der letzten Stelle abweichen)
+      Object.assign(kopie, repraesentant(plus(a.von, v), d));
       delete kopie.hilfe;
       const ops = [];
       if (opt.verknuepft) {
@@ -645,9 +648,42 @@ export function einrichten(k) {
     });
   }
 
+  /// legt das Fenster in die freie Fläche (ohne Leisten), nicht über die gewählten Vektoren
+  function platziere() {
+    const liste = vektoren();
+    if (!liste.length || !f.offen) return;
+    const fl = k.flaeche.getBoundingClientRect(), ap = k.app.getBoundingClientRect();
+    const [x0, y0, x1, y1] = freieFlaeche(k);
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const o of liste) {
+      const g = grenzen(o);
+      for (const [wx, wy] of [[g[0], g[1]], [g[2], g[3]]]) {
+        const [sx, sy] = k.kamera.zuSchirm(wx, wy);
+        bx0 = Math.min(bx0, sx); bx1 = Math.max(bx1, sx); by0 = Math.min(by0, sy); by1 = Math.max(by1, sy);
+      }
+    }
+    const [w, h] = f.groesse;
+    const rand = 12;
+    const passt = (x, y) => x >= x0 && y >= y0 && x + w <= x1 && y + h <= y1;
+    const frei = (x, y) => x + w <= bx0 - rand || x >= bx1 + rand || y + h <= by0 - rand || y >= by1 + rand;
+    const jetzt = f.el.getBoundingClientRect();
+    const jx = jetzt.left - fl.left, jy = jetzt.top - fl.top;
+    if (passt(jx, jy) && frei(jx, jy)) return;              // liegt schon gut
+    const y = Math.max(y0 + rand, Math.min(y1 - h - rand, (by0 + by1) / 2 - h / 2));
+    const kandidaten = [[bx1 + rand * 2, y], [bx0 - w - rand * 2, y], [x1 - w - rand, y0 + rand], [x0 + rand, y0 + rand],
+      [x1 - w - rand, y1 - h - rand], [x0 + rand, y1 - h - rand]];
+    const ziel = kandidaten.find(([x, yy]) => passt(x, yy) && frei(x, yy))
+      || kandidaten.find(([x, yy]) => passt(x, yy)) || null;
+    if (ziel) f.setzeLage(ziel[0] + fl.left - ap.left, ziel[1] + fl.top - ap.top);
+  }
+
+  // { offen: true, tipp: true } = durch Antippen auf der Tafel geöffnet: kein Fokus ins Fenster (Entf löscht weiter
+  // die Auswahl), Fenster neben die Vektoren legen
   k.an('vektor-fenster', (d) => {
-    if (d && d.offen) f.oeffnen(); else if (d && d.offen === false) f.schliessen(); else f.umschalten();
+    const tipp = !!(d && d.tipp);
+    if (d && d.offen) f.oeffnen({ fokus: !tipp }); else if (d && d.offen === false) f.schliessen(); else f.umschalten();
     if (f.offen) bauen();
+    if (f.offen && tipp) platziere();
   });
   k.an('auswahl', spaeter);
   k.an('objekte', spaeter);

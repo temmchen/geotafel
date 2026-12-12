@@ -255,3 +255,38 @@ test('Internet: mit Dateiauswahl geöffnete Datei wird weiter in dieselbe Datei 
   expect(await pruefeDatei(page, await page.evaluate(() => window.__datei.inhalt))).toBe(await seitenJson(page));
   expect(await objektZahl(page)).toBe(2);
 });
+
+// MARK: P4 in der Stick-Fassung (Vektor, Zeiger-Vorlage, Diagramm)
+
+const objekteStick = (page) => imModul(page, 'js/zustand.js', (m) => JSON.parse(JSON.stringify(m.aktuelleSeite().objekte)));
+
+test('Stick: Vektor ziehen', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffneStick(page);
+  await imModul(page, 'js/zustand.js', (m) => m.setzeWerkzeug('vektor'));
+  const [cx, cy] = await mitte(page);
+  await ziehe(page, [[cx - 60, cy], [cx, cy - 20], [cx + 60, cy - 40]], 'maus');
+  const v = (await objekteStick(page)).filter((o) => o.typ === 'vektor');
+  expect(v).toHaveLength(1);
+  expect(v[0].name).toBe('a');
+  expect(fehler).toEqual([]);
+});
+
+test('Stick: Zeiger-Vorlage RLC einfügen', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffneStick(page);
+  await imModul(page, 'js/panels/zeiger-vorlagen.js', (m) => m.oeffneZeigerVorlagen(window.geotafelModule['js/app.js'].k, { vorlage: 'rlc_reihe' }));
+  await page.locator('.gt-zd-vorlagen').getByRole('button', { name: 'Einfügen', exact: true }).click();
+  await expect.poll(async () => (await objekteStick(page)).filter((o) => o.typ === 'zeiger').length).toBeGreaterThan(2);
+  expect(fehler).toEqual([]);
+});
+
+test('Stick: Diagramm anlegen', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffneStick(page);
+  await imModul(page, 'js/zustand.js', (m) => m.setzeWerkzeug('diagramm'));
+  const [cx, cy] = await mitte(page);
+  await ziehe(page, [[cx - 150, cy - 100], [cx, cy], [cx + 150, cy + 80]], 'maus');
+  await expect.poll(async () => (await objekteStick(page)).filter((o) => o.typ === 'diagramm').length).toBe(1);
+  expect(fehler).toEqual([]);
+});

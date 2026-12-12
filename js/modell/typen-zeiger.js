@@ -223,11 +223,13 @@ export function linienVon(objekte, ms = massstaebe()) {
 /// legt Zeigernamen (o.lage) und Bogentexte (beschriftung.lage) so, dass sie weder einander noch fremde Linien
 /// berühren: Zeigernamen bevorzugt auf der vom Diagramm abgewandten Seite (bei gleicher Lage Spannung links,
 /// Strom rechts der Pfeilrichtung), Bogentexte außerhalb des Bogens. Ändert die Objekte; liefert sie.
-/// opt.zeigerFest: Zeigernamen bleiben, wo sie sind (nur Bogentexte werden gelegt)
+/// Zeigertexte mit Feld nahe: [x, y] kommen frei neben diesen Punkt (nahe wird danach entfernt).
+/// opt.zeigerFest: Zeigernamen bleiben, wo sie sind; opt.fest: weitere Objekte der Seite als Hindernisse (unverändert)
 export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
   const zeiger = objekte.filter((o) => o.typ === 'zeiger');
-  const linien = linienVon(objekte, ms);
-  const belegt = [];
+  const fest = opt.fest || [];
+  const linien = linienVon(objekte.concat(fest), ms);
+  const belegt = textKaesten(fest, ms).map((t) => t.k);
   // Schwerpunkt aller Endpunkte
   let cx = 0, cy = 0, n = 0;
   for (const o of zeiger) { const s = spitzeVon(o, ms); cx += o.ursprung[0] + s[0]; cy += o.ursprung[1] + s[1]; n += 2; }
@@ -291,6 +293,24 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
       }
     }
     o.beschriftung.lage = [best.x - a[0], best.y - a[1]];
+    belegt.push(best.k);
+  }
+  for (const o of objekte) {
+    if (o.typ !== 'zeigertext' || !Array.isArray(o.nahe)) continue;
+    const m = zeigertextMasse(o);
+    const [px, py] = o.nahe;
+    delete o.nahe;
+    let best = null;
+    for (const r of [3, 6, 10, 15, 21, 28, 36]) {
+      for (let i = 0; i < 16; i++) {
+        const w = i * Math.PI / 8;
+        const x = px + Math.cos(w) * (r + m.b / 2) - m.b / 2, y = py - Math.sin(w) * (r + m.h / 2) - m.h / 2;
+        const k = [x, y, x + m.b, y + m.h];
+        const wert = kosten(k, null) * 100 + r;
+        if (!best || wert < best.wert) best = { wert, x, y, k };
+      }
+    }
+    o.x = best.x; o.y = best.y;
     belegt.push(best.k);
   }
   return objekte;

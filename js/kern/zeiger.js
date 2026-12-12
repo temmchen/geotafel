@@ -366,33 +366,64 @@ export function phasenObjekte(u, i, opt = {}) {
     id: neueId(), typ: 'bogen', mitte, r, start, ende: start + Math.abs(w),
     pfeile: w >= 0 ? { ende: 'pfeil' } : { anfang: 'pfeil' },
     stil: { farbe: (opt.farbe || 'tinte'), staerke: 0.35, art: 'voll' },
-    beschriftung: { text: opt.text || `φ = ${formatWinkel(phi)}` },
-    zeigerHilfe: 'phase',
+    beschriftung: { text: opt.text || `φ = ${formatWinkel(phi)}`, groesse: 3.8 },
+    zeigerHilfe: 'phase', diagramm: u.diagramm || u.id,
   };
   return { objekte: [bogen], phi };
 }
 
-/// Bezugszeiger: dreht alle Zeiger der Seite und die Hilfsobjekte (außer der Zahlenebene) so, dass der Zeiger id
-/// waagerecht nach rechts zeigt (Winkel 0). Liefert EINE Operation oder null.
+/// Diagramm, zu dem der Zeiger id gehört: alle Zeiger, die über gemeinsame Ursprünge/Spitzen (Kette) oder dieselbe
+/// Kennung diagramm (Vorlage) verbunden sind, dazu ihre Hilfsobjekte (Phasenbogen, Phasentext: Feld diagramm gleich
+/// der Kennung oder der id eines Zeigers der Gruppe). Liefert eine Menge von ids.
+export function diagrammVon(seite, id, ms = seite.massstaebe || {}) {
+  const zeiger = seite.objekte.filter((o) => o.typ === 'zeiger');
+  const start = zeiger.find((o) => o.id === id);
+  const menge = new Set();
+  if (!start) return menge;
+  const punkte = new Map(zeiger.map((o) => [o.id, [o.ursprung, spitzeVon(o, ms)]]));
+  const nahe = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+  const kennungen = new Set();
+  const liste = [start];
+  menge.add(start.id);
+  while (liste.length) {
+    const o = liste.pop();
+    if (o.diagramm) kennungen.add(o.diagramm);
+    const [a, b] = punkte.get(o.id);
+    for (const z of zeiger) {
+      if (menge.has(z.id)) continue;
+      const [c, d] = punkte.get(z.id);
+      const verbunden = (o.diagramm && z.diagramm === o.diagramm) || nahe(a, c) || nahe(a, d) || nahe(b, c) || nahe(b, d);
+      if (verbunden) { menge.add(z.id); liste.push(z); }
+    }
+  }
+  for (const o of seite.objekte) {
+    if (!o.zeigerHilfe || o.zeigerHilfe === 'ebene' || o.zeigerHilfe === 'ergebnis') continue;
+    if (o.diagramm && (kennungen.has(o.diagramm) || menge.has(o.diagramm))) menge.add(o.id);
+  }
+  return menge;
+}
+
+/// Bezugszeiger: dreht die Zeiger des Diagramms, zu dem id gehört (siehe diagrammVon), samt Phasenbogen und -text so,
+/// dass der Zeiger id waagerecht nach rechts zeigt (Winkel 0). Andere Diagramme, Zahlenebene, Ergebnisblock und
+/// Legende bleiben stehen. Liefert EINE Operation oder null.
 export function bezugOps(seite, id) {
   const b = seite.objekte.find((x) => x.id === id && x.typ === 'zeiger');
   if (!b) return null;
   const w = b.winkel;
   if (Math.abs(normRad(w)) < 1e-12) return null;
   const m = drehung(-w, b.ursprung[0], b.ursprung[1]);
+  const gruppe = diagrammVon(seite, id);
   const ops = [];
   for (const o of seite.objekte) {
-    if (o.gesperrt) continue;
+    if (o.gesperrt || !gruppe.has(o.id)) continue;
     let felder = null;
     if (o.typ === 'zeiger') {
       felder = { ursprung: abbildePunkt(m, o.ursprung), winkel: o.id === id ? 0 : normRad(o.winkel - w) };
-    } else if (o.zeigerHilfe && o.zeigerHilfe !== 'ebene') {
-      if (o.typ === 'text' || o.typ === 'zeigertext') {
-        const p = abbildePunkt(m, [o.x, o.y]);
-        felder = { x: p[0], y: p[1] };
-      } else {
-        felder = transformiert(o, m);
-      }
+    } else if (o.typ === 'text' || o.typ === 'zeigertext') {
+      const p = abbildePunkt(m, [o.x, o.y]);
+      felder = { x: p[0], y: p[1] };
+    } else {
+      felder = transformiert(o, m);
     }
     if (felder && Object.keys(felder).length) ops.push({ art: 'aendern', seite: seite.id, id: o.id, felder });
   }

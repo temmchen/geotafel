@@ -129,7 +129,7 @@ function verstecke(k, ids) {
 
 function oeffneFenster(k) {
   fensterEinrichten(k);
-  k.melde('vektor-fenster', { offen: true });
+  k.melde('vektor-fenster', { offen: true, tipp: true });
 }
 
 function zeichneMarken(ctx, u, k) {

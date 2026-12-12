@@ -10,10 +10,10 @@
 // Konventionen: Reihenschaltung mit dem Strom als Bezug (waagerecht), Parallelschaltung mit der Spannung;
 // Blindwiderstände positiv eingeben; Drehstrom mit U_1N senkrecht nach oben (Startwinkel einstellbar),
 // Phasenfolge L1 → L2 → L3 im Uhrzeigersinn (die Zeiger drehen mathematisch positiv).
-import { Komplex, GRAD } from './komplex.js';
+import { Komplex, GRAD, normRad } from './komplex.js';
 import {
   neuerZeiger, spitzeVon, massstabVorschlag, phasenObjekte, STANDARD_EINHEIT, STANDARD_MASSSTAB, formatBetrag,
-  formatWinkel, formatZahl,
+  formatWinkel, formatZahl, laengeMm,
 } from './zeiger.js';
 import { neueId } from '../modell/objekte.js';
 import { ordneBeschriftungen, textKaesten, zeigertextMasse, legendeMasse, mitMassstaeben } from '../modell/typen-zeiger.js';
@@ -318,6 +318,7 @@ export function ergebnisText(e) {
 /// Objekte der Vorlage: Zeiger mit runden Maßstäben je Größenart, Phasenbogen, Ergebnistext und Legende,
 /// zentriert um opt.mitte. Liefert { objekte, massstaebe } (massstaebe: vollständige neue Tabelle der Seite)
 export function vorlageObjekte(erg, opt = {}) {
+  erg = { ...erg };
   const massstaebe = { ...(opt.massstaebe || {}) };
   // größter Betrag je Maßstab → runder Maßstab
   const groesster = {};
@@ -325,23 +326,41 @@ export function vorlageObjekte(erg, opt = {}) {
     const m = STANDARD_MASSSTAB[z.groesse];
     groesster[m] = Math.max(groesster[m] || 0, z.betrag);
   }
-  for (const [m, g] of Object.entries(groesster)) {
-    const v = massstabVorschlag(g, opt.mmZiel || 90);
-    const z = erg.zeiger.find((x) => STANDARD_MASSSTAB[x.groesse] === m);
-    massstaebe[m] = { mm: v.mm, wert: v.wert, einheit: STANDARD_EINHEIT[z.groesse], groesse: z.groesse };
-  }
-  const objekte = [];
-  for (const z of erg.zeiger) {
-    const felder = {
-      name: z.name, groesse: z.groesse, betrag: z.betrag, winkel: z.grad * GRAD,
-      einheit: z.einheit || STANDARD_EINHEIT[z.groesse], anzeige: z.anzeige || 'keine',
-    };
-    if (z.komplex) felder.komplex = true;
-    const o = neuerZeiger(felder);
-    if (z.art) o.stil.art = z.art;
-    if (z.farbe) o.stil.farbe = z.farbe;
-    o.ursprung = typeof z.an === 'number' ? spitzeVon(objekte[z.an], massstaebe) : [0, 0];
-    objekte.push(o);
+  const bau = (faktorStrom) => {
+    for (const [m, g] of Object.entries(groesster)) {
+      const z = erg.zeiger.find((x) => STANDARD_MASSSTAB[x.groesse] === m);
+      const v = massstabVorschlag(g, (opt.mmZiel || 90) * (z.groesse === 'strom' ? faktorStrom : 1));
+      massstaebe[m] = { mm: v.mm, wert: v.wert, einheit: STANDARD_EINHEIT[z.groesse], groesse: z.groesse };
+    }
+    const liste = [];
+    for (const z of erg.zeiger) {
+      const felder = {
+        name: z.name, groesse: z.groesse, betrag: z.betrag, winkel: z.grad * GRAD,
+        einheit: z.einheit || STANDARD_EINHEIT[z.groesse], anzeige: z.anzeige || 'keine',
+      };
+      if (z.komplex) felder.komplex = true;
+      const o = neuerZeiger(felder);
+      if (z.art) o.stil.art = z.art;
+      if (z.farbe) o.stil.farbe = z.farbe;
+      o.ursprung = typeof z.an === 'number' ? spitzeVon(liste[z.an], massstaebe) : [0, 0];
+      liste.push(o);
+    }
+    return liste;
+  };
+  // ein Strom, der deckungsgleich auf einer Spannung läge (Vorlage R), wird im eigenen Maßstab kürzer gezeichnet
+  const deckt = (liste) => liste.some((i) => i.groesse === 'strom' && liste.some((u) => u !== i && u.groesse !== 'strom'
+    && Math.abs(u.ursprung[0] - i.ursprung[0]) < 0.01 && Math.abs(u.ursprung[1] - i.ursprung[1]) < 0.01
+    && Math.abs(normRad(u.winkel - i.winkel)) < 1e-6
+    && Math.abs(laengeMm(u, massstaebe) - laengeMm(i, massstaebe)) < 0.25 * laengeMm(u, massstaebe)));
+  let objekte = bau(1);
+  const phasenPaar = erg.phase ? [erg.zeiger[erg.phase[0]], erg.zeiger[erg.phase[1]]] : null;
+  if (deckt(objekte)) {
+    for (const f of [0.7, 0.5, 0.35]) { objekte = bau(f); if (!deckt(objekte)) break; }
+    // Ströme zuletzt zeichnen: der kürzere Strompfeil liegt sichtbar auf der Spannung
+    const reihenfolge = objekte.map((o, n) => [o, n]).sort((a, b) => (a[0].groesse === 'strom') - (b[0].groesse === 'strom') || a[1] - b[1]);
+    const zuZeiger = new Map(objekte.map((o, n) => [erg.zeiger[n], o]));
+    objekte = reihenfolge.map(([o]) => o);
+    if (phasenPaar) erg = { ...erg, phase: phasenPaar.map((z) => objekte.indexOf(zuZeiger.get(z))) };
   }
   // Grenzen der Zeiger (Ursprung und Spitze)
   let g = [0, 0, 0, 0];
@@ -364,7 +383,7 @@ export function vorlageObjekte(erg, opt = {}) {
     const t = {
       id: neueId(), typ: 'zeigertext', x: g[0], y: unten, groesse: 4, rahmen: true,
       zeilen: erg.ergebnisse.map(ergebnisText),
-      stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'text',
+      stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'ergebnis',
     };
     extra.push(t);
     rechts = g[0] + zeigertextMasse(t).b + 8;
@@ -376,6 +395,8 @@ export function vorlageObjekte(erg, opt = {}) {
     extra.push(l);
   }
   const alle = objekte.concat(extra);
+  const kennung = neueId();
+  for (const o of alle) if (o.typ === 'zeiger' || o.zeigerHilfe === 'phase') o.diagramm = kennung;
   // um opt.mitte zentrieren (Mitte der Zeiger)
   if (opt.mitte) {
     const dx = opt.mitte[0] - (g[0] + g[2]) / 2, dy = opt.mitte[1] - (g[1] + g[3]) / 2;

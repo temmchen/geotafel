@@ -10,6 +10,7 @@ import { betrag, richtung, verschiebung, komponenten, repraesentant, versatzDane
 import { Verlauf } from '../js/modell/verlauf.js';
 import { neuesDokument } from '../js/modell/dokument.js';
 import '../js/modell/typen-vektor.js';
+import { verschoben, transformiert } from '../js/modell/objekte.js';
 
 const stil = { farbe: 'tinte', staerke: 0.5, art: 'voll' };
 const gleich = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -97,4 +98,32 @@ run('Verknüpfung: typunabhängig (Zeiger)', () => {
   const op2 = verknuepfteOps(dok([p1, p2]).seiten[0], p1, [3]);
   check(op2.ops.length === 2 && op2.ops[1].felder.r === 3, 'eigener Typ angemeldet');
   check(neueVerknuepfung() !== neueVerknuepfung(), 'frische Kennungen');
+});
+
+run('Verknüpfung: freie Koordinaten bleiben bitgenau', () => {
+  const frei = [[1 / 3, 0.1], [0.1, 1e5], [1e5 + 1 / 3, -0.7], [-123.456789, 2 / 7]];
+  const versaetze = [[0.1, 0.2], [1 / 3, -1e5], [1e5, 0.3], [-7.77, 1 / 9], [12.5, 0]];
+  for (const von of frei) {
+    for (const bis of frei) {
+      if (von === bis) continue;
+      const a = { id: 'a', typ: 'vektor', von, bis, stil };
+      const d0 = verschiebung(a), b0 = betrag(a), w0 = richtung(a);
+      // mehrfach hintereinander verschieben (Schaft ziehen, Auswahl verschieben)
+      let o = a;
+      for (const [dx, dy] of versaetze) o = { ...o, ...verschoben(o, dx, dy) };
+      check(gleich(verschiebung(o), d0) && betrag(o) === b0 && richtung(o) === w0, `verschoben ${von} → ${bis}: Betrag und Winkel bitgenau`);
+      // Parallelverschieben (Repräsentant) und verknüpfte Änderung
+      const r = { ...a, id: 'r', ...repraesentant(plus(a.von, [0.1, 1 / 3]), d0) };
+      check(betrag(r) === b0 && richtung(r) === w0, 'Repräsentant bitgenau');
+      const seite = dok([{ ...a, verknuepft: 'g' }, { ...r, verknuepft: 'g' }]).seiten[0];
+      const neu = [d0[0] * 0.7, d0[1] / 3];
+      const op = verknuepfteOps(seite, seite.objekte[0], neu);
+      const nachher = op.ops.map((x) => ({ ...seite.objekte.find((q) => q.id === x.id), ...x.felder }));
+      check(nachher.length === 2 && nachher.every((q) => gleich(verschiebung(q), neu)), 'verknüpfte Änderung bitgenau für alle');
+    }
+  }
+  // ein anderes Werkzeug ändert von/bis (Drehen): die gespeicherte Verschiebung gilt dann nicht mehr
+  const g = { id: 'g', typ: 'vektor', von: [0, 0], bis: [30, 0], d: [30, 0], stil };
+  check(gleich(verschiebung({ ...g, bis: [0, -30] }), [0, -30]), 'veraltetes d wird nicht benutzt');
+  check(transformiert(g, [0, -1, 1, 0, 0, 0]).d === null, 'Drehen entfernt d');
 });

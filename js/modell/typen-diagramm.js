@@ -9,7 +9,8 @@ export const MIN_GROESSE = 30;    // mm, kleinster Rahmen
 
 registriereTyp('diagramm', {
   doppeltipp: true,
-  grenzen: (o) => [o.x, o.y, o.x + o.b, o.y + o.h],
+  // unter dem Rahmen ist Platz für Gleichungen der Ausgleichskurven, die in der Fläche keine freie Ecke finden
+  grenzen: (o) => [o.x, o.y, o.x + o.b, o.y + o.h + (o.quellen || []).filter((q) => q.art === 'werte' && q.ausgleich).length * 9],
   treffer: (o, x, y, tol) => x >= o.x - tol && x <= o.x + o.b + tol && y >= o.y - tol && y <= o.y + o.h + tol,
   verschoben: (o, dx, dy) => ({ x: o.x + dx, y: o.y + dy }),
   // Ecken der Achsenfläche und der Ursprung der Achsen fangen

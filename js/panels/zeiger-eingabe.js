@@ -89,9 +89,40 @@ export function schalterFeld(name, schluessel) {
   return { zeile, eingabe: c };
 }
 
+const TIEF = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', a: 'ₐ', e: 'ₑ', h: 'ₕ', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', o: 'ₒ', p: 'ₚ', r: 'ᵣ', s: 'ₛ', t: 'ₜ', u: 'ᵤ', v: 'ᵥ', x: 'ₓ' };
+const HOCH = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', j: 'ʲ', 'φ': 'ᵠ', n: 'ⁿ', i: 'ⁱ' };
+
+/// reiner Text für Stellen ohne Auszeichnung (Auswahllisten, Kurzinfo): _x und ^x als Unicode-Index, sonst ohne Zeichen
+export function klartext(s) {
+  return String(s).replace(/([_^])(\{[^}]*\}|[0-9A-Za-zα-ω]+)/g, (_, art, z) => {
+    const inhalt = z.replace(/[{}]/g, '');
+    const tab = art === '_' ? TIEF : HOCH;
+    const um = Array.from(inhalt).map((c) => tab[c] || tab[c.toLowerCase()]);
+    return um.every(Boolean) ? um.join('') : inhalt;
+  });
+}
+
+/// setzt s in el: Wörter mit _ oder ^ (X_L, U_1N, e^jφ) im Formelsatz – Formelzeichen kursiv, Index tief, Exponent
+/// hoch –, alles andere als reiner Text (sicher über DOM-Knoten, nie als HTML)
+export function formelText(el, s) {
+  el.textContent = '';
+  for (const teil of String(s).split(/(\s+)/)) {
+    if (!/[_^]/.test(teil)) { el.appendChild(document.createTextNode(teil)); continue; }
+    for (const l of zerlegeFormel(teil, { komma: false })) {
+      const n = document.createElement(l.lage === 'tief' ? 'sub' : l.lage === 'hoch' ? 'sup' : l.kursiv ? 'i' : 'span');
+      n.textContent = l.text;
+      if (l.kursiv && n.tagName !== 'I') n.style.fontStyle = 'italic';
+      el.appendChild(n);
+    }
+  }
+}
+
 function texte(wurzel) {
-  for (const n of wurzel.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
-  for (const n of wurzel.querySelectorAll('[data-t-label]')) { const s = t(n.dataset.tLabel); n.setAttribute('aria-label', s); n.title = s; }
+  for (const n of wurzel.querySelectorAll('[data-t]')) {
+    const s = t(n.dataset.t);
+    if (n.tagName === 'OPTION') n.textContent = klartext(s); else formelText(n, s);
+  }
+  for (const n of wurzel.querySelectorAll('[data-t-label]')) { const s = klartext(t(n.dataset.tLabel)); n.setAttribute('aria-label', s); n.title = s; }
   for (const n of wurzel.querySelectorAll('[data-t-platz]')) n.placeholder = t(n.dataset.tPlatz);
 }
 

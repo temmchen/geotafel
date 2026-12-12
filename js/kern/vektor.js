@@ -2,7 +2,7 @@
 // Welt in mm, y nach unten. Komponenten für die Anzeige in Einheiten des Rasters mit y nach OBEN
 // (1 Einheit = Rasterweite der Seite, siehe einheitMm); Winkel in Bogenmaß, mathematisch positiv wie am Bildschirm
 // gesehen: Richtung (dx, dy) hat den Winkel atan2(−dy, dx).
-//   vektor { von: [x, y], bis: [x, y], name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
+//   vektor { von: [x, y], bis: [x, y], d?: [dx, dy] (gespeicherte Verschiebung, siehe verschiebung), name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
 //            massstab?: { mm, wert, einheit }, verknuepft?, spitze?: 'pfeil' | 'offen' | 'gross', stil }
 // Alle Operationen arbeiten mit der Verschiebung d = bis − von (mm) und liefern neue Objekte bzw. Punkte; die
 // Werkzeuge machen daraus EINE Operation. Bei Rasterkoordinaten sind alle Ergebnisse exakt (ganze Vielfache der
@@ -19,10 +19,20 @@ export function einheitMm(papier) {
   return papier === 'karo5' || papier === 'punkte' ? 5 : 10;
 }
 
-/// Verschiebung d = bis − von in mm (Bildschirmrichtung, y nach unten)
+/// Verschiebung d = bis − von in mm (Bildschirmrichtung, y nach unten). Ein gespeichertes Feld `d` (beim
+/// Parallelverschieben und bei verknüpften Änderungen gesetzt) ist maßgeblich, solange es bis auf die Rundung der
+/// Gleitkommarechnung mit bis − von übereinstimmt: so bleiben Komponenten, Betrag und Winkel beim Verschieben auch
+/// bei freien Koordinaten bitgenau erhalten. Weicht es ab (anderes Werkzeug hat von/bis geändert), gilt bis − von.
 export function verschiebung(o) {
-  return [o.bis[0] - o.von[0], o.bis[1] - o.von[1]];
+  const dx = o.bis[0] - o.von[0], dy = o.bis[1] - o.von[1];
+  const d = o.d;
+  if (Array.isArray(d) && d.length === 2 && Number.isFinite(d[0]) && Number.isFinite(d[1])
+    && Math.abs(d[0] - dx) <= GENAU * Math.max(1, Math.abs(d[0])) && Math.abs(d[1] - dy) <= GENAU * Math.max(1, Math.abs(d[1]))) {
+    return [d[0], d[1]];
+  }
+  return [dx, dy];
 }
+const GENAU = 1e-9;
 
 /// Länge in mm
 export function laengeMm(o) {
@@ -127,9 +137,16 @@ export function schiefeEbene(d, alpha) {
 
 // ---------- neue Vektoren aus Operationen ----------
 
-/// Repräsentant mit Fuß in p und Verschiebung d (Komponenten bleiben unverändert erhalten)
+/// Repräsentant mit Fuß in p und Verschiebung d; d wird mitgespeichert, damit die Komponenten bitgenau bleiben
 export function repraesentant(p, d) {
-  return { von: [p[0], p[1]], bis: [p[0] + d[0], p[1] + d[1]] };
+  return { von: [p[0], p[1]], bis: [p[0] + d[0], p[1] + d[1]], d: [d[0], d[1]] };
+}
+
+/// Felder, die einen Vektor um (dx|dy) verschieben, ohne seine Komponenten auch nur um eine Stelle zu ändern
+export function verschobenExakt(o, dx, dy) {
+  const d = verschiebung(o);
+  const von = [o.von[0] + dx, o.von[1] + dy];
+  return { von, bis: [von[0] + d[0], von[1] + d[1]], d };
 }
 
 const gleich = (p, q, tol = 1e-9) => Math.abs(p[0] - q[0]) <= tol && Math.abs(p[1] - q[1]) <= tol;

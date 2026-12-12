@@ -37,6 +37,7 @@ const files = [
   './ausdruck.test.mjs',   // Funktionsterme
   './diagramm.test.mjs',   // Diagramme, Regression, CSV
   './rotation.test.mjs',   // rotierender Zeiger
+  './nativ.test.mjs',      // Brücke zur App: Abgleich der Tafeln
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

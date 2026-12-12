@@ -6,6 +6,7 @@ import {
   zeitachse, aufZeitachse, standbild, normiere, scheitelName, augenblicksName, effektiv, GRAD,
 } from '../js/kern/rotation.js';
 import { abbildung, sinusWert, quellenFunktion, phasenVersatz } from '../js/kern/diagramm.js';
+import { legendenZeilen } from '../js/kern/zeiger.js';
 
 const u = { name: 'U', scheitel: 325, phi: 0, einheit: 'V', farbe: 'blau', groesse: 'spannung' };
 const i = { name: 'I', scheitel: 10, phi: -30 * GRAD, einheit: 'A', farbe: 'rot', groesse: 'strom' };
@@ -79,7 +80,9 @@ run('Rotation: Standbild als eine Operation, synchron auf der Tafel', () => {
     const arten = r.op.ops.map((o) => o.art + ':' + (o.objekt ? o.objekt.typ : ''));
     check(arten[0] === 'seite_aendern:' && arten.filter((a) => a === 'hinzufuegen:zeiger').length === 4 && arten[arten.length - 1] === 'hinzufuegen:diagramm', 'Maßstäbe, 3 Zeiger + Summe, Diagramm');
     const mst = r.op.ops[0].felder.massstaebe;
-    check(mst.spannung && mst.spannung.einheit === 'V' && mst.strom && mst.strom.einheit === 'A', 'Maßstab je Größenart');
+    check(mst.U && mst.U.einheit === 'V' && mst.I && mst.I.einheit === 'A', 'Maßstab je Größenart, benannt nach dem Formelzeichen');
+    const zeilen = legendenZeilen(mst);
+    check(zeilen.length === 2 && /^U: 1\scm ≙ \d/.test(zeilen[0]) && /^I: 1\scm ≙ \d/.test(zeilen[1]), 'Legende „U: 1 cm ≙ …“: ' + zeilen.join(' / '));
     const d = r.diagramm;
     const ab = abbildung(d);
     for (const z of r.zeiger.filter((o) => o.einheit !== undefined)) {
@@ -98,8 +101,8 @@ run('Rotation: Standbild als eine Operation, synchron auf der Tafel', () => {
     check(d.markierungen.linien.length === 4 && d.markierungen.auto.null === true, 'Effektivwertlinien und Nulldurchgänge');
   }
   // vorhandener Maßstab der Seite wird benutzt, keine Änderung der Seite
-  const mit = { id: 's2', objekte: [], massstaebe: { spannung: { mm: 10, wert: 50, einheit: 'V', groesse: 'spannung' } } };
-  const r2 = standbild([{ ...u, massstab: 'spannung' }], standardZustand(), { seite: mit, wt: 0, ort: [0, 0], neueId: () => 'x' + (n++) });
+  const mit = { id: 's2', objekte: [], massstaebe: { U: { mm: 10, wert: 50, einheit: 'V', groesse: 'spannung' } } };
+  const r2 = standbild([{ ...u, massstab: 'U' }], standardZustand(), { seite: mit, wt: 0, ort: [0, 0], neueId: () => 'x' + (n++) });
   check(r2.op.ops.every((o) => o.art !== 'seite_aendern'), 'vorhandener Maßstab bleibt');
-  check(r2.zeiger[0].massstab === 'spannung' && r2.zeiger[0].wert === 'scheitel', 'Zeiger mit Maßstab und Scheitelwert');
+  check(r2.zeiger[0].massstab === 'U' && r2.zeiger[0].wert === 'scheitel', 'Zeiger mit Maßstab und Scheitelwert');
 });

@@ -317,3 +317,116 @@ test('Bildschirmfotos aller Vorlagen hell und dunkel', async ({ page }, info) =>
   }
   expect(fehler).toEqual([]);
 });
+
+/// Zustand aller Steuerelemente eines Fensters (Werte, Häkchen, gewählte Segmente) und ob es offen ist
+const FENSTER_ZUSTAND = (sel) => {
+  const d = document.querySelector(sel);
+  if (!d || d.hidden) return null;
+  return JSON.stringify(Array.from(d.querySelectorAll('input, select, [role="radio"]')).map((e) =>
+    e.getAttribute('role') === 'radio' ? e.getAttribute('aria-checked') : (e.type === 'checkbox' ? e.checked : e.value)));
+};
+
+test('Geisterklick: der Tipp, der ein Fenster öffnet, ändert darin nichts (15 Stellen)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'iphone', 'nur am iPhone (Finger)');
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await zeigerWerkzeug(page);
+  for (const [fenster, sel] of [['eingabe', '.gt-zd-zeiger'], ['vorlagen', '.gt-zd-vorlagen']]) {
+    // Stellen: Mitten der Steuerelemente des Fensters (dort trifft der nachgeschickte Klick), die vor dem Öffnen
+    // frei auf der Tafel liegen – höchstens 15, gleichmäßig verteilt
+    const stellen = await page.evaluate(async ([fenster, sel]) => {
+      const { k } = await import(new URL('js/app.js', document.baseURI).href);
+      if (fenster === 'vorlagen') (await import(new URL('js/panels/zeiger-vorlagen.js', document.baseURI).href)).oeffneZeigerVorlagen(k, {});
+      else (await import(new URL('js/panels/zeiger-eingabe.js', document.baseURI).href)).oeffneZeigerEingabe(k, { zeiger: { name: 'U', groesse: 'spannung', betrag: NaN, winkel: 0, einheit: 'V' }, neu: true, sx: innerWidth / 2, sy: innerHeight / 2 });
+      await new Promise((r) => setTimeout(r, 50));
+      const d = document.querySelector(sel);
+      const p = Array.from(d.querySelectorAll('label, select, input[type="checkbox"], [role="radio"], button')).map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0).map((r) => [r.left + Math.min(r.width / 2, 20), r.top + r.height / 2]);
+      d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const frei = p.filter(([x, y]) => k.flaeche.contains(document.elementFromPoint(x, y)));
+      const n = Math.min(15, frei.length);
+      return Array.from({ length: n }, (_, i) => frei[Math.floor(i * frei.length / n)]);
+    }, [fenster, sel]);
+    expect(stellen.length, fenster + ': Stellen').toBeGreaterThanOrEqual(4);
+    for (const [x, y] of stellen) {
+      await page.evaluate(async ([fenster, sel, zustandFn]) => {
+        const { k } = await import(new URL('js/app.js', document.baseURI).href);
+        const z = new Function('sel', `return (${zustandFn})(sel);`);
+        window.__vorher = undefined;
+        // Zustand nach dem Öffnen, vor dem nachgeschickten Klick (touchend folgt auf pointerup, das das Fenster öffnet;
+        // beim Klick selbst hat WebKit einen Schalter schon vorläufig umgelegt)
+        window.addEventListener('touchend', () => { window.__vorher = z(sel); }, { capture: true, once: true });
+        if (fenster === 'vorlagen') {
+          k.setzeWerkzeug('hand');
+          const v = await import(new URL('js/panels/zeiger-vorlagen.js', document.baseURI).href);
+          k.flaeche.addEventListener('pointerup', () => v.oeffneZeigerVorlagen(k, {}), { once: true });
+        }
+      }, [fenster, sel, FENSTER_ZUSTAND.toString()]);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(250);
+      const r = await page.evaluate(([sel, zustandFn]) => ({ vorher: window.__vorher, nachher: new Function('sel', `return (${zustandFn})(sel);`)(sel) }), [sel, FENSTER_ZUSTAND.toString()]);
+      expect(r.nachher, `${fenster} bei ${Math.round(x)}|${Math.round(y)} offen`).not.toBeNull();
+      if (r.vorher) expect(r.nachher, `${fenster} bei ${Math.round(x)}|${Math.round(y)} unverändert`).toBe(r.vorher);
+      await page.keyboard.press('Escape');
+      await expect(page.locator(sel)).toBeHidden();
+      if (fenster === 'eingabe') expect((await zeiger(page)).length).toBe(0);
+      await page.waitForTimeout(500);     // kein Doppeltipp mit der nächsten Stelle
+    }
+    if (fenster === 'eingabe') await zustand(page, (m) => m.setzeAuswahl([]));
+  }
+  expect(fehler).toEqual([]);
+});
+
+test('Phasenwinkel neben der Vorlage und Bezugszeiger nur für das eigene Diagramm', async ({ page }, info) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await zeigerWerkzeug(page);
+  const ids = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const v = await import(new URL('js/kern/zeiger-vorlagen.js', document.baseURI).href);
+    const { neuerZeiger } = await import(new URL('js/kern/zeiger.js', document.baseURI).href);
+    const mitte = k.kamera.zuWelt(k.zeichner.breite / 2, k.zeichner.hoehe / 2);
+    const { objekte, massstaebe } = v.vorlageObjekte(v.berechne('rlc_reihe', { ...v.standardWerte('rlc_reihe'), R: 100, XL: 150, XC: 50 }), { mitte });
+    const fremd = neuerZeiger({ name: 'U_x', betrag: 100, winkel: 1, ursprung: [mitte[0] - 120, mitte[1]] });
+    const s = k.seite();
+    k.fuehreAus({ art: 'gruppe', ops: [{ art: 'seite_aendern', id: s.id, felder: { massstaebe } }, ...objekte.concat([fremd]).map((o) => ({ art: 'hinzufuegen', seite: s.id, objekt: o }))] });
+    k.ansicht.einpassen();
+    const z = (n) => objekte.find((o) => o.name === n).id;
+    return { U: z('U'), I: z('I'), UL: z('U_L'), fremd: fremd.id };
+  });
+  await zustand(page, (m, x) => m.setzeAuswahl([x.U, x.I]), ids);
+  await leistenKnopf(page, 'Phasenwinkel');
+  const kaesten = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const t = await import(new URL('js/modell/typen-zeiger.js', document.baseURI).href);
+    const l = t.textKaesten(k.seite().objekte, k.seite().massstaebe);
+    const paare = [];
+    for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) if (t.kaestenUeberlappen(l[a].k, l[b].k)) paare.push(l[a].art + '/' + l[b].art);
+    return { paare, boegen: k.seite().objekte.filter((o) => o.typ === 'bogen').length };
+  });
+  expect(kaesten.paare).toEqual([]);
+  expect(kaesten.boegen).toBe(1);       // derselbe Winkel ist schon eingetragen: nur der Text kommt dazu
+  await page.waitForTimeout(80);
+  await foto(page, `phase-hell-${info.project.name}`);
+  const vorher = (await objekte(page)).find((o) => o.id === ids.fremd);
+  await zustand(page, (m, x) => m.setzeAuswahl([x.U]), ids);
+  await leistenKnopf(page, 'Bezugszeiger');
+  const liste = await objekte(page);
+  expect(liste.find((o) => o.id === ids.U).winkel).toBe(0);
+  expect(Math.abs(liste.find((o) => o.id === ids.UL).winkel - Math.PI / 4)).toBeLessThan(1e-9);
+  expect(liste.find((o) => o.id === ids.fremd)).toEqual(vorher);
+  const nach = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const t = await import(new URL('js/modell/typen-zeiger.js', document.baseURI).href);
+    const l = t.textKaesten(k.seite().objekte, k.seite().massstaebe);
+    const paare = [];
+    for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) if (t.kaestenUeberlappen(l[a].k, l[b].k)) paare.push(l[a].art + '/' + l[b].art);
+    return paare;
+  });
+  expect(nach).toEqual([]);
+  expect(await page.locator('.meldung:not(.weg)').count()).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(80);
+  await foto(page, `bezug-hell-${info.project.name}`);
+  expect(fehler).toEqual([]);
+});

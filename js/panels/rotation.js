@@ -8,6 +8,7 @@
 // Zeiger, die Projektionen und die Punkte auf den Kurven gezeichnet. requestAnimationFrame läuft nur, solange
 // das Fenster offen, die Seite sichtbar und die Animation eingeschaltet ist; die Tafel wird dabei nicht neu gezeichnet.
 import { fenster } from '../oberflaeche/fenster.js';
+import { legeInFreieFlaeche } from './diagramm-eingabe.js';
 import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import { meldung } from '../oberflaeche/meldung.js';
 import { t, sprache } from '../i18n.js';
@@ -86,7 +87,19 @@ function massPfeil(ctx, x0, x1, y, farbe) {
   zeichneSpitze(ctx, x0, y, r + Math.PI, 8);
 }
 
+/// Beschriftungen ohne Überlappung: der erste freie Kandidat [x, y, ausrichtung] wird gezeichnet (sonst der letzte)
+let belegt = [];
+function setzeText(ctx, g, lauf, kandidaten, groesse = 11) {
+  const w = laeufeBreite(lauf, groesse), h = groesse * 1.15;
+  const kasten = ([x, y, a]) => { const x0 = a === 'mitte' ? x - w / 2 : a === 'rechts' ? x - w : x; return [x0 - 2, y - h / 2, x0 + w + 2, y + h / 2]; };
+  const frei = (k) => k[0] >= 1 && k[2] <= g.b - 1 && k[1] >= 1 && k[3] <= g.h - 1 && !belegt.some((b) => k[0] < b[2] && b[0] < k[2] && k[1] < b[3] && b[1] < k[3]);
+  const wahl = kandidaten.find((c) => frei(kasten(c))) || kandidaten[kandidaten.length - 1];
+  belegt.push(kasten(wahl));
+  zeichneLaeufe(ctx, lauf, wahl[0], wahl[1], groesse, wahl[2]);
+}
+
 function zeichneGrund(ctx, g) {
+  belegt = [];
   const sp = sprache();
   ctx.fillStyle = hg();
   ctx.fillRect(0, 0, g.b, g.h);
@@ -145,7 +158,9 @@ function zeichneGrund(ctx, g) {
     const z = liste.find((x) => x.einheit === e);
     ctx.fillStyle = fw(z.farbe);
     const lauf = [...symbolLaeufe(augenblicksName(z.name) || 'y'), ...(e ? [{ text: ' ' + ({ de: 'in', fr: 'en', en: 'in' }[sp] || 'in') + ' ' + e, kursiv: false, lage: 'normal' }] : [])];
-    lx += zeichneLaeufe(ctx, lauf, lx, yo - 16, gs, 'links') + 16;
+    const bl = zeichneLaeufe(ctx, lauf, lx, yo - 16, gs, 'links');
+    belegt.push([lx - 2, yo - 16 - gs * 0.6, lx + bl + 2, yo - 16 + gs * 0.6]);
+    lx += bl + 16;
   }
   // Kurven
   const n = 240;
@@ -166,9 +181,7 @@ function zeichneGrund(ctx, g) {
   const kurz = (v, e) => mitEinheit(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2, e, { kuerzen: true });
   // Scheitelwerte am Maximum
   if (an.scheitel) {
-    // gleich hohe Scheitel (eigene Skala je Einheit): der früheste Scheitel links beschriftet, die anderen rechts
-    const scheitelX = (z) => xBei(g, ((Math.PI / 2 - z.phi) % TAU + TAU) % TAU);
-    const ersterX = Math.min(...alle.map(scheitelX));
+    // gleich hohe Scheitel (eigene Skala je Einheit): Beschriftung am Scheitel, sonst daneben oder gestaffelt
     for (const z of alle) {
       const w = ((Math.PI / 2 - z.phi) % TAU + TAU) % TAU;
       const x = xBei(g, w), y = yVon(g, z, w);
@@ -179,16 +192,19 @@ function zeichneGrund(ctx, g) {
       ctx.setLineDash([]);
       ctx.fillStyle = fw(z.farbe);
       const s = z.summe ? '' : scheitelName(z.name);
-      if (s) {
-        const lauf = [...symbolLaeufe(s), { text: ' = ' + kurz(z.scheitel, z.einheit), kursiv: false, lage: 'normal' }];
-        const links = x === ersterX && x - 5 - laeufeBreite(lauf, 11) >= g.xd0 + 4;     // nicht über die y-Achse
-        zeichneLaeufe(ctx, lauf, links ? x - 5 : (x === ersterX ? g.xd0 + 4 : x + 5), y - 9, 11, links ? 'rechts' : 'links');
+      if (!s) continue;
+      const lauf = [...symbolLaeufe(s), { text: ' = ' + kurz(z.scheitel, z.einheit), kursiv: false, lage: 'normal' }];
+      const kandidaten = [];
+      for (let stufe = 0; stufe < 5; stufe++) {
+        const yy = y - 9 - stufe * 13;
+        kandidaten.push([x, yy, 'mitte'], [x + 6, yy, 'links'], [x - 6, yy, 'rechts']);
       }
+      setzeText(ctx, g, lauf, kandidaten);
     }
   }
   // Effektivwertlinien
   if (an.effektiv) {
-    let rechts = g.xd1;     // Beschriftungen nebeneinander von rechts, damit gleich hohe Linien lesbar bleiben
+    const rechts = g.xd1;     // Beschriftungen von rechts, bei gleich hohen Linien nebeneinander
     for (const z of liste) {
       const y = g.mitte[1] - (g.sk[z.einheit] || 1) * effektiv(z);
       ctx.strokeStyle = fw(z.farbe);
@@ -197,7 +213,10 @@ function zeichneGrund(ctx, g) {
       ctx.beginPath(); ctx.moveTo(g.xd0, y); ctx.lineTo(g.xd1, y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = fw(z.farbe);
-      rechts -= zeichneLaeufe(ctx, [...symbolLaeufe(effektivName(z.name)), { text: ' = ' + kurz(effektiv(z), z.einheit), kursiv: false, lage: 'normal' }], rechts, y - 8, 11, 'rechts') + 12;
+      const lauf = [...symbolLaeufe(effektivName(z.name)), { text: ' = ' + kurz(effektiv(z), z.einheit), kursiv: false, lage: 'normal' }];
+      const kandidaten = [];
+      for (let n = 0; n < 6; n++) kandidaten.push([rechts - n * 70, y - 8, 'rechts'], [rechts - n * 70, y + 9, 'rechts']);
+      setzeText(ctx, g, lauf, kandidaten);
     }
   }
   // Nulldurchgänge
@@ -619,7 +638,7 @@ export function oeffneRotation(kk) {
   ausAuswahl(true);
   fen.oeffnen();
   if (schutz) schutz.geoeffnet();
-  requestAnimationFrame(() => { neuGezeichnet(); starte(); });
+  requestAnimationFrame(() => { legeInFreieFlaeche(k, fen); neuGezeichnet(); starte(); });
 }
 
 export function schliesseRotation() { if (fen) fen.schliessen(); }

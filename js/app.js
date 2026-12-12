@@ -66,6 +66,7 @@ import { einrichten as zeigerEinrichten } from './werkzeuge/zeiger.js';
 import './modell/typen-diagramm.js';
 import './ansicht/zeichner-diagramm.js';
 import { einrichten as diagrammEinrichten } from './werkzeuge/diagramm.js';
+import { einrichten as nativEinrichten } from './speicher/nativ.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
@@ -271,6 +272,8 @@ exportEinrichten(k);
 vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);
+// in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
+if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);
 
 window.geotafelBereit = true;

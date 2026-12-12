@@ -5,6 +5,8 @@
 // einem Punkt und schraffierte Flächen. Jede Änderung ist eine Operation 'aendern' (Rückgängig); Eingaben in
 // dasselbe Feld werden zu einem Schritt zusammengefasst.
 import { fenster } from '../oberflaeche/fenster.js';
+import { freieFlaeche } from '../instrumente/platte.js';
+import { grenzen } from '../modell/objekte.js';
 import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import { t, sprache } from '../i18n.js';
 import { zahl, liesZahl } from '../kern/zahlformat.js';
@@ -565,6 +567,31 @@ function einrichtenFenster(kk) {
   k.an('sprache', () => { if (diagrammEingabeOffen()) zeichne(); });
 }
 
+/// legt ein Fenster in die freie Fläche der Tafel (ohne Kontext- und Werkzeugleiste), möglichst nicht über dem
+/// Weltrechteck meiden [x0, y0, x1, y1] (mm); bleibt, wo es ist, wenn es dort schon gut liegt
+export function legeInFreieFlaeche(kk, f, meiden = null) {
+  if (!f.offen) return;
+  const fl = kk.flaeche.getBoundingClientRect(), ap = kk.app.getBoundingClientRect();
+  const [x0, y0, x1, y1] = freieFlaeche(kk);
+  const [w, h] = f.groesse;
+  const rand = 12;
+  let m = null;
+  if (meiden) {
+    const a = kk.kamera.zuSchirm(meiden[0], meiden[1]), b = kk.kamera.zuSchirm(meiden[2], meiden[3]);
+    m = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  }
+  const passt = (x, y) => x >= x0 && y >= y0 && x + w <= x1 && y + h <= y1;
+  const frei = (x, y) => !m || x + w <= m[0] - rand || x >= m[2] + rand || y + h <= m[1] - rand || y >= m[3] + rand;
+  const jetzt = f.el.getBoundingClientRect();
+  const jx = jetzt.left - fl.left, jy = jetzt.top - fl.top;
+  if (passt(jx, jy) && frei(jx, jy)) return;
+  const kandidaten = [[x1 - w - rand, y0 + rand], [x0 + rand, y0 + rand], [x1 - w - rand, y1 - h - rand], [x0 + rand, y1 - h - rand]];
+  if (m) kandidaten.unshift([m[2] + rand * 2, Math.max(y0 + rand, Math.min(y1 - h - rand, (m[1] + m[3]) / 2 - h / 2))], [m[0] - w - rand * 2, Math.max(y0 + rand, Math.min(y1 - h - rand, (m[1] + m[3]) / 2 - h / 2))]);
+  const ziel = kandidaten.find(([x, y]) => passt(x, y) && frei(x, y)) || kandidaten.find(([x, y]) => passt(x, y))
+    || [Math.max(x0, Math.min(x1 - w, jx)), y0 + 4];      // zu groß für die freie Fläche: wenigstens unter der oberen Leiste
+  f.setzeLage(ziel[0] + fl.left - ap.left, ziel[1] + fl.top - ap.top);
+}
+
 /// öffnet das Fenster für das Diagramm mit der Kennung oid
 export function oeffneDiagrammEingabe(kk, oid) {
   if (!fen) einrichtenFenster(kk);
@@ -572,4 +599,5 @@ export function oeffneDiagrammEingabe(kk, oid) {
   zeichne();
   fen.oeffnen();
   if (schutz) schutz.geoeffnet();
+  requestAnimationFrame(() => { const o = obj(); if (o) legeInFreieFlaeche(kk, fen, grenzen(o)); });
 }

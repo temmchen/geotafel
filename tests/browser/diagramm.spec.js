@@ -1,20 +1,18 @@
 // diagramm.spec.js – Diagramme mit echten Eingaben (Maus, Finger, Stift): Rahmen aufziehen, Antippen,
 // Einstellungsfenster (nach dem Anlegen und per Doppeltipp), Messwerte einfügen (Feld, Zwischenablage, Strg/⌘ + V
 // auf der Tafel), Ausgleichsgerade, Ablesehilfe, Rückgängig; Bildschirmfotos hell und dunkel.
-// Bis app.js das Werkzeug lädt, meldet sich das Szenario selbst an (dynamischer Import, einrichten(k)).
+// Werkzeuge über die echte Leiste (Knopf, Gruppe oder Taste).
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { oeffne, ziehe, zieheWelt, ort, sammleFehler, objekte, zustand, beginneZug } from './hilfen.js';
-import { verdrahteDiagramm } from './diagramm-hilfen.js';
+import { waehle } from './diagramm-hilfen.js';
 
 const FOTOS = process.env.GEOTAFEL_FOTOS || '';     // Ordner für Bildschirmfotos (leer: keine)
 
-async function werkzeug(page, id) {
-  await page.evaluate(async (w) => {
-    const { k } = await import(new URL('js/app.js', document.baseURI).href);
-    k.setzeWerkzeug(w);
-  }, id);
-  await page.waitForTimeout(30);
+const NAMEN = { diagramm: ['Diagramm', 'd'], auswahl: ['Auswahl', 'v'] };
+async function werkzeug(page, id, info) {
+  await waehle(page, info, ...NAMEN[id]);
+  expect(await zustand(page, (m) => m.zustand.werkzeug)).toBe(id);
 }
 
 const diagramme = async (page) => (await objekte(page)).filter((o) => o.typ === 'diagramm');
@@ -66,11 +64,10 @@ const csv = (trenner = ';', komma = true) => 'U in V' + trenner + 'I in mA\n' + 
 }).join('\n');
 
 for (const art of ['maus', 'finger', 'stift']) {
-  test(`Diagramm aufziehen (${art}): Rahmen, Fenster öffnet sich, ein Rückgängig`, async ({ page }) => {
+  test(`Diagramm aufziehen (${art}): Rahmen, Fenster öffnet sich, ein Rückgängig`, async ({ page }, info) => {
     const fehler = sammleFehler(page);
     await oeffne(page, '?lang=de');
-    await verdrahteDiagramm(page);
-    await werkzeug(page, 'diagramm');
+      await werkzeug(page, 'diagramm', info);
     const [x, y] = await weltMitte(page);
     await zieheWelt(page, [[x - 60, y - 35], [x, y], [x + 60, y + 40]], art);
     const d = await diagramme(page);
@@ -95,7 +92,6 @@ test('Werkzeug über die Leiste und Taste D', async ({ page }, info) => {
   test.skip(info.project.name === 'iphone', 'Tastatur und volle Leiste nur am großen Bildschirm');
   const fehler = sammleFehler(page);
   await oeffne(page, '?lang=de');
-  await verdrahteDiagramm(page);
   await page.locator('#flaeche').click({ position: { x: 5, y: 5 } }).catch(() => {});
   await page.keyboard.press('d');
   expect(await zustand(page, (m) => m.zustand.werkzeug)).toBe('diagramm');
@@ -112,8 +108,7 @@ test('200 Messwerte einfügen: Feld, Zwischenablage, Strg/⌘ + V; Ausgleichsger
   const fehler = sammleFehler(page);
   const art = info.project.name === 'iphone' || info.project.name === 'display4k' ? 'finger' : 'maus';
   await oeffne(page, '?lang=de');
-  await verdrahteDiagramm(page);
-  await werkzeug(page, 'diagramm');
+  await werkzeug(page, 'diagramm', info);
   const [x, y] = await weltMitte(page);
   await tippe(page, await ort(page, x, y), art);
   await expect(fenster(page)).toBeVisible();
@@ -173,10 +168,9 @@ test('Doppeltipp öffnet das Einstellungsfenster; Achse ändern ist ein Schritt'
   const fehler = sammleFehler(page);
   const art = info.project.name === 'iphone' || info.project.name === 'display4k' ? 'finger' : 'maus';
   await oeffne(page, '?lang=de');
-  await verdrahteDiagramm(page);
   const id = await legeDiagramm(page, 'sinus');
   for (const w of ['auswahl', 'diagramm']) {
-    await werkzeug(page, w);
+    await werkzeug(page, w, info);
     const p = await punktIm(page, id, 300, 200);
     await tippe(page, p, art);
     await page.waitForTimeout(60);
@@ -211,12 +205,11 @@ test('Doppeltipp öffnet das Einstellungsfenster; Achse ändern ist ein Schritt'
 });
 
 for (const art of ['maus', 'finger', 'stift']) {
-  test(`Ablesehilfe (${art}): Punkt auf der Kurve mit x und y`, async ({ page }) => {
+  test(`Ablesehilfe (${art}): Punkt auf der Kurve mit x und y`, async ({ page }, info) => {
     const fehler = sammleFehler(page);
     await oeffne(page, '?lang=de');
-    await verdrahteDiagramm(page);
-    const id = await legeDiagramm(page, 'sinus');
-    await werkzeug(page, 'diagramm');
+      const id = await legeDiagramm(page, 'sinus');
+    await werkzeug(page, 'diagramm', info);
     // Druck 3 Bildschirmpixel neben dem Maximum bei 90°
     const p = await punktIm(page, id, 90, 325);
     await beginneZug(page, [[p[0] + 1, p[1] + 3], [p[0], p[1] + 3]], art);
@@ -237,7 +230,6 @@ for (const art of ['maus', 'finger', 'stift']) {
 test('Bildschirmfotos hell und dunkel', async ({ page }, info) => {
   const fehler = sammleFehler(page);
   await oeffne(page, '?lang=de');
-  await verdrahteDiagramm(page);
   const id = await legeDiagramm(page, 'sinus', {
     quellen: [
       { art: 'sinus', scheitel: 325, f: 50, phi: 0, gleich: 0, name: 'u', farbe: 'blau', einheit: 'V' },

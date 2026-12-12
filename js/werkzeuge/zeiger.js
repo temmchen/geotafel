@@ -21,7 +21,7 @@ import { setzeMassstabQuelle, massstaebe, mitMassstaeben, ordneBeschriftungen } 
 import '../ansicht/zeichner-zeiger.js';
 import { zeichneZeiger } from '../ansicht/zeichner-zeiger.js';
 import { verberge, zeige } from '../ansicht/zeichner-text.js';
-import { treffer } from '../modell/objekte.js';
+import { treffer, neueId } from '../modell/objekte.js';
 import { meldung } from '../oberflaeche/meldung.js';
 import { registriereSymbol, hatSymbol } from '../oberflaeche/symbole.js';
 import { oeffneZeigerEingabe, oeffneZeigerEinstellungen } from '../panels/zeiger-eingabe.js';
@@ -180,7 +180,7 @@ function eingabe(k, o = null, sx, sy) {
 
 function parallel(k) {
   const w = gewaehlteZeiger(k);
-  if (!w.length) { meldung(t('zeiger.meldung.einsOderMehr')); return; }
+  if (!w.length) { melde(t('zeiger.meldung.einsOderMehr')); return; }
   const verkn = stilVon(k).verknuepfen !== false;
   const ops = [], neu = [];
   for (const o of w) {
@@ -195,62 +195,91 @@ function parallel(k) {
   }
   fuehre(k, ops);
   k.setzeAuswahl(neu.map((r) => r.kopie.id));
-  meldung(t('zeiger.meldung.parallel'));
+  melde(t('zeiger.meldung.parallel'));
 }
 
+/// Bezugszeiger: dreht das Diagramm des gewählten Zeigers und legt danach seine Beschriftungen neu
 function bezug(k) {
   const w = gewaehlteZeiger(k);
-  if (w.length !== 1) { meldung(t('zeiger.meldung.eins')); return; }
-  const op = bezugOps(k.seite(), w[0].id);
-  if (op) k.fuehreAus(op);
-  meldung(t('zeiger.meldung.bezug', w[0].name));
+  if (w.length !== 1) { melde(t('zeiger.meldung.eins')); return; }
+  const seite = k.seite();
+  const op = bezugOps(seite, w[0].id);
+  if (op) {
+    const ms = massstaebe();
+    const neu = new Map();
+    for (const x of op.ops) {
+      const o = seite.objekte.find((y) => y.id === x.id);
+      neu.set(x.id, JSON.parse(JSON.stringify({ ...o, ...x.felder })));
+    }
+    const gedreht = Array.from(neu.values());
+    for (const o of gedreht) if (o.typ === 'zeigertext' && o.zeigerHilfe === 'text') o.nahe = [o.x, o.y];
+    ordneBeschriftungen(gedreht, ms, { fest: seite.objekte.filter((o) => !neu.has(o.id)) });
+    for (const x of op.ops) {
+      const o = neu.get(x.id);
+      if (o.typ === 'zeiger') x.felder.lage = o.lage;
+      else if (o.typ === 'bogen' && o.beschriftung) x.felder.beschriftung = o.beschriftung;
+      else if (o.typ === 'zeigertext') { x.felder.x = o.x; x.felder.y = o.y; }
+    }
+    k.fuehreAus(op);
+  }
+  melde(t('zeiger.meldung.bezug', w[0].name));
 }
 
-/// Phasenwinkel zwischen zwei gewählten Zeigern (Spannung gegen Strom, sonst erster gegen zweiten)
+/// Phasenwinkel zwischen zwei gewählten Zeigern (Spannung gegen Strom, sonst erster gegen zweiten): Bogen mit φ und
+/// Text „eilt vor/nach“, beide frei von vorhandenen Zeigern, Texten und Bögen
 function phase(k) {
   const w = gewaehlteZeiger(k);
-  if (w.length !== 2) { meldung(t('zeiger.meldung.zwei')); return; }
+  if (w.length !== 2) { melde(t('zeiger.meldung.zwei')); return; }
   let [u, i] = w;
   if (u.groesse === 'strom' && i.groesse !== 'strom') [u, i] = [i, u];
   const st = stilVon(k);
-  const r = phasenObjekte(u, i, { massstaebe: massstaebe(), regel: st.regel });
-  const objekte = ordneBeschriftungen(r.objekte.concat(k.seite().objekte), massstaebe(), { zeigerFest: true }).slice(0, r.objekte.length);
+  const ms = massstaebe();
+  const seite = k.seite();
+  const r = phasenObjekte(u, i, { massstaebe: ms, regel: st.regel });
+  const b = r.objekte[0];
+  const nahe = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+  const gleich = seite.objekte.find((o) => o.typ === 'bogen' && nahe(o.mitte, b.mitte) && Math.abs(o.start - b.start) < 1e-6 && Math.abs(o.ende - b.ende) < 1e-6);
+  // derselbe Winkel ist schon eingetragen (z. B. aus der Vorlage): nur der Text kommt dazu; sonst ein eigener Radius
+  const neu = gleich ? [] : [b];
+  if (!gleich) b.r += 7 * seite.objekte.filter((o) => o.typ === 'bogen' && nahe(o.mitte, b.mitte)).length;
   const d = Math.abs(((u.winkel - i.winkel) / GRAD + 540) % 360 - 180);
   const w0 = formatWinkel(d * GRAD);
   const vz = ((u.winkel - i.winkel) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
   const text = d < 0.05 ? t('zeiger.meldung.phasengleich', u.name, i.name)
     : t(vz > 0 ? 'zeiger.meldung.vor' : 'zeiger.meldung.nach', u.name, i.name, w0);
   if (st.eilt !== false) {
-    const b = objekte[0];
-    const mitte = (b.start + b.ende) / 2;
-    objekte.push({
-      id: 'zp' + b.id, typ: 'zeigertext', x: b.mitte[0] + Math.cos(mitte) * (b.r + 14), y: b.mitte[1] - Math.sin(mitte) * (b.r + 14),
-      zeilen: [text], groesse: 3.5, stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'text',
+    const bb = gleich || b;
+    const mitte = (bb.start + bb.ende) / 2;
+    neu.push({
+      id: neueId(), typ: 'zeigertext', x: 0, y: 0, nahe: [bb.mitte[0] + Math.cos(mitte) * (bb.r + 12), bb.mitte[1] - Math.sin(mitte) * (bb.r + 12)],
+      zeilen: [text], groesse: 3.5, stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' }, zeigerHilfe: 'text', diagramm: u.diagramm || u.id,
     });
   }
-  fuehre(k, objekte.map((o) => hinzu(k, o)));
-  meldung(text.replace(/_/g, ''));
+  if (!neu.length) { melde(text.replace(/_/g, '')); return; }
+  ordneBeschriftungen(neu, ms, { fest: seite.objekte });
+  fuehre(k, neu.map((o) => hinzu(k, o)));
+  melde(text.replace(/_/g, ''));
 }
 
 function addiere(k, minus) {
   const w = gewaehlteZeiger(k);
-  if (minus ? w.length !== 2 : w.length < 2) { meldung(t(minus ? 'zeiger.meldung.zwei' : 'zeiger.meldung.zweiOderMehr')); return; }
+  if (minus ? w.length !== 2 : w.length < 2) { melde(t(minus ? 'zeiger.meldung.zwei' : 'zeiger.meldung.zweiOderMehr')); return; }
   const st = stilVon(k);
   const liste = w.map((o, n) => ({ o, faktor: minus && n === 1 ? -1 : 1 }));
   const name = freierName(k.seite().objekte, STANDARD_NAME[w[0].groesse] || w[0].name);
   const r = additionObjekte(liste, { art: st.addition, massstaebe: massstaebe(), name, verknuepfen: st.verknuepfen !== false });
-  if (!r) { meldung(t('zeiger.meldung.einheiten')); return; }
+  if (!r) { melde(t('zeiger.meldung.einheiten')); return; }
   const seite = k.seite().id;
   const ops = r.aendern.map((a) => ({ art: 'aendern', seite, id: a.id, felder: { verknuepft: a.verknuepft } }));
   fuehre(k, ops.concat(r.objekte.map((o) => hinzu(k, o))));
   const e = r.objekte[r.objekte.length - 1];
   k.setzeAuswahl([e.id]);
-  meldung(t('zeiger.meldung.ergebnis', `${e.name} = ${formatText(e, 'polar')}`));
+  melde(t('zeiger.meldung.ergebnis', `${e.name} = ${formatText(e, 'polar')}`));
 }
 
 function scheitel(k) {
   const w = gewaehlteZeiger(k);
-  if (!w.length) { meldung(t('zeiger.meldung.einsOderMehr')); return; }
+  if (!w.length) { melde(t('zeiger.meldung.einsOderMehr')); return; }
   const ops = [];
   const gruppen = new Set();
   for (const o of w) {
@@ -331,6 +360,15 @@ export function einrichten(k) {
     eingabe(k, z.o, e.sx + k.flaeche.getBoundingClientRect().left, e.sy + k.flaeche.getBoundingClientRect().top);
   });
   k.an('seite', () => aufraeumen(null));
+  // Markierung und Griffe folgen jeder Änderung (auch Rückgängig, Bezugszeiger)
+  k.an('operation', () => { if (k.zustand.werkzeug === 'zeiger') k.plane('aktiv'); });
+}
+
+let letzte = null;
+/// Meldung des Werkzeugs; eine noch sichtbare Meldung des Werkzeugs weicht der neuen (keine Stapel gleicher Texte)
+function melde(text) {
+  if (letzte) letzte.schliessen();
+  letzte = meldung(text);
 }
 
 const anzahl = (n) => (k) => gewaehlteZeiger(k).length !== n;

@@ -1,5 +1,5 @@
 // typen-vektor.js – Typ Vektor (rein, ohne DOM).
-//   vektor: { von: [x, y], bis: [x, y], name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
+//   vektor: { von: [x, y], bis: [x, y], d?: [dx, dy] (siehe kern/vektor.js verschiebung), name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
 //             massstab?: { mm, wert, einheit }, verknuepft?, spitze?: 'pfeil' | 'offen' | 'gross', hilfe?: true }
 //   name:    ohne Pfeil gespeichert („a“, „AB“, „F_1“, „a+b“); die Darstellung setzt den Pfeil darüber
 //   hilfe:   Hilfsvektor einer Operation (Kopf-an-Fuß-Kopie, Gegenseite im Parallelogramm), dünn und blass
@@ -7,6 +7,7 @@
 import { registriereTyp } from './objekte.js';
 import { abbildePunkt, mitStil } from '../kern/transformation.js';
 import { abstandPunktStrecke } from '../kern/geometrie.js';
+import { verschobenExakt } from '../kern/vektor.js';
 
 const RAND = 2;            // mm: Spitze und Name ragen über die Strecke
 const RAND_ANZEIGE = 9;    // mm: Spaltenvektor, Betrag und Winkel daneben
@@ -30,8 +31,9 @@ registriereTyp('vektor', {
   fangGrenzen: (o) => [Math.min(o.von[0], o.bis[0]), Math.min(o.von[1], o.bis[1]),
     Math.max(o.von[0], o.bis[0]), Math.max(o.von[1], o.bis[1])],
   treffer: (o, x, y, tol) => abstandPunktStrecke(x, y, o.von[0], o.von[1], o.bis[0], o.bis[1]) <= tol,
-  verschoben: (o, dx, dy) => ({ von: [o.von[0] + dx, o.von[1] + dy], bis: [o.bis[0] + dx, o.bis[1] + dy] }),
+  // Verschieben behält die gespeicherte Verschiebung d: Betrag und Winkel bleiben bitgenau
+  verschoben: verschobenExakt,
   fangPunkte: (o) => [[o.von[0], o.von[1], 'ende'], [o.bis[0], o.bis[1], 'ende']],
   fangLinien: (o) => [{ art: 'strecke', a: o.von, b: o.bis }],
-  transformiert: (o, m) => mitStil(o, m, { von: abbildePunkt(m, o.von), bis: abbildePunkt(m, o.bis) }),
+  transformiert: (o, m) => mitStil(o, m, { von: abbildePunkt(m, o.von), bis: abbildePunkt(m, o.bis), d: null }),
 });

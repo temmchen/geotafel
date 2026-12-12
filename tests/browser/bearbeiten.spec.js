@@ -6,22 +6,6 @@ import { oeffne, zustand, zieheWelt, ziehe, objekte, dokJson, ort, sammleFehler,
 
 const STIL = { farbe: 'tinte', staerke: 0.7, art: 'voll' };
 
-/// Fenster „Eigenschaften“ und sein CSS verdrahten (bis app.js und index.html sie eintragen; mehrfach unschädlich)
-async function verdrahte(page) {
-  await page.evaluate(async () => {
-    const { k } = await import(new URL('js/app.js', document.baseURI).href);
-    const m = await import(new URL('js/panels/eigenschaften.js', document.baseURI).href);
-    m.einrichten(k);
-    if (!document.querySelector('link[href$="css/eigenschaften.css"]')) {
-      const l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = 'css/eigenschaften.css';
-      const geladen = new Promise((r) => { l.onload = r; l.onerror = r; });
-      document.head.append(l);
-      await geladen;
-    }
-  });
-}
 
 async function lege(page, liste) {
   await zustand(page, (m, l) => {
@@ -275,7 +259,6 @@ for (const art of ['maus', 'finger', 'stift']) {
   test(`Eigenschaften: Doppeltipp öffnet, Länge exakt mit Komma, Pfeilspitzen, ein Schritt je Feld (${art})`, async ({ page }) => {
     const fehler = sammleFehler(page);
     await oeffne(page, '?lang=de');
-    await verdrahte(page);
     await lege(page, [{ id: 's', typ: 'strecke', von: [40, 70], bis: [80, 70], stil: STIL }]);
     const vorher = await dokJson(page);
     await page.keyboard.press('v');
@@ -313,7 +296,6 @@ for (const art of ['maus', 'finger', 'stift']) {
 test('Eigenschaften: mehrere Objekte zeigen gemischte Werte als „—“; Füllung, Schraffur, Deckkraft; Kreis, Winkel', async ({ page }) => {
   const fehler = sammleFehler(page);
   await oeffne(page, '?lang=de');
-  await verdrahte(page);
   await lege(page, [
     { id: 'r', typ: 'rechteck', x: 20, y: 20, b: 40, h: 30, stil: { ...STIL, staerke: 0.5 } },
     { id: 'k', typ: 'kreis', mitte: [100, 40], r: 15, stil: { ...STIL, staerke: 1 } },
@@ -366,7 +348,6 @@ test('Eigenschaften: mehrere Objekte zeigen gemischte Werte als „—“; Füll
 
 test('Bildschirmfotos: Griffe und Eigenschaften hell und dunkel', async ({ page }, info) => {
   await oeffne(page, '?lang=de');
-  await verdrahte(page);
   await lege(page, [
     { id: 'r', typ: 'rechteck', x: 40, y: 50, b: 50, h: 30, stil: { ...STIL, fuellung: 'gelb', schraffur: 'linien' } },
     { id: 's', typ: 'strecke', von: [110, 60], bis: [170, 90], stil: { ...STIL, farbe: 'rot' }, pfeile: { anfang: 'keine', ende: 'pfeil' } },

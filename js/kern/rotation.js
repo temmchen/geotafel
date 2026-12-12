@@ -11,6 +11,7 @@
 //   nulldurchgaenge(z)            ωt ∈ [0, 2π) mit y = 0 → [{ wt, steigend }]
 //   zeitachse(zustand)            Achse des Liniendiagramms (ωt in ° oder rad, t in ms)
 //   standbild(zeigerListe, zustand, opt) → Operation (Gruppe): Zeiger als Objekte 'zeiger' + ein 'diagramm'
+import { STANDARD_MASSSTAB } from './zeiger.js';
 import { schoeneZahl, rahmenFuer, achse, TAU } from './diagramm.js';
 
 export const WURZEL2 = Math.SQRT2;
@@ -175,8 +176,9 @@ export function standbild(liste, zustand, opt) {
     if (s12 && e === liste[0].einheit) gross = Math.max(gross, s12.scheitel);
     const groesse = zs[0].groesse || 'sonst';
     const neu = tafelMassstab(gross, e, groesse);
-    let nameNeu = groesse;
-    if (vorhanden[nameNeu] && vorhanden[nameNeu].einheit !== e) nameNeu = groesse + '_' + (e || 'x');
+    // Name wie bei den Zeiger-Vorlagen: Formelzeichen der Größe (U, I, Z …), Legende „U: 1 cm ≙ 200 V“
+    let nameNeu = STANDARD_MASSSTAB[groesse] || String(zs[0].name || 'X').charAt(0).toUpperCase() || 'X';
+    if (vorhanden[nameNeu] && vorhanden[nameNeu].einheit !== e) nameNeu = nameNeu + '_' + (e || 'x');
     if (vorhanden[nameNeu]) { massstabVon[e] = { name: nameNeu, ...vorhanden[nameNeu] }; continue; }
     neueMassstaebe[nameNeu] = neu;
     massstabVon[e] = { name: nameNeu, ...neu };
@@ -191,7 +193,7 @@ export function standbild(liste, zustand, opt) {
   const baueZeiger = (z, felder = {}) => ({
     id: id(), typ: 'zeiger', ursprung: [mx, my], betrag: z.scheitel, winkel: normiere(z.phi + wt),
     groesse: z.groesse || 'sonst', name: z.name, einheit: z.einheit, ...(z.komplex ? { komplex: true } : {}),
-    wert: 'scheitel', massstab: (massstabVon[z.einheit] || {}).name || z.groesse || 'sonst',
+    wert: 'scheitel', massstab: (massstabVon[z.einheit] || {}).name || STANDARD_MASSSTAB[z.groesse] || 'X',
     stil: { farbe: z.farbe || 'blau', staerke: 0.7, art: 'voll' }, ...felder,
   });
   for (const z of liste) zeigerObjekte.push(baueZeiger(z));

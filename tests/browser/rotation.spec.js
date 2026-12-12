@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { oeffne, sammleFehler, objekte, zustand, startBildzeit, stoppBildzeit } from './hilfen.js';
-import { verdrahteDiagramm } from './diagramm-hilfen.js';
+import { waehle } from './diagramm-hilfen.js';
 
 const FOTOS = process.env.GEOTAFEL_FOTOS || '';     // Ordner für Bildschirmfotos (leer: keine)
 const GRAD = Math.PI / 180;
@@ -20,17 +20,7 @@ async function druecke(page, info, name) {
 }
 
 async function oeffneRotation(page, info) {
-  await verdrahteDiagramm(page);
-  if (info.project.name === 'iphone') {
-    await page.evaluate(async () => {
-      const { k } = await import(new URL('js/app.js', document.baseURI).href);
-      const { aktion } = await import(new URL('js/werkzeuge/register.js', document.baseURI).href);
-      aktion('rotation').ausfuehren(k);
-    });
-  } else {
-    await page.locator('#flaeche').click({ position: { x: 5, y: 5 } }).catch(() => {});
-    await page.keyboard.press('o');
-  }
+  await waehle(page, info, 'Drehzeiger', 'o');
   await expect(fenster(page)).toBeVisible();
   await page.waitForTimeout(100);
 }
@@ -173,9 +163,9 @@ test('Zeiger aus der Auswahl übernehmen, Standbild auf die Tafel, ein Rückgän
   await page.evaluate(async () => {
     const { k } = await import(new URL('js/app.js', document.baseURI).href);
     const [cx, cy] = k.kamera.zuWelt(k.zeichner.breite / 2, k.zeichner.hoehe / 2);
-    const z = (id, betrag, winkel, name, einheit, groesse, farbe) => ({ id, typ: 'zeiger', ursprung: [cx, cy], betrag, winkel, groesse, name, einheit, wert: 'effektiv', massstab: groesse, stil: { farbe, staerke: 0.7, art: 'voll' } });
+    const z = (id, betrag, winkel, name, einheit, groesse, farbe) => ({ id, typ: 'zeiger', ursprung: [cx, cy], betrag, winkel, groesse, name, einheit, wert: 'effektiv', massstab: name, stil: { farbe, staerke: 0.7, art: 'voll' } });
     k.fuehreAus({ art: 'gruppe', ops: [
-      { art: 'seite_aendern', id: k.seite().id, felder: { massstaebe: { spannung: { mm: 10, wert: 50, einheit: 'V', groesse: 'spannung' }, strom: { mm: 10, wert: 2, einheit: 'A', groesse: 'strom' } } } },
+      { art: 'seite_aendern', id: k.seite().id, felder: { massstaebe: { U: { mm: 10, wert: 50, einheit: 'V', groesse: 'spannung' }, I: { mm: 10, wert: 2, einheit: 'A', groesse: 'strom' } } } },
       { art: 'hinzufuegen', seite: k.seite().id, objekt: z('za', 230, 0, 'U', 'V', 'spannung', 'blau') },
       { art: 'hinzufuegen', seite: k.seite().id, objekt: z('zb', 5, -Math.PI / 4, 'I', 'A', 'strom', 'rot') },
     ] });
@@ -193,7 +183,7 @@ test('Zeiger aus der Auswahl übernehmen, Standbild auf die Tafel, ein Rückgän
   expect(neu.filter((o) => o.typ === 'diagramm').length).toBe(1);
   const u = neu.find((o) => o.typ === 'zeiger' && o.name === 'U');
   expect(Math.abs(u.winkel - 30 * GRAD)).toBeLessThan(1e-9);
-  expect(u.massstab).toBe('spannung');
+  expect(u.massstab).toBe('U');
   const d = neu.find((o) => o.typ === 'diagramm');
   expect(d.quellen.length).toBe(2);
   expect(d.achsen.y2.einheit).toBe('A');
@@ -208,6 +198,26 @@ test('Zeiger aus der Auswahl übernehmen, Standbild auf die Tafel, ein Rückgän
   expect((await objekte(page)).length).toBe(vorher);
   expect(fehler).toEqual([]);
 });
+
+for (const [sp, name] of [['de', 'Drehzeiger'], ['fr', 'Vecteur tournant'], ['en', 'Rotating phasor']]) {
+  test(`Standbild ohne Maßstäbe (${sp}): Maßstäbe U und I, Legende mit Formelzeichen`, async ({ page }, info) => {
+    const fehler = sammleFehler(page);
+    await oeffne(page, '?lang=' + sp);
+    await waehle(page, info, name, 'o');
+    await expect(fenster(page)).toBeVisible();
+    await druecke(page, info, 'standbild');
+    const zeilen = await page.evaluate(async () => {
+      const { k } = await import(new URL('js/app.js', document.baseURI).href);
+      const z = await import(new URL('js/kern/zeiger.js', document.baseURI).href);
+      return z.legendenZeilen(k.seite().massstaebe);
+    });
+    expect(zeilen.length).toBe(2);
+    expect(zeilen[0]).toMatch(/^U: 1\scm ≙ /);
+    expect(zeilen[1]).toMatch(/^I: 1\scm ≙ /);
+    expect(zeilen.join(' ')).not.toMatch(/spannung|strom/);
+    expect(fehler).toEqual([]);
+  });
+}
 
 test('Bildzeit beim Abspielen', async ({ page }, info) => {
   const fehler = sammleFehler(page);
@@ -237,6 +247,7 @@ test('Bildschirmfotos hell und dunkel', async ({ page }, info) => {
   await oeffne(page, '?lang=de');
   await oeffneRotation(page, info);
   for (const n of ['zeige-effektiv', 'zeige-nulldurchgang']) await fenster(page).locator(`[data-name="${n}"]`).click();
+  await druecke(page, info, 'neu');      // dritte Größe: Beschriftungen bleiben kollisionsfrei
   await setzeStart(page, info, 50);
   await fenster(page).locator('.fenster-inhalt').evaluate((e) => { e.scrollTop = 0; });
   if (FOTOS) mkdirSync(FOTOS, { recursive: true });

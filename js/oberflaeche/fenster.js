@@ -1,6 +1,6 @@
 // fenster.js – schwebende Fenster über der Tafel: verschieben, einklappen, Größe ziehen, an den Rand andocken.
 // fenster({ id, titel (Sprachschlüssel), inhalt (Element oder HTML), breite?, hoehe?, klasse? })
-//   → { el, inhalt, oeffnen(), schliessen(), umschalten(), offen }
+//   → { el, inhalt, oeffnen({ fokus? }), schliessen(), umschalten(), setzeLage(x, y), groesse, offen }
 // Lage, Größe, eingeklappt, angedockt und offen werden je id in localStorage ('geotafel.fenster') gemerkt.
 // Unter 600 px Breite erscheint das Fenster als Blatt von unten über die volle Breite.
 import { t } from '../i18n.js';
@@ -109,7 +109,8 @@ export function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse =
     el,
     inhalt: innen,
     get offen() { return !el.hidden; },
-    oeffnen() {
+    /// opt.fokus = false: den Fokus nicht ins Fenster setzen (geöffnet durch einen Tipp auf der Tafel)
+    oeffnen(opt = {}) {
       if (!el.hidden) { nachVorne(); return; }
       vorherFokus = document.activeElement;
       el.hidden = false;
@@ -118,6 +119,7 @@ export function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse =
       stapel.push(f);
       nachVorne();
       anwenden();
+      if (opt.fokus === false) return;
       requestAnimationFrame(() => {
         const ziel = innen.querySelector(FOKUSSIERBAR) || el;
         try { ziel.focus({ preventScroll: true }); } catch (e) { ziel.focus(); }
@@ -139,6 +141,9 @@ export function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse =
       }
     },
     umschalten() { if (el.hidden) f.oeffnen(); else f.schliessen(); },
+    /// Lage (links oben, Pixel in #app) setzen, z. B. neben den bearbeiteten Objekten; angedockt/Blatt: ohne Wirkung
+    setzeLage(x, y) { if (lage.dock || schmal()) return; lage.x = x; lage.y = y; anwenden(); sichern(); },
+    get groesse() { const r = el.getBoundingClientRect(); return [r.width, r.height]; },
     _anwenden: () => { if (!el.hidden) anwenden(); },
     _texte: texte,
   };

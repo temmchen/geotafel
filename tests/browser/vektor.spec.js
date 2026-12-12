@@ -4,7 +4,7 @@
 // mit Kopf-an-Fuß-Fang, Rückgängig; Bildschirmfotos hell/dunkel.
 // Das Werkzeug wird hier selbst geladen (dynamischer Import), solange app.js es noch nicht einbindet.
 import { test, expect } from '@playwright/test';
-import { oeffne, zustand, zieheWelt, objekte, sammleFehler, mitte, welt } from './hilfen.js';
+import { oeffne, zustand, zieheWelt, objekte, sammleFehler, mitte, welt, ort } from './hilfen.js';
 
 const ARTEN = ['maus', 'finger', 'stift'];
 
@@ -64,6 +64,16 @@ for (const art of ARTEN) {
     await tippe(page, cx + 35, cy - 35, art);
     expect(await auswahl(page)).toEqual([a.id, b.id]);
     await expect(page.locator('.fenster-vektor')).toBeVisible();
+    // durch Antippen geöffnet: kein Fokus im Fenster (Entf bleibt bei der Tafel), Fenster nicht über den Vektoren
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => !!document.activeElement.closest('.fenster-vektor'))).toBe(false);
+    if (!(await page.locator('.fenster-vektor.blatt').count())) {
+      const box = await page.locator('.fenster-vektor').boundingBox();
+      for (const p of [[cx, cy], [cx + 30, cy - 20], [cx + 40, cy - 50]]) {
+        const [sx, sy] = await ort(page, ...p);
+        expect(sx >= box.x && sx <= box.x + box.width && sy >= box.y && sy <= box.y + box.height).toBe(false);
+      }
+    }
     await knopf(page, 'Animiert').click();
     await expect(knopf(page, 'Animiert')).toHaveAttribute('aria-pressed', 'false');
     await knopf(page, 'Summe Kopf an Fuß').click();
