@@ -2,6 +2,7 @@
 // löschen mit Papierkorb; dazu Papier, Lineatur, Tafelfarbe und Vorlagen der aktuellen Seite.
 // Ein- und ausblenden über das Ereignis 'seitenleiste'; am schmalen Bildschirm liegt die Leiste über der Tafel.
 // Das Dokument wird ausschließlich über k.fuehreAus geändert.
+import { seiteLeeren } from '../werkzeuge/radierer.js';
 import { mitNachschlag } from '../modell/typen-mass.js';
 import { mitMassstaeben } from '../modell/typen-zeiger.js';
 import { symbol } from '../oberflaeche/symbole.js';
@@ -83,6 +84,7 @@ function baue() {
     duplizieren: knopf('sl-knopf', 'duplizieren', 'seiten.duplizieren', 'seiten.duplizieren.kurz', duplizieren),
     hoch: knopf('sl-knopf', 'hoch', 'seiten.hoch', 'seiten.hoch.kurz', () => verschiebe(k.seite().id, index() - 1)),
     runter: knopf('sl-knopf', 'runter', 'seiten.runter', 'seiten.runter.kurz', () => verschiebe(k.seite().id, index() + 1)),
+    leeren: knopf('sl-knopf', 'radierer', 'zeichnen.leeren', 'zeichnen.leeren.kurz', () => seiteLeeren(k)),
     loeschen: knopf('sl-knopf sl-gefahr', 'papierkorb', 'seiten.loeschen', 'seiten.loeschen.kurz', loeschen),
   };
   const knopfZeile = element('div', 'sl-knoepfe');

@@ -50,7 +50,7 @@ export default {
     'papier.iso': 'Isometrisch',
     'tafel.weiss': 'Weiß',
     'tafel.papier': 'Papier',
-    'tafel.kreide': 'Kreidegrün',
+    'tafel.kreide': 'Kreide­grün',   // weiches Trennzeichen: bricht als „Kreide-/grün“ um
     'tafel.grau': 'Grau',
     'tafel.schwarz': 'Schwarz',
     'vorlage.koordinatensystem': 'Koordinatensystem',

@@ -72,7 +72,7 @@ html[data-leiste="links"] .seitenleiste {
 .sl-eintrag.ziel-vor::before { top: -6px; }
 .sl-eintrag.ziel-nach::after { bottom: -6px; }
 
-.sl-knoepfe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 12px 0 4px; }
+.sl-knoepfe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0 4px; }
 .sl-knoepfe .sl-knopf { flex-direction: column; gap: 2px; padding: 4px 2px; min-width: 0; font-size: 0.72rem; }
 .sl-gefahr { color: var(--gefahr) !important; }
 

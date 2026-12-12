@@ -83,7 +83,7 @@ function radiere(k, pfad) {
 }
 
 /// entfernt alle nicht gesperrten Objekte der Seite in einem Schritt (nach Rückfrage)
-async function seiteLeeren(k) {
+export async function seiteLeeren(k) {
   const seite = k.seite();
   const weg = seite.objekte.filter((o) => !o.gesperrt);
   if (!weg.length) return;

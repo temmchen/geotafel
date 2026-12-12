@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.0.0 · Stick-Fassung · 12.12.2026 -->
+<!-- Geotafel 1.0.1 · Stick-Fassung · 12.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -1051,7 +1051,7 @@ html[data-leiste="links"] .seitenleiste {
 .sl-eintrag.ziel-vor::before { top: -6px; }
 .sl-eintrag.ziel-nach::after { bottom: -6px; }
 
-.sl-knoepfe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 12px 0 4px; }
+.sl-knoepfe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0 4px; }
 .sl-knoepfe .sl-knopf { flex-direction: column; gap: 2px; padding: 4px 2px; min-width: 0; font-size: 0.72rem; }
 .sl-gefahr { color: var(--gefahr) !important; }
 
@@ -2524,7 +2524,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 };
 
 // ── js/modell/objekte.js ──
@@ -13141,6 +13141,445 @@ function einrichten(k) {
 }
 };
 
+// ── js/kern/radieren.js ──
+__def["js/kern/radieren.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "wegGrenzen": () => wegGrenzen, "beruehrtGrenzen": () => beruehrtGrenzen, "radiereStrich": () => radiereStrich, "MIN_LAENGE": () => MIN_LAENGE });
+// radieren.js – Teilradierer: schneidet aus einem Freihandstrich heraus, was der Radierer überstreicht
+// (reine Funktionen, ohne DOM). Der Radierer ist ein Kreis um jeden Punkt seines Weges; zwischen zwei Wegpunkten
+// eine Kapsel (Strecke mit Radius). Schnittstellen werden exakt auf den Rand gelegt, der Druck wandert mit.
+
+/// kürzestes Reststück in mm; kürzere fallen weg
+const MIN_LAENGE = 0.2;
+// Abschnitte, die kürzer als diese Länge (mm) im Radierer liegen, zählen nicht (nur gestreift)
+const STREIF = 1e-6;
+
+/// Grenzen [x0, y0, x1, y1] des Radierweges einschließlich Radius
+function wegGrenzen(pfad, radius) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < pfad.length; i += 2) {
+    const x = pfad[i], y = pfad[i + 1];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  return [x0 - radius, y0 - radius, x1 + radius, y1 + radius];
+}
+
+/// schneller Ausschluss: true, wenn sich die Grenzen g und der Radierweg überhaupt berühren können
+function beruehrtGrenzen(g, pfad, radius) {
+  const w = wegGrenzen(pfad, radius);
+  return g[0] <= w[2] && g[2] >= w[0] && g[1] <= w[3] && g[3] >= w[1];
+}
+
+/// Parameterbereich [t0, t1] der Geraden A + t·(dx, dy), der im Kreis (cx|cy, r) liegt; null, wenn keiner
+function imKreis(ax, ay, dx, dy, cx, cy, r) {
+  const fx = ax - cx, fy = ay - cy;
+  const a = dx * dx + dy * dy;
+  const c = fx * fx + fy * fy - r * r;
+  if (a === 0) return c <= 0 ? [-Infinity, Infinity] : null;
+  const b = 2 * (fx * dx + fy * dy);
+  const disk = b * b - 4 * a * c;
+  if (disk < 0) return null;
+  const w = Math.sqrt(disk);
+  return [(-b - w) / (2 * a), (-b + w) / (2 * a)];
+}
+
+/// schneidet [lo, hi] mit der Bedingung lo2 ≤ m·t + n ≤ hi2; liefert den neuen Bereich oder null
+function streifen(lo, hi, m, n, lo2, hi2) {
+  if (m === 0) return (n >= lo2 && n <= hi2) ? [lo, hi] : null;
+  let a = (lo2 - n) / m, b = (hi2 - n) / m;
+  if (a > b) { const h = a; a = b; b = h; }
+  lo = Math.max(lo, a);
+  hi = Math.min(hi, b);
+  return lo <= hi ? [lo, hi] : null;
+}
+
+/// Parameterbereich der Geraden A + t·(dx, dy), der in der Kapsel um C→D mit Radius r liegt (konvex → ein Bereich)
+function inKapsel(ax, ay, dx, dy, cx, cy, ex, ey, r) {
+  let lo = Infinity, hi = -Infinity;
+  const nimm = (b) => { if (b) { if (b[0] < lo) lo = b[0]; if (b[1] > hi) hi = b[1]; } };
+  nimm(imKreis(ax, ay, dx, dy, cx, cy, r));
+  const ux = ex - cx, uy = ey - cy;
+  const l = Math.hypot(ux, uy);
+  if (l > 0) {
+    nimm(imKreis(ax, ay, dx, dy, ex, ey, r));
+    // Rechteck: Längsanteil 0 … l, Querabstand −r … r
+    const vx = ux / l, vy = uy / l;
+    let b = streifen(-Infinity, Infinity, dx * vx + dy * vy, (ax - cx) * vx + (ay - cy) * vy, 0, l);
+    if (b) b = streifen(b[0], b[1], dx * -vy + dy * vx, (ax - cx) * -vy + (ay - cy) * vx, -r, r);
+    nimm(b);
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+
+/// Bereiche des Teilstücks A→B (t in 0 … 1), die der Radierweg überdeckt, sortiert und zusammengefasst
+function geloeschteBereiche(ax, ay, bx, by, pfad, radius) {
+  const dx = bx - ax, dy = by - ay;
+  const laenge = Math.hypot(dx, dy);
+  const roh = [];
+  const n = pfad.length;
+  const nimm = (b) => {
+    if (!b) return;
+    const t0 = Math.max(0, b[0]), t1 = Math.min(1, b[1]);
+    if (t1 < t0) return;
+    if (laenge > 0 && (t1 - t0) * laenge < STREIF) return;
+    roh.push([t0, t1]);
+  };
+  if (n < 4) nimm(imKreis(ax, ay, dx, dy, pfad[0], pfad[1], radius));
+  else {
+    for (let j = 0; j + 3 < n; j += 2) {
+      nimm(inKapsel(ax, ay, dx, dy, pfad[j], pfad[j + 1], pfad[j + 2], pfad[j + 3], radius));
+    }
+  }
+  if (roh.length < 2) return roh;
+  roh.sort((p, q) => p[0] - q[0]);
+  const aus = [roh[0]];
+  for (let i = 1; i < roh.length; i++) {
+    const o = aus[aus.length - 1];
+    if (roh[i][0] <= o[1]) { if (roh[i][1] > o[1]) o[1] = roh[i][1]; }
+    else aus.push(roh[i]);
+  }
+  return aus;
+}
+
+function stueckLaenge(p) {
+  let l = 0;
+  for (let i = 0; i + 3 < p.length; i += 2) l += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+  return l;
+}
+
+/// Radiert den Weg `pfad` ([x, y, …], mindestens ein Punkt) mit Radius `radius` (mm) aus dem Strich
+/// (`punkte` [x0, y0, …], `druck` je Punkt oder null). Liefert null, wenn der Strich unberührt bleibt, sonst die
+/// Reststücke [{ punkte, druck }] (leeres Array = ganz wegradiert).
+function radiereStrich(punkte, druck, pfad, radius) {
+  const n = punkte.length >> 1;
+  if (!pfad || pfad.length < 2 || n === 0) return null;
+  const mitDruck = !!(druck && druck.length === n);
+
+  // einzelner Punkt
+  if (n === 1) {
+    const b = imKreis(punkte[0], punkte[1], 0, 0, pfad[0], pfad[1], radius);
+    let drin = !!b;
+    for (let j = 0; !drin && j + 3 < pfad.length; j += 2) {
+      drin = !!inKapsel(punkte[0], punkte[1], 0, 0, pfad[j], pfad[j + 1], pfad[j + 2], pfad[j + 3], radius);
+    }
+    return drin ? [] : null;
+  }
+
+  const stuecke = [];
+  let akt = null;            // offenes Reststück { punkte, druck }
+  let beruehrt = false;
+  const schliesse = () => { if (akt) stuecke.push(akt); akt = null; };
+  const punkt = (i, t) => {
+    const ax = punkte[2 * i], ay = punkte[2 * i + 1];
+    const x = t === 0 ? ax : (t === 1 ? punkte[2 * i + 2] : ax + t * (punkte[2 * i + 2] - ax));
+    const y = t === 0 ? ay : (t === 1 ? punkte[2 * i + 3] : ay + t * (punkte[2 * i + 3] - ay));
+    akt.punkte.push(x, y);
+    if (akt.druck) {
+      const d0 = druck[i];
+      akt.druck.push(t === 0 ? d0 : (t === 1 ? druck[i + 1] : d0 + t * (druck[i + 1] - d0)));
+    }
+  };
+
+  for (let i = 0; i + 1 < n; i++) {
+    const ax = punkte[2 * i], ay = punkte[2 * i + 1], bx = punkte[2 * i + 2], by = punkte[2 * i + 3];
+    const weg = geloeschteBereiche(ax, ay, bx, by, pfad, radius);
+    if (weg.length) beruehrt = true;
+    // behaltene Bereiche = Ergänzung der gelöschten in 0 … 1
+    let von = 0;
+    const behalten = [];
+    for (const [t0, t1] of weg) {
+      if (t0 > von) behalten.push([von, t0]);
+      von = Math.max(von, t1);
+    }
+    if (von < 1) behalten.push([von, 1]);
+    for (const [a, b] of behalten) {
+      if (a === 0 && akt) { /* setzt das offene Stück fort, Punkt A steht schon darin */ }
+      else {
+        schliesse();
+        akt = { punkte: [], druck: mitDruck ? [] : null };
+        punkt(i, a);
+      }
+      punkt(i, b);
+      if (b < 1) schliesse();
+    }
+    if (!behalten.length || behalten[behalten.length - 1][1] < 1) schliesse();
+  }
+  schliesse();
+  if (!beruehrt) return null;
+  return stuecke.filter((s) => s.punkte.length >= 4 && stueckLaenge(s.punkte) >= MIN_LAENGE);
+}
+};
+
+// ── js/kern/glaetten.js ──
+__def["js/kern/glaetten.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "vereinfache": () => vereinfache, "runde": () => runde, "Glaetter": () => Glaetter });
+// glaetten.js – Glättung und Vereinfachung von Freihandstrichen (reine Funktionen).
+
+/// Läuft beim Zeichnen mit: der geglättete Punkt folgt dem Stift mit etwas Abstand (0 = keine Glättung, 1 = stark)
+class Glaetter {
+  constructor(staerke = 0.5) {
+    this.a = 1 - Math.max(0, Math.min(0.9, staerke * 0.8));
+    this.x = null;
+    this.y = null;
+  }
+
+  punkt(x, y) {
+    if (this.x === null) { this.x = x; this.y = y; }
+    else { this.x += (x - this.x) * this.a; this.y += (y - this.y) * this.a; }
+    return [this.x, this.y];
+  }
+}
+
+/// Vereinfacht einen Streckenzug [x0, y0, …] (Verfahren von Ramer, Douglas und Peucker); der Druck je Punkt
+/// wandert mit. Liefert { punkte, druck }.
+function vereinfache(punkte, druck, toleranz) {
+  const n = punkte.length / 2;
+  if (n <= 2 || !(toleranz > 0)) return { punkte: punkte.slice(), druck: druck ? druck.slice() : null };
+  const behalten = new Uint8Array(n);
+  behalten[0] = 1;
+  behalten[n - 1] = 1;
+  const stapel = [[0, n - 1]];
+  while (stapel.length) {
+    const [a, b] = stapel.pop();
+    const ax = punkte[2 * a], ay = punkte[2 * a + 1], bx = punkte[2 * b], by = punkte[2 * b + 1];
+    const dx = bx - ax, dy = by - ay;
+    const l = Math.hypot(dx, dy);
+    let max = 0, wo = -1;
+    for (let i = a + 1; i < b; i++) {
+      const px = punkte[2 * i], py = punkte[2 * i + 1];
+      const d = l === 0 ? Math.hypot(px - ax, py - ay) : Math.abs((px - ax) * dy - (py - ay) * dx) / l;
+      if (d > max) { max = d; wo = i; }
+    }
+    if (max > toleranz && wo > 0) {
+      behalten[wo] = 1;
+      stapel.push([a, wo], [wo, b]);
+    }
+  }
+  const p = [], d = druck ? [] : null;
+  for (let i = 0; i < n; i++) {
+    if (!behalten[i]) continue;
+    p.push(punkte[2 * i], punkte[2 * i + 1]);
+    if (d) d.push(druck[i]);
+  }
+  return { punkte: p, druck: d };
+}
+
+/// rundet Koordinaten auf Hundertstel Millimeter (kleinere Dateien)
+function runde(punkte) {
+  return punkte.map((v) => Math.round(v * 100) / 100);
+}
+};
+
+// ── js/werkzeuge/radierer.js ──
+__def["js/werkzeuge/radierer.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "seiteLeeren": () => seiteLeeren, "radierer": () => radierer });
+// radierer.js – Radierer: Teilradierer (zerschneidet Freihandstriche) und Objektradierer (entfernt berührte
+// Objekte ganz); Wischradierer mit der Handfläche; „Seite leeren“ mit Rückfrage. Gesperrte Objekte bleiben.
+// Radiert wird schon beim Ziehen; alle Operationen eines Zuges bilden über `kette` einen Rückgängig-Schritt.
+const { registriereWerkzeug } = __hole('js/werkzeuge/register.js');
+const { neueId, klon, grenzen, treffer } = __hole('js/modell/objekte.js');
+const { radiereStrich, beruehrtGrenzen } = __hole('js/kern/radieren.js');
+const { runde } = __hole('js/kern/glaetten.js');
+const { frage } = __hole('js/oberflaeche/meldung.js');
+
+const MIN_PX = 6;          // kleinster wirksamer Radius am Bildschirm (Durchmesser 12 px)
+const WISCH_MM = 25;       // Radius des Wischradierers
+
+let zug = null;            // laufender Zug { kette, radius, x, y, grenzen: Map }
+let ort = null;            // letzte Lage des Radierers [x, y] für die Anzeige
+
+/// wirksamer Radius in mm
+function radiusVon(k, gross) {
+  const e = k.einstellungen;
+  const r = (gross && e.wischRadierer) ? WISCH_MM : (e.radierGroesse || 6) / 2;
+  return Math.max(r, MIN_PX / k.kamera.massstab);
+}
+
+/// Grenzen eines Objekts, je Zug zwischengespeichert
+function grenzenVon(o) {
+  let g = zug.grenzen.get(o.id);
+  if (!g) { g = grenzen(o); zug.grenzen.set(o.id, g); }
+  return g;
+}
+
+/// Teilradierer: Operationen für alle Freihandstriche, die der Weg berührt
+function teilOps(seite, pfad, r) {
+  const ops = [];
+  const liste = seite.objekte;
+  // von hinten nach vorn, damit die Plätze der vorderen Objekte gültig bleiben
+  for (let i = liste.length - 1; i >= 0; i--) {
+    const o = liste[i];
+    if (o.typ !== 'strich' || o.gesperrt || o.versteckt) continue;
+    const halb = ((o.stil && o.stil.staerke) || 0) / 2;
+    if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
+    const rest = radiereStrich(o.punkte, o.druck || null, pfad, r + halb);
+    if (!rest) continue;
+    ops.push({ art: 'entfernen', seite: seite.id, id: o.id });
+    rest.forEach((s, j) => {
+      const neu = klon(o);
+      neu.id = neueId();
+      neu.punkte = runde(s.punkte);
+      if (s.druck) neu.druck = s.druck.map((x) => Math.round(x * 100) / 100);
+      else delete neu.druck;
+      ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: neu, index: i + j });
+    });
+  }
+  return ops;
+}
+
+/// Objektradierer: Operationen für alle Objekte, die der Weg berührt
+function objektOps(seite, pfad, r) {
+  // Weg in Schritte von höchstens r/2 zerlegen, damit schnelle Züge nichts überspringen
+  const proben = [pfad[0], pfad[1]];
+  for (let j = 0; j + 3 < pfad.length; j += 2) {
+    const ax = pfad[j], ay = pfad[j + 1], bx = pfad[j + 2], by = pfad[j + 3];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r / 2)));
+    for (let s = 1; s <= n; s++) proben.push(ax + (bx - ax) * s / n, ay + (by - ay) * s / n);
+  }
+  const ops = [];
+  const liste = seite.objekte;
+  for (let i = liste.length - 1; i >= 0; i--) {
+    const o = liste[i];
+    if (o.gesperrt || o.versteckt) continue;
+    if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
+    for (let s = 0; s + 1 < proben.length; s += 2) {
+      if (treffer(o, proben[s], proben[s + 1], r)) { ops.push({ art: 'entfernen', seite: seite.id, id: o.id }); break; }
+    }
+  }
+  return ops;
+}
+
+/// radiert den Weg und führt die Änderungen als Teil der Kette des Zuges aus
+function radiere(k, pfad) {
+  const seite = k.seite();
+  const ops = k.einstellungen.radierer === 'objekt' ? objektOps(seite, pfad, zug.radius) : teilOps(seite, pfad, zug.radius);
+  if (!ops.length) return;
+  k.fuehreAus(ops.length === 1 ? ops[0] : { art: 'gruppe', ops }, zug.kette);
+}
+
+/// entfernt alle nicht gesperrten Objekte der Seite in einem Schritt (nach Rückfrage)
+async function seiteLeeren(k) {
+  const seite = k.seite();
+  const weg = seite.objekte.filter((o) => !o.gesperrt);
+  if (!weg.length) return;
+  const ja = await frage({
+    titel: k.t('zeichnen.leeren.titel'),
+    text: k.t('zeichnen.leeren.text', weg.length),
+    ja: k.t('zeichnen.leeren.ja'),
+    nein: k.t('zeichnen.leeren.nein'),
+    gefaehrlich: true,
+  });
+  if (!ja || k.seite() !== seite) return;
+  const ops = seite.objekte.filter((o) => !o.gesperrt).reverse().map((o) => ({ art: 'entfernen', seite: seite.id, id: o.id }));
+  if (ops.length) k.fuehreAus({ art: 'gruppe', ops });
+}
+
+const radierer = registriereWerkzeug({
+  id: 'radierer',
+  gruppe: 'zeichnen',
+  taste: 'E',
+  einfach: true,
+  handflaeche: true,
+  zeiger: 'crosshair',
+  optionen: [],
+
+  beginn(e, k) {
+    zug = { kette: neueId(), radius: radiusVon(k, e.gross), x: e.x, y: e.y, grenzen: new Map() };
+    ort = [e.x, e.y];
+    radiere(k, [e.x, e.y]);
+    k.plane();
+  },
+
+  zug(e, k) {
+    if (!zug) return;
+    // nur der neue Abschnitt des Weges
+    const pfad = [zug.x, zug.y];
+    for (const q of e.punkte) pfad.push(q.x, q.y);
+    zug.x = e.x;
+    zug.y = e.y;
+    ort = [e.x, e.y];
+    radiere(k, pfad);
+    k.plane();
+  },
+
+  ende(e, k) {
+    zug = null;
+    ort = (e.art === 'maus' || e.art === 'stift') ? [e.x, e.y] : null;
+    k.plane();
+  },
+
+  abbruch(k) {
+    zug = null;
+    ort = null;
+    k.plane();
+  },
+
+  schweben(e, k) {
+    ort = [e.x, e.y];
+    k.plane();
+  },
+
+  deaktiviert(k) {
+    zug = null;
+    ort = null;
+    k.plane();
+  },
+
+  zeichneAktiv(ctx, u, k) {
+    if (!ort) return;
+    const [sx, sy] = k.kamera.zuSchirm(ort[0], ort[1]);
+    const r = (zug ? zug.radius : radiusVon(k, false)) * k.kamera.massstab;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fillStyle = u.dunkel ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)';
+    ctx.fill();
+    // zwei Ringe: einer hell, einer dunkel – sichtbar auf jeder Tafel
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = u.dunkel ? 'rgba(255,255,255,0.95)' : 'rgba(20,20,20,0.85)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(1, r - 2), 0, Math.PI * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = u.dunkel ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.9)';
+    ctx.stroke();
+  },
+
+  eigeneOptionen(k) {
+    return [
+      {
+        art: 'wahl', id: 'radierer', text: 'zeichnen.radierer.art',
+        werte: [
+          { wert: 'teil', text: 'zeichnen.radierer.teil' },
+          { wert: 'objekt', text: 'zeichnen.radierer.objekt' },
+        ],
+        lies: (kk) => kk.einstellungen.radierer,
+        setze: (kk, w) => kk.setzeEinstellung('radierer', w),
+      },
+      {
+        art: 'regler', id: 'radierGroesse', text: 'zeichnen.radierer.groesse', min: 2, max: 40, schritt: 1,
+        lies: (kk) => kk.einstellungen.radierGroesse,
+        setze: (kk, w) => { kk.setzeEinstellung('radierGroesse', Number(w)); kk.plane(); },
+      },
+      {
+        art: 'schalter', id: 'wischRadierer', text: 'zeichnen.radierer.wisch',
+        lies: (kk) => !!kk.einstellungen.wischRadierer,
+        setze: (kk, w) => kk.setzeEinstellung('wischRadierer', !!w),
+      },
+      {
+        art: 'knopf', id: 'seiteLeeren', text: 'zeichnen.leeren',
+        lies: () => null,
+        setze: (kk) => { seiteLeeren(kk); },
+      },
+    ];
+  },
+});
+};
+
 // ── js/kern/umgebung.js ──
 __def["js/kern/umgebung.js"] = function (__ns, __hole) {
 'use strict';
@@ -13166,6 +13605,7 @@ __exportiere(__ns, { "stapel": () => stapel, "abschirmen": () => abschirmen, "kn
 // zusammen (die größte zuerst, die Gruppe des aktiven Werkzeugs zuletzt) und zeigen dann das zuletzt benutzte
 // Werkzeug und daneben einen Aufklapper mit allen Einträgen der Gruppe; reicht es immer noch nicht, scrollt sie.
 // Ereignis 'leiste' (ohne Daten): Zustände der Aktionsknöpfe neu lesen (z. B. Instrument ein- oder ausgeblendet).
+const { seiteLeeren } = __hole('js/werkzeuge/radierer.js');
 const { alleWerkzeuge, alleAktionen, aktion, GRUPPEN } = __hole('js/werkzeuge/register.js');
 const { istStick } = __hole('js/kern/umgebung.js');
 const { neueSeite } = __hole('js/modell/dokument.js');
@@ -13698,6 +14138,7 @@ function dauerleiste(k) {
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
       for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));
       // seltene Knöpfe, die auf schmalen Bildschirmen nicht in die Leiste passen
@@ -15623,6 +16064,7 @@ __exportiere(__ns, { "einrichten": () => einrichten });
 // löschen mit Papierkorb; dazu Papier, Lineatur, Tafelfarbe und Vorlagen der aktuellen Seite.
 // Ein- und ausblenden über das Ereignis 'seitenleiste'; am schmalen Bildschirm liegt die Leiste über der Tafel.
 // Das Dokument wird ausschließlich über k.fuehreAus geändert.
+const { seiteLeeren } = __hole('js/werkzeuge/radierer.js');
 const { mitNachschlag } = __hole('js/modell/typen-mass.js');
 const { mitMassstaeben } = __hole('js/modell/typen-zeiger.js');
 const { symbol } = __hole('js/oberflaeche/symbole.js');
@@ -15704,6 +16146,7 @@ function baue() {
     duplizieren: knopf('sl-knopf', 'duplizieren', 'seiten.duplizieren', 'seiten.duplizieren.kurz', duplizieren),
     hoch: knopf('sl-knopf', 'hoch', 'seiten.hoch', 'seiten.hoch.kurz', () => verschiebe(k.seite().id, index() - 1)),
     runter: knopf('sl-knopf', 'runter', 'seiten.runter', 'seiten.runter.kurz', () => verschiebe(k.seite().id, index() + 1)),
+    leeren: knopf('sl-knopf', 'radierer', 'zeichnen.leeren', 'zeichnen.leeren.kurz', () => seiteLeeren(k)),
     loeschen: knopf('sl-knopf sl-gefahr', 'papierkorb', 'seiten.loeschen', 'seiten.loeschen.kurz', loeschen),
   };
   const knopfZeile = element('div', 'sl-knoepfe');
@@ -46046,67 +46489,6 @@ registriereSymbol('masse-durchmesser', '<circle cx="12" cy="12" r="8.5"/>' + P('
 registriereSymbol('masse-winkel', P('M3.5 19.5h17M3.5 19.5L15 5') + P('M14.5 19.3a11 11 0 0 0-2.6-7.1') + SPITZE('M14.5 19.5l-1.3-3.2 2.6-.3z') + SPITZE('M11.3 11.6l3 1.5-1.9 1.7z'));
 };
 
-// ── js/kern/glaetten.js ──
-__def["js/kern/glaetten.js"] = function (__ns, __hole) {
-'use strict';
-__exportiere(__ns, { "vereinfache": () => vereinfache, "runde": () => runde, "Glaetter": () => Glaetter });
-// glaetten.js – Glättung und Vereinfachung von Freihandstrichen (reine Funktionen).
-
-/// Läuft beim Zeichnen mit: der geglättete Punkt folgt dem Stift mit etwas Abstand (0 = keine Glättung, 1 = stark)
-class Glaetter {
-  constructor(staerke = 0.5) {
-    this.a = 1 - Math.max(0, Math.min(0.9, staerke * 0.8));
-    this.x = null;
-    this.y = null;
-  }
-
-  punkt(x, y) {
-    if (this.x === null) { this.x = x; this.y = y; }
-    else { this.x += (x - this.x) * this.a; this.y += (y - this.y) * this.a; }
-    return [this.x, this.y];
-  }
-}
-
-/// Vereinfacht einen Streckenzug [x0, y0, …] (Verfahren von Ramer, Douglas und Peucker); der Druck je Punkt
-/// wandert mit. Liefert { punkte, druck }.
-function vereinfache(punkte, druck, toleranz) {
-  const n = punkte.length / 2;
-  if (n <= 2 || !(toleranz > 0)) return { punkte: punkte.slice(), druck: druck ? druck.slice() : null };
-  const behalten = new Uint8Array(n);
-  behalten[0] = 1;
-  behalten[n - 1] = 1;
-  const stapel = [[0, n - 1]];
-  while (stapel.length) {
-    const [a, b] = stapel.pop();
-    const ax = punkte[2 * a], ay = punkte[2 * a + 1], bx = punkte[2 * b], by = punkte[2 * b + 1];
-    const dx = bx - ax, dy = by - ay;
-    const l = Math.hypot(dx, dy);
-    let max = 0, wo = -1;
-    for (let i = a + 1; i < b; i++) {
-      const px = punkte[2 * i], py = punkte[2 * i + 1];
-      const d = l === 0 ? Math.hypot(px - ax, py - ay) : Math.abs((px - ax) * dy - (py - ay) * dx) / l;
-      if (d > max) { max = d; wo = i; }
-    }
-    if (max > toleranz && wo > 0) {
-      behalten[wo] = 1;
-      stapel.push([a, wo], [wo, b]);
-    }
-  }
-  const p = [], d = druck ? [] : null;
-  for (let i = 0; i < n; i++) {
-    if (!behalten[i]) continue;
-    p.push(punkte[2 * i], punkte[2 * i + 1]);
-    if (d) d.push(druck[i]);
-  }
-  return { punkte: p, druck: d };
-}
-
-/// rundet Koordinaten auf Hundertstel Millimeter (kleinere Dateien)
-function runde(punkte) {
-  return punkte.map((v) => Math.round(v * 100) / 100);
-}
-};
-
 // ── js/werkzeuge/stift.js ──
 __def["js/werkzeuge/stift.js"] = function (__ns, __hole) {
 'use strict';
@@ -46259,384 +46641,6 @@ const hand = registriereWerkzeug({
 });
 };
 
-// ── js/kern/radieren.js ──
-__def["js/kern/radieren.js"] = function (__ns, __hole) {
-'use strict';
-__exportiere(__ns, { "wegGrenzen": () => wegGrenzen, "beruehrtGrenzen": () => beruehrtGrenzen, "radiereStrich": () => radiereStrich, "MIN_LAENGE": () => MIN_LAENGE });
-// radieren.js – Teilradierer: schneidet aus einem Freihandstrich heraus, was der Radierer überstreicht
-// (reine Funktionen, ohne DOM). Der Radierer ist ein Kreis um jeden Punkt seines Weges; zwischen zwei Wegpunkten
-// eine Kapsel (Strecke mit Radius). Schnittstellen werden exakt auf den Rand gelegt, der Druck wandert mit.
-
-/// kürzestes Reststück in mm; kürzere fallen weg
-const MIN_LAENGE = 0.2;
-// Abschnitte, die kürzer als diese Länge (mm) im Radierer liegen, zählen nicht (nur gestreift)
-const STREIF = 1e-6;
-
-/// Grenzen [x0, y0, x1, y1] des Radierweges einschließlich Radius
-function wegGrenzen(pfad, radius) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let i = 0; i + 1 < pfad.length; i += 2) {
-    const x = pfad[i], y = pfad[i + 1];
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (y < y0) y0 = y;
-    if (y > y1) y1 = y;
-  }
-  return [x0 - radius, y0 - radius, x1 + radius, y1 + radius];
-}
-
-/// schneller Ausschluss: true, wenn sich die Grenzen g und der Radierweg überhaupt berühren können
-function beruehrtGrenzen(g, pfad, radius) {
-  const w = wegGrenzen(pfad, radius);
-  return g[0] <= w[2] && g[2] >= w[0] && g[1] <= w[3] && g[3] >= w[1];
-}
-
-/// Parameterbereich [t0, t1] der Geraden A + t·(dx, dy), der im Kreis (cx|cy, r) liegt; null, wenn keiner
-function imKreis(ax, ay, dx, dy, cx, cy, r) {
-  const fx = ax - cx, fy = ay - cy;
-  const a = dx * dx + dy * dy;
-  const c = fx * fx + fy * fy - r * r;
-  if (a === 0) return c <= 0 ? [-Infinity, Infinity] : null;
-  const b = 2 * (fx * dx + fy * dy);
-  const disk = b * b - 4 * a * c;
-  if (disk < 0) return null;
-  const w = Math.sqrt(disk);
-  return [(-b - w) / (2 * a), (-b + w) / (2 * a)];
-}
-
-/// schneidet [lo, hi] mit der Bedingung lo2 ≤ m·t + n ≤ hi2; liefert den neuen Bereich oder null
-function streifen(lo, hi, m, n, lo2, hi2) {
-  if (m === 0) return (n >= lo2 && n <= hi2) ? [lo, hi] : null;
-  let a = (lo2 - n) / m, b = (hi2 - n) / m;
-  if (a > b) { const h = a; a = b; b = h; }
-  lo = Math.max(lo, a);
-  hi = Math.min(hi, b);
-  return lo <= hi ? [lo, hi] : null;
-}
-
-/// Parameterbereich der Geraden A + t·(dx, dy), der in der Kapsel um C→D mit Radius r liegt (konvex → ein Bereich)
-function inKapsel(ax, ay, dx, dy, cx, cy, ex, ey, r) {
-  let lo = Infinity, hi = -Infinity;
-  const nimm = (b) => { if (b) { if (b[0] < lo) lo = b[0]; if (b[1] > hi) hi = b[1]; } };
-  nimm(imKreis(ax, ay, dx, dy, cx, cy, r));
-  const ux = ex - cx, uy = ey - cy;
-  const l = Math.hypot(ux, uy);
-  if (l > 0) {
-    nimm(imKreis(ax, ay, dx, dy, ex, ey, r));
-    // Rechteck: Längsanteil 0 … l, Querabstand −r … r
-    const vx = ux / l, vy = uy / l;
-    let b = streifen(-Infinity, Infinity, dx * vx + dy * vy, (ax - cx) * vx + (ay - cy) * vy, 0, l);
-    if (b) b = streifen(b[0], b[1], dx * -vy + dy * vx, (ax - cx) * -vy + (ay - cy) * vx, -r, r);
-    nimm(b);
-  }
-  return lo <= hi ? [lo, hi] : null;
-}
-
-/// Bereiche des Teilstücks A→B (t in 0 … 1), die der Radierweg überdeckt, sortiert und zusammengefasst
-function geloeschteBereiche(ax, ay, bx, by, pfad, radius) {
-  const dx = bx - ax, dy = by - ay;
-  const laenge = Math.hypot(dx, dy);
-  const roh = [];
-  const n = pfad.length;
-  const nimm = (b) => {
-    if (!b) return;
-    const t0 = Math.max(0, b[0]), t1 = Math.min(1, b[1]);
-    if (t1 < t0) return;
-    if (laenge > 0 && (t1 - t0) * laenge < STREIF) return;
-    roh.push([t0, t1]);
-  };
-  if (n < 4) nimm(imKreis(ax, ay, dx, dy, pfad[0], pfad[1], radius));
-  else {
-    for (let j = 0; j + 3 < n; j += 2) {
-      nimm(inKapsel(ax, ay, dx, dy, pfad[j], pfad[j + 1], pfad[j + 2], pfad[j + 3], radius));
-    }
-  }
-  if (roh.length < 2) return roh;
-  roh.sort((p, q) => p[0] - q[0]);
-  const aus = [roh[0]];
-  for (let i = 1; i < roh.length; i++) {
-    const o = aus[aus.length - 1];
-    if (roh[i][0] <= o[1]) { if (roh[i][1] > o[1]) o[1] = roh[i][1]; }
-    else aus.push(roh[i]);
-  }
-  return aus;
-}
-
-function stueckLaenge(p) {
-  let l = 0;
-  for (let i = 0; i + 3 < p.length; i += 2) l += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
-  return l;
-}
-
-/// Radiert den Weg `pfad` ([x, y, …], mindestens ein Punkt) mit Radius `radius` (mm) aus dem Strich
-/// (`punkte` [x0, y0, …], `druck` je Punkt oder null). Liefert null, wenn der Strich unberührt bleibt, sonst die
-/// Reststücke [{ punkte, druck }] (leeres Array = ganz wegradiert).
-function radiereStrich(punkte, druck, pfad, radius) {
-  const n = punkte.length >> 1;
-  if (!pfad || pfad.length < 2 || n === 0) return null;
-  const mitDruck = !!(druck && druck.length === n);
-
-  // einzelner Punkt
-  if (n === 1) {
-    const b = imKreis(punkte[0], punkte[1], 0, 0, pfad[0], pfad[1], radius);
-    let drin = !!b;
-    for (let j = 0; !drin && j + 3 < pfad.length; j += 2) {
-      drin = !!inKapsel(punkte[0], punkte[1], 0, 0, pfad[j], pfad[j + 1], pfad[j + 2], pfad[j + 3], radius);
-    }
-    return drin ? [] : null;
-  }
-
-  const stuecke = [];
-  let akt = null;            // offenes Reststück { punkte, druck }
-  let beruehrt = false;
-  const schliesse = () => { if (akt) stuecke.push(akt); akt = null; };
-  const punkt = (i, t) => {
-    const ax = punkte[2 * i], ay = punkte[2 * i + 1];
-    const x = t === 0 ? ax : (t === 1 ? punkte[2 * i + 2] : ax + t * (punkte[2 * i + 2] - ax));
-    const y = t === 0 ? ay : (t === 1 ? punkte[2 * i + 3] : ay + t * (punkte[2 * i + 3] - ay));
-    akt.punkte.push(x, y);
-    if (akt.druck) {
-      const d0 = druck[i];
-      akt.druck.push(t === 0 ? d0 : (t === 1 ? druck[i + 1] : d0 + t * (druck[i + 1] - d0)));
-    }
-  };
-
-  for (let i = 0; i + 1 < n; i++) {
-    const ax = punkte[2 * i], ay = punkte[2 * i + 1], bx = punkte[2 * i + 2], by = punkte[2 * i + 3];
-    const weg = geloeschteBereiche(ax, ay, bx, by, pfad, radius);
-    if (weg.length) beruehrt = true;
-    // behaltene Bereiche = Ergänzung der gelöschten in 0 … 1
-    let von = 0;
-    const behalten = [];
-    for (const [t0, t1] of weg) {
-      if (t0 > von) behalten.push([von, t0]);
-      von = Math.max(von, t1);
-    }
-    if (von < 1) behalten.push([von, 1]);
-    for (const [a, b] of behalten) {
-      if (a === 0 && akt) { /* setzt das offene Stück fort, Punkt A steht schon darin */ }
-      else {
-        schliesse();
-        akt = { punkte: [], druck: mitDruck ? [] : null };
-        punkt(i, a);
-      }
-      punkt(i, b);
-      if (b < 1) schliesse();
-    }
-    if (!behalten.length || behalten[behalten.length - 1][1] < 1) schliesse();
-  }
-  schliesse();
-  if (!beruehrt) return null;
-  return stuecke.filter((s) => s.punkte.length >= 4 && stueckLaenge(s.punkte) >= MIN_LAENGE);
-}
-};
-
-// ── js/werkzeuge/radierer.js ──
-__def["js/werkzeuge/radierer.js"] = function (__ns, __hole) {
-'use strict';
-__exportiere(__ns, { "radierer": () => radierer });
-// radierer.js – Radierer: Teilradierer (zerschneidet Freihandstriche) und Objektradierer (entfernt berührte
-// Objekte ganz); Wischradierer mit der Handfläche; „Seite leeren“ mit Rückfrage. Gesperrte Objekte bleiben.
-// Radiert wird schon beim Ziehen; alle Operationen eines Zuges bilden über `kette` einen Rückgängig-Schritt.
-const { registriereWerkzeug } = __hole('js/werkzeuge/register.js');
-const { neueId, klon, grenzen, treffer } = __hole('js/modell/objekte.js');
-const { radiereStrich, beruehrtGrenzen } = __hole('js/kern/radieren.js');
-const { runde } = __hole('js/kern/glaetten.js');
-const { frage } = __hole('js/oberflaeche/meldung.js');
-
-const MIN_PX = 6;          // kleinster wirksamer Radius am Bildschirm (Durchmesser 12 px)
-const WISCH_MM = 25;       // Radius des Wischradierers
-
-let zug = null;            // laufender Zug { kette, radius, x, y, grenzen: Map }
-let ort = null;            // letzte Lage des Radierers [x, y] für die Anzeige
-
-/// wirksamer Radius in mm
-function radiusVon(k, gross) {
-  const e = k.einstellungen;
-  const r = (gross && e.wischRadierer) ? WISCH_MM : (e.radierGroesse || 6) / 2;
-  return Math.max(r, MIN_PX / k.kamera.massstab);
-}
-
-/// Grenzen eines Objekts, je Zug zwischengespeichert
-function grenzenVon(o) {
-  let g = zug.grenzen.get(o.id);
-  if (!g) { g = grenzen(o); zug.grenzen.set(o.id, g); }
-  return g;
-}
-
-/// Teilradierer: Operationen für alle Freihandstriche, die der Weg berührt
-function teilOps(seite, pfad, r) {
-  const ops = [];
-  const liste = seite.objekte;
-  // von hinten nach vorn, damit die Plätze der vorderen Objekte gültig bleiben
-  for (let i = liste.length - 1; i >= 0; i--) {
-    const o = liste[i];
-    if (o.typ !== 'strich' || o.gesperrt || o.versteckt) continue;
-    const halb = ((o.stil && o.stil.staerke) || 0) / 2;
-    if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
-    const rest = radiereStrich(o.punkte, o.druck || null, pfad, r + halb);
-    if (!rest) continue;
-    ops.push({ art: 'entfernen', seite: seite.id, id: o.id });
-    rest.forEach((s, j) => {
-      const neu = klon(o);
-      neu.id = neueId();
-      neu.punkte = runde(s.punkte);
-      if (s.druck) neu.druck = s.druck.map((x) => Math.round(x * 100) / 100);
-      else delete neu.druck;
-      ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: neu, index: i + j });
-    });
-  }
-  return ops;
-}
-
-/// Objektradierer: Operationen für alle Objekte, die der Weg berührt
-function objektOps(seite, pfad, r) {
-  // Weg in Schritte von höchstens r/2 zerlegen, damit schnelle Züge nichts überspringen
-  const proben = [pfad[0], pfad[1]];
-  for (let j = 0; j + 3 < pfad.length; j += 2) {
-    const ax = pfad[j], ay = pfad[j + 1], bx = pfad[j + 2], by = pfad[j + 3];
-    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r / 2)));
-    for (let s = 1; s <= n; s++) proben.push(ax + (bx - ax) * s / n, ay + (by - ay) * s / n);
-  }
-  const ops = [];
-  const liste = seite.objekte;
-  for (let i = liste.length - 1; i >= 0; i--) {
-    const o = liste[i];
-    if (o.gesperrt || o.versteckt) continue;
-    if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
-    for (let s = 0; s + 1 < proben.length; s += 2) {
-      if (treffer(o, proben[s], proben[s + 1], r)) { ops.push({ art: 'entfernen', seite: seite.id, id: o.id }); break; }
-    }
-  }
-  return ops;
-}
-
-/// radiert den Weg und führt die Änderungen als Teil der Kette des Zuges aus
-function radiere(k, pfad) {
-  const seite = k.seite();
-  const ops = k.einstellungen.radierer === 'objekt' ? objektOps(seite, pfad, zug.radius) : teilOps(seite, pfad, zug.radius);
-  if (!ops.length) return;
-  k.fuehreAus(ops.length === 1 ? ops[0] : { art: 'gruppe', ops }, zug.kette);
-}
-
-/// entfernt alle nicht gesperrten Objekte der Seite in einem Schritt (nach Rückfrage)
-async function seiteLeeren(k) {
-  const seite = k.seite();
-  const weg = seite.objekte.filter((o) => !o.gesperrt);
-  if (!weg.length) return;
-  const ja = await frage({
-    titel: k.t('zeichnen.leeren.titel'),
-    text: k.t('zeichnen.leeren.text', weg.length),
-    ja: k.t('zeichnen.leeren.ja'),
-    nein: k.t('zeichnen.leeren.nein'),
-    gefaehrlich: true,
-  });
-  if (!ja || k.seite() !== seite) return;
-  const ops = seite.objekte.filter((o) => !o.gesperrt).reverse().map((o) => ({ art: 'entfernen', seite: seite.id, id: o.id }));
-  if (ops.length) k.fuehreAus({ art: 'gruppe', ops });
-}
-
-const radierer = registriereWerkzeug({
-  id: 'radierer',
-  gruppe: 'zeichnen',
-  taste: 'E',
-  einfach: true,
-  handflaeche: true,
-  zeiger: 'crosshair',
-  optionen: [],
-
-  beginn(e, k) {
-    zug = { kette: neueId(), radius: radiusVon(k, e.gross), x: e.x, y: e.y, grenzen: new Map() };
-    ort = [e.x, e.y];
-    radiere(k, [e.x, e.y]);
-    k.plane();
-  },
-
-  zug(e, k) {
-    if (!zug) return;
-    // nur der neue Abschnitt des Weges
-    const pfad = [zug.x, zug.y];
-    for (const q of e.punkte) pfad.push(q.x, q.y);
-    zug.x = e.x;
-    zug.y = e.y;
-    ort = [e.x, e.y];
-    radiere(k, pfad);
-    k.plane();
-  },
-
-  ende(e, k) {
-    zug = null;
-    ort = (e.art === 'maus' || e.art === 'stift') ? [e.x, e.y] : null;
-    k.plane();
-  },
-
-  abbruch(k) {
-    zug = null;
-    ort = null;
-    k.plane();
-  },
-
-  schweben(e, k) {
-    ort = [e.x, e.y];
-    k.plane();
-  },
-
-  deaktiviert(k) {
-    zug = null;
-    ort = null;
-    k.plane();
-  },
-
-  zeichneAktiv(ctx, u, k) {
-    if (!ort) return;
-    const [sx, sy] = k.kamera.zuSchirm(ort[0], ort[1]);
-    const r = (zug ? zug.radius : radiusVon(k, false)) * k.kamera.massstab;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fillStyle = u.dunkel ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)';
-    ctx.fill();
-    // zwei Ringe: einer hell, einer dunkel – sichtbar auf jeder Tafel
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = u.dunkel ? 'rgba(255,255,255,0.95)' : 'rgba(20,20,20,0.85)';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(sx, sy, Math.max(1, r - 2), 0, Math.PI * 2);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = u.dunkel ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.9)';
-    ctx.stroke();
-  },
-
-  eigeneOptionen(k) {
-    return [
-      {
-        art: 'wahl', id: 'radierer', text: 'zeichnen.radierer.art',
-        werte: [
-          { wert: 'teil', text: 'zeichnen.radierer.teil' },
-          { wert: 'objekt', text: 'zeichnen.radierer.objekt' },
-        ],
-        lies: (kk) => kk.einstellungen.radierer,
-        setze: (kk, w) => kk.setzeEinstellung('radierer', w),
-      },
-      {
-        art: 'regler', id: 'radierGroesse', text: 'zeichnen.radierer.groesse', min: 2, max: 40, schritt: 1,
-        lies: (kk) => kk.einstellungen.radierGroesse,
-        setze: (kk, w) => { kk.setzeEinstellung('radierGroesse', Number(w)); kk.plane(); },
-      },
-      {
-        art: 'schalter', id: 'wischRadierer', text: 'zeichnen.radierer.wisch',
-        lies: (kk) => !!kk.einstellungen.wischRadierer,
-        setze: (kk, w) => kk.setzeEinstellung('wischRadierer', !!w),
-      },
-      {
-        art: 'knopf', id: 'seiteLeeren', text: 'zeichnen.leeren',
-        lies: () => null,
-        setze: (kk) => { seiteLeeren(kk); },
-      },
-    ];
-  },
-});
-};
-
 // ── js/sprachen/zeichnen.js ──
 __def["js/sprachen/zeichnen.js"] = function (__ns, __hole) {
 'use strict';
@@ -46658,6 +46662,7 @@ const de = {
   'zeichnen.radierer.groesse': 'Größe',
   'zeichnen.radierer.wisch': 'Handfläche radiert',
   'zeichnen.leeren': 'Seite leeren',
+  'zeichnen.leeren.kurz': 'Leeren',
   'zeichnen.leeren.titel': 'Seite leeren?',
   'zeichnen.leeren.text': '{0} Objekte werden entfernt. Gesperrte Objekte bleiben. Rückgängig ist möglich.',
   'zeichnen.leeren.ja': 'Leeren',
@@ -46679,6 +46684,7 @@ const fr = {
   'zeichnen.radierer.groesse': 'Taille',
   'zeichnen.radierer.wisch': 'Effacer avec la paume',
   'zeichnen.leeren': 'Vider la page',
+  'zeichnen.leeren.kurz': 'Vider',
   'zeichnen.leeren.titel': 'Vider la page ?',
   'zeichnen.leeren.text': '{0} objets seront supprimés. Les objets verrouillés restent. L’annulation est possible.',
   'zeichnen.leeren.ja': 'Vider',
@@ -46700,6 +46706,7 @@ const en = {
   'zeichnen.radierer.groesse': 'Size',
   'zeichnen.radierer.wisch': 'Palm erases',
   'zeichnen.leeren': 'Clear page',
+  'zeichnen.leeren.kurz': 'Clear',
   'zeichnen.leeren.titel': 'Clear page?',
   'zeichnen.leeren.text': '{0} objects will be removed. Locked objects stay. You can undo this.',
   'zeichnen.leeren.ja': 'Clear',
@@ -46765,7 +46772,7 @@ const __standard = {
     'papier.iso': 'Isometrisch',
     'tafel.weiss': 'Weiß',
     'tafel.papier': 'Papier',
-    'tafel.kreide': 'Kreidegrün',
+    'tafel.kreide': 'Kreide­grün',   // weiches Trennzeichen: bricht als „Kreide-/grün“ um
     'tafel.grau': 'Grau',
     'tafel.schwarz': 'Schwarz',
     'vorlage.koordinatensystem': 'Koordinatensystem',

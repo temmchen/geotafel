@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.1 – 12.12.2026
+
+- „Seite leeren“ steht zusätzlich im Menü und in der Seitenübersicht (bisher nur beim Radierer).
+
 ## 1.0.0 – 12.12.2026
 
 - Barrierefreiheit: gut sichtbarer Fokusrahmen in beiden Themen, kräftigere Ränder der Eingabefelder, Pfeiltasten

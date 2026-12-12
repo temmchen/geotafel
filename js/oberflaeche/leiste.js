@@ -5,6 +5,7 @@
 // zusammen (die größte zuerst, die Gruppe des aktiven Werkzeugs zuletzt) und zeigen dann das zuletzt benutzte
 // Werkzeug und daneben einen Aufklapper mit allen Einträgen der Gruppe; reicht es immer noch nicht, scrollt sie.
 // Ereignis 'leiste' (ohne Daten): Zustände der Aktionsknöpfe neu lesen (z. B. Instrument ein- oder ausgeblendet).
+import { seiteLeeren } from '../werkzeuge/radierer.js';
 import { alleWerkzeuge, alleAktionen, aktion, GRUPPEN } from '../werkzeuge/register.js';
 import { istStick } from '../kern/umgebung.js';
 import { neueSeite } from '../modell/dokument.js';
@@ -537,6 +538,7 @@ function dauerleiste(k) {
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
       for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));
       // seltene Knöpfe, die auf schmalen Bildschirmen nicht in die Leiste passen
