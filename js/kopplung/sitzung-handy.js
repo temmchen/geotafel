@@ -128,7 +128,7 @@ export class HandySitzung {
   nutz(n, von) {
     if (this.abgleich.behandle(n, von)) { this.melde(); return; }
     switch (n.typ) {
-      case 'ansicht': if (this.beiAnsicht) this.beiAnsicht(n); break;
+      case 'ansicht': if (von === 'tafel' && this.beiAnsicht) this.beiAnsicht(n); break;   // nur von der Tafel
       case 'notiz': if (this.beiNotiz) this.beiNotiz(n); break;
       default: break;
     }

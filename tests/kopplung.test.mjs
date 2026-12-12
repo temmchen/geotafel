@@ -247,3 +247,15 @@ run('kopplung: QR – Reed-Solomon', () => {
 });
 
 export {};
+
+import { Folge } from '../js/kopplung/protokoll.js';
+
+run('Kopplung: erneut eingespielte Nachrichten werden verworfen', () => {
+  const f = new Folge();
+  check(f.nimm('h1', ['a', 1]) && f.nimm('h1', ['a', 2]), 'steigende Nummern angenommen');
+  check(!f.nimm('h1', ['a', 2]) && !f.nimm('h1', ['a', 1]), 'gleiche oder ältere Nummer verworfen');
+  check(f.nimm('h1', ['b', 1]), 'neue Sitzung des Absenders angenommen');
+  check(!f.nimm('h1', ['a', 3]), 'abgelöste Sitzung verworfen');
+  check(f.nimm('tafel', ['a', 1]), 'je Absender getrennt');
+  check(!f.nimm('h2', null) && !f.nimm('h2', ['x', 0]) && !f.nimm('h2', ['', 1]), 'ungültiger Zähler verworfen');
+});

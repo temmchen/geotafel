@@ -131,12 +131,13 @@ export class Abgleich {
 
   // MARK: Nachrichten
 
-  behandle(n) {
+  behandle(n, von) {
     switch (n.typ) {
       case 'ops': this.empfangeOps(n).catch((e) => console.error(e)); return true;
       case 'strich': this.nimmStrich(n); return true;
       case 'stand':
-        if (this.rolle === 'handy') this.uebernimmStand(n).catch((e) => console.error(e));
+        // nur die Tafel darf den Stand vorgeben (nie ein anderes Handy)
+        if (this.rolle === 'handy' && von === 'tafel') this.uebernimmStand(n).catch((e) => console.error(e));
         return this.rolle === 'handy';
       default: return false;
     }

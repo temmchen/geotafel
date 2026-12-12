@@ -107,6 +107,33 @@ export function pruefeNutz(n) {
   return p && p(n) ? n : null;
 }
 
+// MARK: Schutz gegen erneut eingespielte Nachrichten
+
+/// Jede verschlüsselte Nachricht trägt `zaehler: [Sitzung, Nummer]` im Klartext (Sitzung = Zufallskennung je Start
+/// des Senders, Nummer streng steigend). Der Empfänger nimmt je Absender nur höhere Nummern derselben Sitzung an;
+/// eine neue Sitzung des Absenders löst die alte ab, Nachrichten abgelöster Sitzungen werden verworfen.
+export class Folge {
+  constructor() { this.je = new Map(); }   // von → { sitzung, nr, alt: Set }
+
+  /// true = annehmen, false = verwerfen (Wiederholung, alte Sitzung oder ungültig)
+  nimm(von, z) {
+    if (!Array.isArray(z) || z.length !== 2 || typeof z[0] !== 'string' || !z[0] || !Number.isInteger(z[1]) || z[1] < 1) return false;
+    const [sitzung, nr] = z;
+    let e = this.je.get(von);
+    if (!e) { this.je.set(von, { sitzung, nr, alt: new Set() }); return true; }
+    if (sitzung === e.sitzung) {
+      if (nr <= e.nr) return false;
+      e.nr = nr;
+      return true;
+    }
+    if (e.alt.has(sitzung)) return false;
+    e.alt.add(e.sitzung);
+    e.sitzung = sitzung;
+    e.nr = nr;
+    return true;
+  }
+}
+
 // MARK: große Nachrichten in Stücken
 
 /// zerlegt einen Klartext in Stücke; bis STUECK_ZEICHEN passt er in ein Stück (dann null)

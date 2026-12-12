@@ -17610,7 +17610,7 @@ function qrSvg(matrix, opt = {}) {
 // ── js/kopplung/protokoll.js ──
 __def["js/kopplung/protokoll.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "baueLink": () => baueLink, "leseFragment": () => leseFragment, "vergleichszahlAusBytes": () => vergleichszahlAusBytes, "pruefeNutz": () => pruefeNutz, "zerlege": () => zerlege, "fehlerSchluessel": () => fehlerSchluessel, "RAUM_LAENGE": () => RAUM_LAENGE, "CODE_LAENGE": () => CODE_LAENGE, "SCHLUESSEL_LAENGE": () => SCHLUESSEL_LAENGE, "MAX_NACHRICHT": () => MAX_NACHRICHT, "STUECK_ZEICHEN": () => STUECK_ZEICHEN, "MAX_GESAMT": () => MAX_GESAMT, "FOTO_TEIL": () => FOTO_TEIL, "FOTO_MAX_TEILE": () => FOTO_MAX_TEILE, "MAX_GERAETE": () => MAX_GERAETE, "BEFEHLE": () => BEFEHLE, "FEHLER": () => FEHLER, "ENDE_CODES": () => ENDE_CODES, "Sammler": () => Sammler });
+__exportiere(__ns, { "baueLink": () => baueLink, "leseFragment": () => leseFragment, "vergleichszahlAusBytes": () => vergleichszahlAusBytes, "pruefeNutz": () => pruefeNutz, "zerlege": () => zerlege, "fehlerSchluessel": () => fehlerSchluessel, "RAUM_LAENGE": () => RAUM_LAENGE, "CODE_LAENGE": () => CODE_LAENGE, "SCHLUESSEL_LAENGE": () => SCHLUESSEL_LAENGE, "MAX_NACHRICHT": () => MAX_NACHRICHT, "STUECK_ZEICHEN": () => STUECK_ZEICHEN, "MAX_GESAMT": () => MAX_GESAMT, "FOTO_TEIL": () => FOTO_TEIL, "FOTO_MAX_TEILE": () => FOTO_MAX_TEILE, "MAX_GERAETE": () => MAX_GERAETE, "BEFEHLE": () => BEFEHLE, "FEHLER": () => FEHLER, "ENDE_CODES": () => ENDE_CODES, "Folge": () => Folge, "Sammler": () => Sammler });
 // protokoll.js – Nachrichten der Handy-Kopplung bauen und prüfen (rein, ohne DOM; Vertrag: docs/PROTOKOLL.md).
 // Alles, was von einem anderen Gerät kommt, wird hier geprüft, bevor die App es anfasst: unbekannte oder fehlerhafte
 // Nachrichten liefern null und werden verworfen.
@@ -17718,6 +17718,33 @@ function pruefeNutz(n) {
   if (!istObjekt(n) || typeof n.typ !== 'string') return null;
   const p = PRUEFER[n.typ];
   return p && p(n) ? n : null;
+}
+
+// MARK: Schutz gegen erneut eingespielte Nachrichten
+
+/// Jede verschlüsselte Nachricht trägt `zaehler: [Sitzung, Nummer]` im Klartext (Sitzung = Zufallskennung je Start
+/// des Senders, Nummer streng steigend). Der Empfänger nimmt je Absender nur höhere Nummern derselben Sitzung an;
+/// eine neue Sitzung des Absenders löst die alte ab, Nachrichten abgelöster Sitzungen werden verworfen.
+class Folge {
+  constructor() { this.je = new Map(); }   // von → { sitzung, nr, alt: Set }
+
+  /// true = annehmen, false = verwerfen (Wiederholung, alte Sitzung oder ungültig)
+  nimm(von, z) {
+    if (!Array.isArray(z) || z.length !== 2 || typeof z[0] !== 'string' || !z[0] || !Number.isInteger(z[1]) || z[1] < 1) return false;
+    const [sitzung, nr] = z;
+    let e = this.je.get(von);
+    if (!e) { this.je.set(von, { sitzung, nr, alt: new Set() }); return true; }
+    if (sitzung === e.sitzung) {
+      if (nr <= e.nr) return false;
+      e.nr = nr;
+      return true;
+    }
+    if (e.alt.has(sitzung)) return false;
+    e.alt.add(e.sitzung);
+    e.sitzung = sitzung;
+    e.nr = nr;
+    return true;
+  }
 }
 
 // MARK: große Nachrichten in Stücken
@@ -18082,7 +18109,7 @@ __exportiere(__ns, { "Kanal": () => Kanal });
 //   'freigabe' { token, konto, bis }, 'fehler' { fehler }
 const { Verbindung } = __hole('js/kopplung/transport.js');
 const { verschluessele, entschluessele } = __hole('js/kopplung/krypto.js');
-const { pruefeNutz, zerlege, Sammler } = __hole('js/kopplung/protokoll.js');
+const { pruefeNutz, zerlege, Sammler, Folge } = __hole('js/kopplung/protokoll.js');
 
 const ABSTAND_MS = 20;       // mindestens so viel Zeit zwischen zwei Nachrichten (≤ 50/s)
 
@@ -18102,6 +18129,9 @@ class Kanal {
     this.verschl = Promise.resolve();      // hält die Reihenfolge beim (asynchronen) Verschlüsseln
     this.entschl = Promise.resolve();      // … und beim Entschlüsseln
     this.sammler = new Sammler();
+    this.folge = new Folge();                // Schutz gegen erneut eingespielte Nachrichten
+    this.sitzung = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    this.nr = 0;
     this.gesendet = 0;                      // Zahl der gesendeten Nachrichten (Tests)
     this.verworfen = 0;                     // Zahl nicht entschlüsselbarer oder ungültiger Nachrichten
     this.empfangen = 0;                     // Zahl der eingegangenen Nachrichten mit Nutzdaten (Tests)
@@ -18131,7 +18161,7 @@ class Kanal {
     const liste = stuecke || [nutz];
     for (const n of liste) {
       this.verschl = this.verschl.then(async () => {
-        const e = await verschluessele(this.schluessel, this.raum, von, n);
+        const e = await verschluessele(this.schluessel, this.raum, von, { ...n, zaehler: [this.sitzung, ++this.nr] });
         this.einreihen(an ? { art: 'daten', an, iv: e.iv, nutz: e.nutz } : { art: 'daten', iv: e.iv, nutz: e.nutz });
       }).catch(() => { /* Verschlüsselung gescheitert: Nachricht fällt weg */ });
     }
@@ -18186,6 +18216,9 @@ class Kanal {
   async auspacken(n) {
     const klar = await entschluessele(this.schluessel, this.raum, n.von, n.iv, n.nutz);
     if (klar === null) { this.verworfen++; return; }
+    // Wiederholung (gleiche oder ältere Nummer, abgelöste Sitzung) verwerfen; das Feld gehört nicht zu den Nutzdaten
+    if (!klar || !this.folge.nimm(n.von, klar.zaehler)) { this.verworfen++; return; }
+    delete klar.zaehler;
     if (klar && klar.typ === 'stueck') {
       const p = pruefeNutz(klar);
       if (!p) { this.verworfen++; return; }
@@ -19070,12 +19103,13 @@ class Abgleich {
 
   // MARK: Nachrichten
 
-  behandle(n) {
+  behandle(n, von) {
     switch (n.typ) {
       case 'ops': this.empfangeOps(n).catch((e) => console.error(e)); return true;
       case 'strich': this.nimmStrich(n); return true;
       case 'stand':
-        if (this.rolle === 'handy') this.uebernimmStand(n).catch((e) => console.error(e));
+        // nur die Tafel darf den Stand vorgeben (nie ein anderes Handy)
+        if (this.rolle === 'handy' && von === 'tafel') this.uebernimmStand(n).catch((e) => console.error(e));
         return this.rolle === 'handy';
       default: return false;
     }
@@ -49864,7 +49898,7 @@ const __standard = {
     'kopplung.ds.server.titel': 'Server und Protokolle',
     'kopplung.ds.server.text': 'Der Kopplungsserver speichert keine Inhalte der Tafel, keine Namen von Schülerinnen und Schülern und schreibt keine Inhalte in Protokolle. Es gibt keine Werbung, keine Analyse-Dienste und keine fremden Server für Schriften oder Skripte.',
     'kopplung.ds.loeschen.titel': 'Alles löschen',
-    'kopplung.ds.loeschen.text': 'Kopplung beenden: „Trennen“ in diesem Fenster. Konto und Sitzung vom Gerät entfernen: „Abmelden“. Alle Spuren der Kopplung auf diesem Gerät: Knopf unten. Das Passkey-Konto selbst lässt sich beim Betreiber der Geotafel löschen (Kontakt im Impressum der Seite).',
+    'kopplung.ds.loeschen.text': 'Kopplung beenden: „Trennen“ in diesem Fenster. Konto und Sitzung vom Gerät entfernen: „Abmelden“. Alle Spuren der Kopplung auf diesem Gerät: Knopf unten. Das Passkey-Konto selbst samt allen Sitzungen: am angemeldeten Handy „Konto löschen“.',
     'kopplung.ds.loescheKopplung': 'Alles zur Kopplung auf diesem Gerät löschen',
     'kopplung.ds.geloescht': 'Alles zur Kopplung wurde auf diesem Gerät gelöscht.',
   },
@@ -49997,7 +50031,7 @@ const __standard = {
     'kopplung.ds.server.titel': 'Serveur et journaux',
     'kopplung.ds.server.text': 'Le serveur de couplage ne conserve aucun contenu du tableau, aucun nom d’élève et n’écrit aucun contenu dans les journaux. Il n’y a ni publicité, ni service d’analyse, ni serveur tiers pour les polices ou les scripts.',
     'kopplung.ds.loeschen.titel': 'Tout supprimer',
-    'kopplung.ds.loeschen.text': 'Terminer le couplage : « Déconnecter » dans cette fenêtre. Retirer compte et session de l’appareil : « Se déconnecter ». Toutes les traces du couplage sur cet appareil : bouton ci-dessous. Le compte à clé d’accès lui-même peut être supprimé auprès de l’exploitant de la Geotafel (contact dans les mentions légales du site).',
+    'kopplung.ds.loeschen.text': 'Terminer le couplage : « Déconnecter » dans cette fenêtre. Retirer compte et session de l’appareil : « Se déconnecter ». Toutes les traces du couplage sur cet appareil : bouton ci-dessous. Le compte à clé d’accès lui-même avec toutes ses sessions : « Supprimer le compte » sur le téléphone connecté.',
     'kopplung.ds.loescheKopplung': 'Supprimer tout ce qui concerne le couplage sur cet appareil',
     'kopplung.ds.geloescht': 'Tout ce qui concerne le couplage a été supprimé de cet appareil.',
   },
@@ -50130,7 +50164,7 @@ const __standard = {
     'kopplung.ds.server.titel': 'Server and logs',
     'kopplung.ds.server.text': 'The pairing server stores no board contents and no pupil names, and writes no contents to logs. There is no advertising, no analytics and no third-party servers for fonts or scripts.',
     'kopplung.ds.loeschen.titel': 'Delete everything',
-    'kopplung.ds.loeschen.text': 'End the pairing: “Disconnect” in this window. Remove account and session from the device: “Sign out”. All traces of pairing on this device: button below. The passkey account itself can be deleted by the operator of Geotafel (contact in the site’s legal notice).',
+    'kopplung.ds.loeschen.text': 'End the pairing: “Disconnect” in this window. Remove account and session from the device: “Sign out”. All traces of pairing on this device: button below. The passkey account itself with all its sessions: “Delete account” on the signed-in phone.',
     'kopplung.ds.loescheKopplung': 'Delete everything about pairing on this device',
     'kopplung.ds.geloescht': 'Everything about pairing was deleted from this device.',
   },
@@ -51315,7 +51349,7 @@ class HandySitzung {
   nutz(n, von) {
     if (this.abgleich.behandle(n, von)) { this.melde(); return; }
     switch (n.typ) {
-      case 'ansicht': if (this.beiAnsicht) this.beiAnsicht(n); break;
+      case 'ansicht': if (von === 'tafel' && this.beiAnsicht) this.beiAnsicht(n); break;   // nur von der Tafel
       case 'notiz': if (this.beiNotiz) this.beiNotiz(n); break;
       default: break;
     }

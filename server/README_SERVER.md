@@ -92,6 +92,7 @@ oder – nur bei einem bezahlten Tarif – berechnet; ohne bezahlten Tarif entst
 ```
 cd server
 npm test           # 36 automatische Tests gegen einen lokal gestarteten Server
+cp .dev.vars.example .dev.vars   # einmal: Vorlage kopieren und eigenen Testwert eintragen
 npm run lokal      # Server von Hand starten (http://localhost:8787), Testwerte aus .dev.vars
 ```
 

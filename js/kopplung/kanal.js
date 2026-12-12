@@ -7,7 +7,7 @@
 //   'freigabe' { token, konto, bis }, 'fehler' { fehler }
 import { Verbindung } from './transport.js';
 import { verschluessele, entschluessele } from './krypto.js';
-import { pruefeNutz, zerlege, Sammler } from './protokoll.js';
+import { pruefeNutz, zerlege, Sammler, Folge } from './protokoll.js';
 
 const ABSTAND_MS = 20;       // mindestens so viel Zeit zwischen zwei Nachrichten (≤ 50/s)
 
@@ -27,6 +27,9 @@ export class Kanal {
     this.verschl = Promise.resolve();      // hält die Reihenfolge beim (asynchronen) Verschlüsseln
     this.entschl = Promise.resolve();      // … und beim Entschlüsseln
     this.sammler = new Sammler();
+    this.folge = new Folge();                // Schutz gegen erneut eingespielte Nachrichten
+    this.sitzung = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    this.nr = 0;
     this.gesendet = 0;                      // Zahl der gesendeten Nachrichten (Tests)
     this.verworfen = 0;                     // Zahl nicht entschlüsselbarer oder ungültiger Nachrichten
     this.empfangen = 0;                     // Zahl der eingegangenen Nachrichten mit Nutzdaten (Tests)
@@ -56,7 +59,7 @@ export class Kanal {
     const liste = stuecke || [nutz];
     for (const n of liste) {
       this.verschl = this.verschl.then(async () => {
-        const e = await verschluessele(this.schluessel, this.raum, von, n);
+        const e = await verschluessele(this.schluessel, this.raum, von, { ...n, zaehler: [this.sitzung, ++this.nr] });
         this.einreihen(an ? { art: 'daten', an, iv: e.iv, nutz: e.nutz } : { art: 'daten', iv: e.iv, nutz: e.nutz });
       }).catch(() => { /* Verschlüsselung gescheitert: Nachricht fällt weg */ });
     }
@@ -111,6 +114,9 @@ export class Kanal {
   async auspacken(n) {
     const klar = await entschluessele(this.schluessel, this.raum, n.von, n.iv, n.nutz);
     if (klar === null) { this.verworfen++; return; }
+    // Wiederholung (gleiche oder ältere Nummer, abgelöste Sitzung) verwerfen; das Feld gehört nicht zu den Nutzdaten
+    if (!klar || !this.folge.nimm(n.von, klar.zaehler)) { this.verworfen++; return; }
+    delete klar.zaehler;
     if (klar && klar.typ === 'stueck') {
       const p = pruefeNutz(klar);
       if (!p) { this.verworfen++; return; }

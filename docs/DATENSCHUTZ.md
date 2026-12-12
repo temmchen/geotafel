@@ -38,8 +38,8 @@ Vergleichszahl, die auf Tafel und Handy gleich sein muss, macht eine Verbindung 
   An einem fremden Display immer abmelden.
 - „Mit Handy anmelden“ schaltet eine fremde Tafel für diese Sitzung frei. Dazu müssen Vergleichszahl und Bestätigung am
   Handy stimmen. Auf der fremden Tafel bleibt danach nichts außer dem Sitzungstoken im Speicher.
-- Das Löschen des Kontos selbst geschieht beim Betreiber (Kontakt im Impressum der Seite). Ein eigener Weg in der App
-  ist vorgesehen, sobald der Server dafür einen Zugang anbietet.
+- Konto löschen: am angemeldeten Handy unter „Konto“ › „Konto löschen“. Der Server löscht dann sofort das Konto,
+  den Passkey (öffentlichen Schlüssel) und alle Sitzungen; auf dem Gerät werden alle Kontodaten entfernt.
 
 ## 4. Alles löschen
 
