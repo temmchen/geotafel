@@ -1,2 +1,2 @@
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';

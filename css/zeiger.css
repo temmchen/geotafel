@@ -1,0 +1,108 @@
+/* zeiger.css – Fenster des Zeiger-Werkzeugs: Eingabe, Maßstab und Darstellung, Vorlagen. */
+
+.gt-zd {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 16px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--flaeche);
+  color: var(--schrift);
+  border: var(--randbreite, 1px) solid var(--rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+  touch-action: manipulation;
+}
+.gt-zd[hidden] { display: none; }
+.gt-zd.blatt { border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
+.gt-zd-vorlagen { width: min(520px, calc(100vw - 16px)); }
+
+.gt-zd-kopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ziel);
+  margin: 0 -12px 8px;
+  padding: 0 4px 0 14px;
+  background: var(--flaeche-2);
+  border-bottom: 1px solid var(--rand);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.gt-zd-kopf h2 { flex: 1; margin: 0; font-size: 1.05em; font-weight: 600; }
+.gt-zd-unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.gt-zd button, .gt-zd input, .gt-zd select { font: inherit; color: var(--schrift); }
+.gt-zd button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gt-zd :focus-visible { outline: 3px solid var(--akzent); outline-offset: -2px; }
+.gt-zd button svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.gt-zd-zu {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: var(--ziel); min-height: var(--ziel);
+  border: 0; border-radius: var(--radius); background: transparent;
+}
+
+.gt-zd-inhalt { display: flex; flex-direction: column; gap: 8px; }
+.gt-zd-gruppe { display: flex; flex-direction: column; gap: 8px; }
+.gt-zd-gruppe[hidden], .gt-zd-hinweis[hidden], .gt-zd-ergebnis[hidden] { display: none; }
+
+.gt-zd-feld { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gt-zd-name { flex: 1 1 9em; min-width: 7em; color: var(--schrift-leise); }
+.gt-zd-zahl, .gt-zd-text, .gt-zd-wahl {
+  flex: 1 1 8em;
+  min-width: 0;
+  min-height: var(--ziel);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  background: var(--flaeche);
+  font-size: 16px !important;      /* iOS zoomt sonst */
+  -webkit-user-select: text;
+  user-select: text;
+}
+.gt-zd-zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.gt-zd-kurz { flex: 0 0 5.5em; }
+.gt-zd-einheit, .gt-zd-j { min-width: 2.5em; color: var(--schrift-leise); }
+.gt-zd-j { min-width: auto; font-style: normal; }
+
+.gt-zd-schalter { display: flex; align-items: center; gap: 10px; min-height: var(--ziel); cursor: pointer; }
+.gt-zd-schalter input { width: 24px; height: 24px; accent-color: var(--akzent); }
+
+.gt-zd-segment { flex: 1 1 14em; display: flex; border: 1px solid var(--rand); border-radius: 8px; overflow: hidden; }
+.gt-zd-seg { flex: 1; min-height: var(--ziel); border: 0; background: var(--flaeche-2); padding: 0 8px; }
+.gt-zd-seg[aria-checked="true"] { background: var(--akzent); color: var(--akzent-schrift) !important; font-weight: 600; }
+
+.gt-zd-satz { margin: 0; padding: 6px 10px 10px; border: 1px solid var(--rand); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+.gt-zd-satz legend { padding: 0 4px; font-weight: 600; }
+.gt-zd-zeilen { display: flex; flex-direction: column; gap: 6px; }
+.gt-zd-formzeile .gt-zd-wahl { flex: 1 1 6em; }
+
+.gt-zd-vorschau { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--flaeche-2); font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.gt-zd-hinweis { margin: 0; font-size: 0.9em; color: var(--schrift-leise); }
+.gt-zd-ergebnis { padding: 8px 12px; border-radius: 8px; background: var(--flaeche-2); }
+.gt-zd-ergebnis h3 { margin: 0 0 4px; font-size: 0.95em; }
+.gt-zd-ergebnis ul { margin: 0; padding-left: 1.1em; columns: 2 12em; font-variant-numeric: tabular-nums; }
+.gt-zd-meldung { margin: 0; min-height: 1.2em; font-size: 0.9em; color: var(--schrift-leise); }
+.gt-zd-meldung.fehler { color: var(--gefahr); }
+
+.gt-zd-fuss { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
+.gt-zd-aktion {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--ziel); padding: 0 16px;
+  border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche-2);
+}
+.gt-zd-ja { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift) !important; font-weight: 600; }
+.gt-zd-ja:disabled { opacity: 0.5; cursor: default; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .gt-zd:not([hidden]) { animation: gt-zd-auf 0.14s ease-out; }
+}
+@keyframes gt-zd-auf { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

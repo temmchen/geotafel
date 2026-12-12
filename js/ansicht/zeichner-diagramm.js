@@ -1,0 +1,592 @@
+// zeichner-diagramm.js – Darstellung des Typs Diagramm (Weltkoordinaten in mm, nur Pfad-, Text- und
+// Transformationsbefehle des Canvas – dieselbe Funktion zeichnet Bildschirm, Miniatur und PDF).
+// Achsen nach DIN 461: Pfeil am Achsenende, Formelzeichen kursiv, Einheit aufrecht, „u in V“ am Pfeil oder die
+// Einheit zwischen den beiden letzten Zahlen der Teilung. Kurven werden auf die Achsenfläche beschnitten.
+//   zeichneDiagramm(ctx, o, u)
+//   zeichneLaeufe(ctx, laeufe, x, y, groesse, ausrichtung, rand?) → Breite (mm); auch für die Ablesehilfe
+import { registriereZeichner } from './zeichner.js';
+import { tafel } from './stile.js';
+import { schreibeZeile, zeichneFormel } from './zeichner-text.js';
+import { zeichneSpitze } from './zeichner-pfeile.js';
+import { textBreite, zerlegeFormel, formelBreite, INDEX_FAKTOR } from '../kern/beschriftung.js';
+import { sprache, t } from '../i18n.js';
+import {
+  abbildung, teilungsTexte, teilstriche, achsenText, symbolLaeufe, kurven, quellenFarbe, quellenName, regression,
+  gleichungText, gueltig, automatischeMarken, massPfeile, hilfsPunkte, bezugsLinien, flaechenWert, impulsSpuren,
+  saeulen, kreisStuecke, zahlText, SCHRIFT, xArt,
+} from '../kern/diagramm.js';
+
+const PFEIL = 5;            // mm, Verlängerung der Achse über die Fläche hinaus
+const SPITZE = 2.6;         // mm
+const STRICH = 1.2;         // mm, Teilstrich
+const KURVE = 0.6;          // mm, Kurvenstärke
+const TITEL = 4.2;          // mm, Schrift der Achsenbeschriftung
+
+// MARK: Text
+
+/// Breite von Läufen [{ text, kursiv, lage }] in mm
+export function laeufeBreite(laeufe, groesse) {
+  let b = 0;
+  for (const l of laeufe) b += textBreite(l.text, l.lage === 'normal' ? groesse : groesse * INDEX_FAKTOR, false, l.kursiv);
+  return b;
+}
+
+/// schreibt Läufe; ausrichtung 'links' | 'mitte' | 'rechts', y = Mitte der Zeile; rand: Farbe eines Lichthofs
+export function zeichneLaeufe(ctx, laeufe, x, y, groesse, ausrichtung = 'links', rand = null) {
+  const b = laeufeBreite(laeufe, groesse);
+  let px = ausrichtung === 'mitte' ? x - b / 2 : ausrichtung === 'rechts' ? x - b : x;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for (const l of laeufe) {
+    const klein = l.lage !== 'normal';
+    const g = klein ? groesse * INDEX_FAKTOR : groesse;
+    const py = l.lage === 'tief' ? y + groesse * 0.3 : l.lage === 'hoch' ? y - groesse * 0.36 : y;
+    px += schreibeZeile(ctx, l.text, px, py, g, false, l.kursiv, rand);
+  }
+  return b;
+}
+
+/// schlichter, aufrechter Text
+function text(ctx, s, x, y, groesse, ausrichtung = 'mitte', rand = null) {
+  return zeichneLaeufe(ctx, [{ text: String(s), kursiv: false, lage: 'normal' }], x, y, groesse, ausrichtung, rand);
+}
+
+/// Text im einfachen Formelsatz (Variablen kursiv), linksbündig ab x
+function formelLinks(ctx, s, x, y, groesse, rand) {
+  const b = formelBreite(zerlegeFormel(s, { komma: sprache() !== 'en' }), groesse);
+  zeichneFormel(ctx, s, x + b / 2, y, groesse, { rand });
+  return b;
+}
+
+function linie(ctx, x0, y0, x1, y1) {
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+}
+
+// MARK: Zwischenspeicher der Markierungen (Kurvenanalyse nicht bei jedem Bild)
+
+const markenSpeicher = new Map();
+function markenVon(o) {
+  const auto = o.markierungen && o.markierungen.auto;
+  if (!auto || !(auto.max || auto.min || auto.null || auto.schnitt)) return [];
+  const schluessel = JSON.stringify([o.achsen, o.quellen, auto]);
+  let m = markenSpeicher.get(schluessel);
+  if (!m) {
+    m = automatischeMarken(o, auto);
+    if (markenSpeicher.size > 100) markenSpeicher.clear();
+    markenSpeicher.set(schluessel, m);
+  }
+  return m;
+}
+
+// MARK: Achsen und Gitter
+
+function zeichneGitter(ctx, ab, o, u) {
+  const ax = o.achsen.x, ay = o.achsen.y;
+  ctx.save();
+  ctx.strokeStyle = u.farbe('grau');
+  ctx.globalAlpha *= 0.45;
+  ctx.lineWidth = 0.15;
+  ctx.setLineDash([]);
+  for (const w of teilstriche(ax)) { const [x] = ab.zuMm(w, ay.von); linie(ctx, x, ab.y0, x, ab.y1); }
+  for (const w of teilstriche(ay)) { const [, y] = ab.zuMm(ax.von, w); linie(ctx, ab.x0, y, ab.x1, y); }
+  ctx.restore();
+}
+
+/// Achse mit Pfeil, Teilung und Beschriftung; seite: 'x' | 'y' | 'y2'
+function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
+  const sp = sprache();
+  const a = seite === 'x' ? o.achsen.x : seite === 'y2' ? o.achsen.y2 : o.achsen.y;
+  const texte = teilungsTexte(a, sp);
+  const at = achsenText(a, sp);
+  const zwischen = a.stil === 'zwischen' && at.einheit;
+  ctx.setLineDash([]);
+  if (seite === 'x') {
+    const y = ab.xAchseY;
+    linie(ctx, ab.x0, y, ab.x1 + PFEIL, y);
+    zeichneSpitze(ctx, ab.x1 + PFEIL, y, 0, SPITZE);
+    const unten = y + SCHRIFT * 0.95;
+    let letzte = [];
+    for (const { wert, text: s } of texte) {
+      const [x] = ab.zuMm(wert, 0);
+      linie(ctx, x, y - STRICH / 2, x, y + STRICH / 2);
+      if (!mitNull && wert === 0 && Math.abs(x - ab.yAchseX) < 0.01) continue;
+      text(ctx, s, x, unten, SCHRIFT, 'mitte', rand);
+      letzte.push(x);
+    }
+    letzte = letzte.slice(-2);
+    // Formelzeichen (und „in V“) über dem Pfeil, rechtsbündig an der Spitze
+    zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
+    if (zwischen && letzte.length === 2) text(ctx, at.einheit, (letzte[0] + letzte[1]) / 2, unten, SCHRIFT, 'mitte', rand);
+    return;
+  }
+  const rechts = seite === 'y2';
+  const x = rechts ? ab.x1 : ab.yAchseX;
+  linie(ctx, x, ab.y1, x, ab.y0 - PFEIL);
+  zeichneSpitze(ctx, x, ab.y0 - PFEIL, -Math.PI / 2, SPITZE);
+  let letzte = [];
+  for (const { wert, text: s } of texte) {
+    const [, y] = ab.zuMm(0, wert, seite === 'y2' ? 'y2' : 'y');
+    linie(ctx, x - STRICH / 2, y, x + STRICH / 2, y);
+    if (!mitNull && wert === 0 && !rechts && Math.abs(y - ab.xAchseY) < 0.01) continue;
+    if (rechts) text(ctx, s, x + STRICH, y, SCHRIFT, 'links', rand);
+    else text(ctx, s, x - STRICH, y, SCHRIFT, 'rechts', rand);
+    letzte.push(y);
+  }
+  letzte = letzte.slice(-2);
+  const ty = ab.y0 - PFEIL;
+  if (rechts) zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, x - 2, ty, TITEL, 'rechts', rand);
+  else zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, x + 2, ty, TITEL, 'links', rand);
+  if (zwischen && letzte.length === 2) {
+    const ym = (letzte[0] + letzte[1]) / 2;
+    if (rechts) text(ctx, at.einheit, x + STRICH, ym, SCHRIFT, 'links', rand);
+    else text(ctx, at.einheit, x - STRICH, ym, SCHRIFT, 'rechts', rand);
+  }
+}
+
+// MARK: Kurven
+
+function zeichneKurve(ctx, ab, f, achse, n) {
+  const ax = ab.ax;
+  const hoehe = ab.y1 - ab.y0;
+  ctx.beginPath();
+  let offen = false;
+  for (let i = 0; i <= n; i++) {
+    const tt = i / n;
+    const xw = ax.log ? Math.exp(Math.log(ax.von) + tt * (Math.log(ax.bis) - Math.log(ax.von))) : ax.von + tt * (ax.bis - ax.von);
+    const y = f(xw);
+    if (!Number.isFinite(y)) { offen = false; continue; }
+    const [mx, my] = ab.zuMm(xw, y, achse);
+    if (!Number.isFinite(my) || my < ab.y0 - 10 * hoehe || my > ab.y1 + 10 * hoehe) { offen = false; continue; }
+    if (offen) ctx.lineTo(mx, my); else { ctx.moveTo(mx, my); offen = true; }
+  }
+  ctx.stroke();
+}
+
+function zeichneWerte(ctx, ab, q, achse) {
+  const p = (q.punkte || []).filter((w) => Number.isFinite(w[0]) && Number.isFinite(w[1]));
+  const art = q.darstellung || 'punkte';
+  if (art === 'linie' || art === 'beides') {
+    const s = p.slice().sort((a, b) => a[0] - b[0]);
+    ctx.beginPath();
+    s.forEach((w, i) => { const [x, y] = ab.zuMm(w[0], w[1], achse); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  }
+  if (art === 'punkte' || art === 'beides') {
+    const r = 0.75;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 0.35;
+    for (const w of p) {
+      const [x, y] = ab.zuMm(w[0], w[1], achse);
+      // Kreuz (×) wie im Messprotokoll
+      linie(ctx, x - r, y - r, x + r, y + r);
+      linie(ctx, x - r, y + r, x + r, y - r);
+    }
+    ctx.restore();
+  }
+}
+
+// MARK: Markierungen
+
+const MARKE = { max: 'diagramm.marke.max', min: 'diagramm.marke.min', null: 'diagramm.marke.null', schnitt: 'diagramm.marke.schnitt' };
+
+function punktMarke(ctx, x, y, r = 0.9) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function zeichneMarken(ctx, ab, o, u, rand) {
+  const sp = sprache();
+  const zx = (v) => gueltig(v, 3, sp), zy = (v) => gueltig(v, 3, sp);
+  const marken = markenVon(o);
+  const zaehler = {};
+  for (const m of marken) {
+    const [x, y] = ab.zuMm(m.x, m.y, m.achse);
+    if (x < ab.x0 - 0.1 || x > ab.x1 + 0.1 || y < ab.y0 - 0.1 || y > ab.y1 + 0.1) continue;
+    ctx.fillStyle = u.farbe(quellenFarbe(o, m.quelle));
+    punktMarke(ctx, x, y);
+    zaehler[m.art] = (zaehler[m.art] || 0) + 1;
+    const s = `${t(MARKE[m.art])}(${zx(m.x)} | ${zy(m.y)})`;
+    const oben = m.art !== 'min';
+    text(ctx, s, x, y + (oben ? -3.2 : 3.2), SCHRIFT * 0.85, 'mitte', rand);
+  }
+  // Hilfspunkte mit Hilfslinien zu den Achsen
+  for (const p of hilfsPunkte(o)) {
+    const [x, y] = ab.zuMm(p.x, p.y, p.achse);
+    const farbe = p.quelle !== undefined ? u.farbe(quellenFarbe(o, p.quelle)) : u.farbe((o.stil && o.stil.farbe) || 'tinte');
+    if (p.hilfslinien) {
+      ctx.save();
+      ctx.strokeStyle = farbe;
+      ctx.lineWidth = 0.25;
+      ctx.setLineDash([1.2, 1]);
+      linie(ctx, x, y, x, ab.xAchseY);
+      linie(ctx, x, y, p.achse === 'y2' ? ab.x1 : ab.yAchseX, y);
+      ctx.restore();
+      ctx.fillStyle = farbe;
+      text(ctx, zx(p.x), x, ab.xAchseY + SCHRIFT * 0.95, SCHRIFT * 0.85, 'mitte', rand);
+      text(ctx, zy(p.y), (p.achse === 'y2' ? ab.x1 + 1.5 : ab.yAchseX - 1.5), y, SCHRIFT * 0.85, p.achse === 'y2' ? 'links' : 'rechts', rand);
+    }
+    ctx.fillStyle = farbe;
+    punktMarke(ctx, x, y, 1);
+    if (p.text) formelLinks(ctx, p.text, x + 1.6, y - 2.4, SCHRIFT, rand);
+  }
+}
+
+function zeichneBezugsLinien(ctx, ab, o, u, rand) {
+  for (const l of bezugsLinien(o)) {
+    const [, y] = ab.zuMm(ab.ax.von, l.y, l.achse);
+    if (y < ab.y0 || y > ab.y1) continue;
+    ctx.save();
+    ctx.strokeStyle = u.farbe(l.farbe);
+    ctx.lineWidth = 0.3;
+    ctx.setLineDash([2, 1.2]);
+    linie(ctx, ab.x0, y, ab.x1, y);
+    ctx.restore();
+    ctx.fillStyle = u.farbe(l.farbe);
+    if (l.text) formelLinks(ctx, l.text, ab.x1 - 1 - textBreite(l.text, SCHRIFT) * 1.1, y - 2.2, SCHRIFT, rand);
+  }
+}
+
+function zeichneMasse(ctx, ab, o, u, rand) {
+  const farbe = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+  for (const m of massPfeile(o, sprache())) {
+    let [x0, y0] = ab.zuMm(m.von[0], m.von[1], m.achse);
+    let [x1, y1] = ab.zuMm(m.bis[0], m.bis[1], m.achse);
+    if (Math.hypot(x1 - x0, y1 - y0) < 0.5) continue;
+    // φ/Δt: knapp unter der Nulllinie zwischen den Nulldurchgängen
+    const unter = m.art === 'phi';
+    if (unter) { y0 += 3; y1 += 3; }
+    ctx.save();
+    ctx.strokeStyle = farbe;
+    ctx.fillStyle = farbe;
+    ctx.lineWidth = 0.3;
+    ctx.setLineDash([]);
+    linie(ctx, x0, y0, x1, y1);
+    const w = Math.atan2(y1 - y0, x1 - x0);
+    zeichneSpitze(ctx, x1, y1, w, 2);
+    zeichneSpitze(ctx, x0, y0, w + Math.PI, 2);
+    // Maßhilfslinien bis zur x-Achse bei waagerechten Pfeilen
+    if (Math.abs(y1 - y0) < 0.01) {
+      ctx.lineWidth = 0.2;
+      ctx.setLineDash([0.8, 0.8]);
+      linie(ctx, x0, y0 - 1.5, x0, ab.xAchseY);
+      linie(ctx, x1, y1 - 1.5, x1, ab.xAchseY);
+    }
+    ctx.restore();
+    ctx.fillStyle = farbe;
+    const senkrecht = Math.abs(x1 - x0) < 0.01;
+    const kurz = Math.abs(x1 - x0) < 16;
+    m.text.forEach((zeile, i) => {
+      if (unter && kurz) formelLinks(ctx, zeile, Math.max(x0, x1) + 1.8, y0 + (i + 0.2) * SCHRIFT * 1.15, SCHRIFT, rand);
+      else if (unter) zeichneFormel(ctx, zeile, (x0 + x1) / 2, y0 + 2.6 + i * SCHRIFT * 1.15, SCHRIFT, { rand });
+      else if (senkrecht) formelLinks(ctx, zeile, x0 + 1.5, (y0 + y1) / 2 + (i - (m.text.length - 1) / 2) * SCHRIFT * 1.2, SCHRIFT, rand);
+      else zeichneFormel(ctx, zeile, (x0 + x1) / 2, y0 - 2.4 - (m.text.length - 1 - i) * SCHRIFT * 1.15, SCHRIFT, { rand });
+    });
+  }
+}
+
+function zeichneFlaechen(ctx, ab, o, u, rand) {
+  const liste = (o.markierungen && o.markierungen.flaechen) || [];
+  if (!liste.length) return;
+  const alle = kurven(o);
+  for (const fl of liste) {
+    const k = alle.find((x) => x.i === fl.quelle);
+    if (!k) continue;
+    const k2 = fl.quelle2 !== undefined ? alle.find((x) => x.i === fl.quelle2) : null;
+    const n = 120;
+    const oben = [], unten = [];
+    for (let i = 0; i <= n; i++) {
+      const xw = fl.von + (fl.bis - fl.von) * i / n;
+      const y = k.f(xw);
+      if (!Number.isFinite(y)) continue;
+      oben.push(ab.zuMm(xw, y, k.achse));
+      unten.push(ab.zuMm(xw, k2 ? k2.f(xw) : 0, k.achse));
+    }
+    if (oben.length < 2) continue;
+    const farbe = u.farbe(quellenFarbe(o, fl.quelle));
+    ctx.save();
+    ctx.beginPath();
+    oben.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    for (let i = unten.length - 1; i >= 0; i--) ctx.lineTo(unten[i][0], unten[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = farbe;
+    ctx.globalAlpha *= 0.14;
+    ctx.fill();
+    ctx.globalAlpha /= 0.14;
+    ctx.clip();
+    // Schraffur 45°
+    const xs = oben.map((p) => p[0]), ys = oben.concat(unten).map((p) => p[1]);
+    const gx0 = Math.min(...xs), gx1 = Math.max(...xs), gy0 = Math.min(...ys), gy1 = Math.max(...ys);
+    ctx.strokeStyle = farbe;
+    ctx.lineWidth = 0.22;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let d = gx0 - (gy1 - gy0); d <= gx1; d += 1.6) { ctx.moveTo(d, gy1); ctx.lineTo(d + (gy1 - gy0), gy0); }
+    ctx.stroke();
+    ctx.restore();
+    // Wert in die Mitte
+    const wert = flaechenWert(o, fl);
+    const s = `${fl.name || 'A'} = ${gueltig(wert, 3, sprache())}${fl.einheit ? ' ' + fl.einheit : ''}`;
+    const mx = (gx0 + gx1) / 2;
+    const my = (oben[Math.floor(oben.length / 2)][1] + unten[Math.floor(unten.length / 2)][1]) / 2;
+    ctx.fillStyle = farbe;
+    zeichneFormel(ctx, s, mx, my, SCHRIFT, { rand });
+  }
+}
+
+// MARK: Legende
+
+function zeichneLegende(ctx, ab, o, u, rand, eintraege) {
+  if (!eintraege.length) return;
+  const g = SCHRIFT;
+  const breite = Math.max(...eintraege.map((e) => formelBreite(zerlegeFormel(e.name, { komma: sprache() !== 'en' }), g))) + 9;
+  const hoehe = eintraege.length * g * 1.35 + 2;
+  const x = ab.x1 - breite - 1.5, y = ab.y0 + 1.5;
+  ctx.save();
+  ctx.fillStyle = tafel(u.tafel).grund;
+  ctx.globalAlpha *= 0.88;
+  ctx.fillRect(x, y, breite, hoehe);
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = u.farbe('grau');
+  ctx.lineWidth = 0.2;
+  ctx.setLineDash([]);
+  ctx.strokeRect(x, y, breite, hoehe);
+  ctx.restore();
+  eintraege.forEach((e, i) => {
+    const yy = y + 1 + g * 0.68 + i * g * 1.35;
+    ctx.save();
+    ctx.strokeStyle = e.farbe;
+    ctx.lineWidth = KURVE;
+    ctx.setLineDash(e.strich ? [1.6, 1] : []);
+    linie(ctx, x + 1.2, yy, x + 6.2, yy);
+    ctx.restore();
+    ctx.fillStyle = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+    formelLinks(ctx, e.name, x + 7.4, yy, g, null);
+  });
+}
+
+// MARK: Sonderformen
+
+function zeichneImpuls(ctx, ab, o, u, rand) {
+  const spuren = impulsSpuren(o);
+  const tinte = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+  const ax = o.achsen.x;
+  // Takt-Linien
+  if (o.gitter) {
+    ctx.save();
+    ctx.strokeStyle = u.farbe('grau');
+    ctx.globalAlpha *= 0.45;
+    ctx.lineWidth = 0.15;
+    ctx.setLineDash([0.8, 0.8]);
+    for (let i = Math.ceil(ax.von); i <= ax.bis; i++) { const x = ab.x0 + (i - ax.von) / ((ax.bis - ax.von) || 1) * (ab.x1 - ab.x0); linie(ctx, x, ab.y0, x, ab.y1); }
+    ctx.restore();
+  }
+  // Zeitachse unten mit Pfeil
+  ctx.strokeStyle = tinte;
+  ctx.fillStyle = tinte;
+  ctx.lineWidth = 0.35;
+  ctx.setLineDash([]);
+  linie(ctx, ab.x0, ab.y1, ab.x1 + PFEIL, ab.y1);
+  zeichneSpitze(ctx, ab.x1 + PFEIL, ab.y1, 0, SPITZE);
+  zeichneLaeufe(ctx, achsenText(ax, sprache()).ganz, ab.x1 + PFEIL, ab.y1 - TITEL * 0.85, TITEL, 'rechts', rand);
+  spuren.forEach((s, k) => {
+    const farbe = u.farbe(['blau', 'rot', 'gruen', 'orange', 'violett', 'tuerkis'][k % 6]);
+    ctx.fillStyle = tinte;
+    formelLinks(ctx, s.name, ab.x0 - 13.5, s.y0, SCHRIFT, rand);
+    text(ctx, '1', ab.x0 - 1.5, s.hoch, SCHRIFT * 0.75, 'rechts', rand);
+    text(ctx, '0', ab.x0 - 1.5, s.tief, SCHRIFT * 0.75, 'rechts', rand);
+    ctx.strokeStyle = farbe;
+    ctx.lineWidth = KURVE;
+    ctx.beginPath();
+    s.stufen.forEach(([x0, x1, w], i) => {
+      const y = w ? s.hoch : s.tief;
+      if (i === 0) ctx.moveTo(x0, y); else ctx.lineTo(x0, y);
+      ctx.lineTo(x1, y);
+    });
+    ctx.stroke();
+  });
+}
+
+function zeichneSaeulen(ctx, ab, o, u, rand) {
+  const tinte = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+  const sp = sprache();
+  const waag = o.art === 'balken';
+  if (o.gitter) {
+    ctx.save();
+    ctx.strokeStyle = u.farbe('grau');
+    ctx.globalAlpha *= 0.45;
+    ctx.lineWidth = 0.15;
+    for (const w of teilstriche(waag ? o.achsen.x : o.achsen.y)) {
+      if (waag) { const [x] = ab.zuMm(w, 0); linie(ctx, x, ab.y0, x, ab.y1); } else { const [, y] = ab.zuMm(0, w); linie(ctx, ab.x0, y, ab.x1, y); }
+    }
+    ctx.restore();
+  }
+  for (const s of saeulen(o)) {
+    const [x, y, b, h] = s.kasten;
+    ctx.save();
+    ctx.fillStyle = u.farbe(s.farbe);
+    ctx.globalAlpha *= 0.8;
+    ctx.fillRect(x, y, b, h);
+    ctx.restore();
+    ctx.fillStyle = tinte;
+    if (waag) {
+      text(ctx, gueltig(s.wert, 3, sp), s.mitte[0] + 1.2, s.mitte[1], SCHRIFT * 0.9, 'links', rand);
+      text(ctx, s.name, ab.x0 - 1.5, s.mitte[1], SCHRIFT, 'rechts', rand);
+    } else {
+      text(ctx, gueltig(s.wert, 3, sp), s.mitte[0], s.mitte[1] - 2.2, SCHRIFT * 0.9, 'mitte', rand);
+      text(ctx, s.name, s.mitte[0], ab.y1 + SCHRIFT * 0.95, SCHRIFT, 'mitte', rand);
+    }
+  }
+  // Wertachse mit Teilung und Beschriftung; Kategorienachse ohne Teilung
+  ctx.strokeStyle = tinte;
+  ctx.fillStyle = tinte;
+  ctx.lineWidth = 0.35;
+  ctx.setLineDash([]);
+  if (waag) {
+    linie(ctx, ab.x0, ab.y1, ab.x0, ab.y0);
+    zeichneAchse(ctx, { ...ab, xAchseY: ab.y1 }, o, u, 'x', rand, true);
+  } else {
+    linie(ctx, ab.x0, ab.y1, ab.x1, ab.y1);
+    zeichneAchse(ctx, { ...ab, yAchseX: ab.x0 }, o, u, 'y', rand, true);
+  }
+}
+
+function zeichneKreis(ctx, ab, o, u, rand) {
+  const k = kreisStuecke(o);
+  const tinte = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+  const grund = tafel(u.tafel).grund;
+  for (const s of k.stuecke) {
+    ctx.beginPath();
+    ctx.moveTo(k.m[0], k.m[1]);
+    ctx.arc(k.m[0], k.m[1], k.r, s.start, s.ende);
+    ctx.closePath();
+    ctx.save();
+    ctx.fillStyle = u.farbe(s.farbe);
+    ctx.globalAlpha *= 0.82;
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = grund;
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([]);
+    ctx.stroke();
+    const w = (s.start + s.ende) / 2;
+    ctx.fillStyle = tinte;
+    text(ctx, zahlText(s.anteil * 100, s.anteil < 0.1 ? 1 : 0, sprache()) + ' %', k.m[0] + Math.cos(w) * k.r * 0.62, k.m[1] + Math.sin(w) * k.r * 0.62, SCHRIFT, 'mitte', grund);
+  }
+  zeichneLegende(ctx, ab, o, u, rand, k.stuecke.map((s) => ({ name: s.name, farbe: u.farbe(s.farbe) })));
+}
+
+// MARK: Ganzes Diagramm
+
+export function zeichneDiagramm(ctx, o, u) {
+  if (!o.achsen || !o.achsen.x || !o.achsen.y) return;
+  const ab = abbildung(o);
+  const rand = tafel(u.tafel).grund;
+  const tinte = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (o.titel) { ctx.fillStyle = tinte; formelLinks(ctx, o.titel, o.x + 1, o.y + 3, TITEL, rand); }
+  if (o.art === 'saeulen' || o.art === 'balken') { zeichneSaeulen(ctx, ab, o, u, rand); return; }
+  if (o.art === 'kreis') { zeichneKreis(ctx, ab, o, u, rand); return; }
+  if ((o.quellen || []).some((q) => q.art === 'impuls')) { zeichneImpuls(ctx, ab, o, u, rand); return; }
+
+  if (o.gitter) zeichneGitter(ctx, ab, o, u);
+
+  // Kurven und Flächen, auf die Achsenfläche beschnitten
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ab.x0, ab.y0 - 0.5, ab.x1 - ab.x0, ab.y1 - ab.y0 + 1);
+  ctx.clip();
+  zeichneFlaechen(ctx, ab, o, u, rand);
+  zeichneBezugsLinien(ctx, ab, o, u, rand);
+  const n = Math.max(240, Math.min(1400, Math.round((ab.x1 - ab.x0) * 4)));
+  const legende = [];
+  const sp = sprache();
+  const ausgleichTexte = [];
+  (o.quellen || []).forEach((q, i) => {
+    const farbe = u.farbe(quellenFarbe(o, i));
+    const achse = q.achse === 'y2' && o.achsen.y2 ? 'y2' : 'y';
+    ctx.strokeStyle = farbe;
+    ctx.fillStyle = farbe;
+    ctx.lineWidth = KURVE;
+    ctx.setLineDash(q.strich ? [1.6, 1] : []);
+    if (q.art === 'werte') {
+      zeichneWerte(ctx, ab, q, achse);
+      if (q.ausgleich) {
+        const r = regression(q.punkte, q.ausgleich);
+        if (r) {
+          ctx.lineWidth = KURVE * 0.8;
+          zeichneKurve(ctx, ab, r.f, achse, n);
+          const ay = achse === 'y2' ? o.achsen.y2 : o.achsen.y;
+          ausgleichTexte.push({ farbe, text: gleichungText(r, ay.formel || 'y', o.achsen.x.formel || 'x', sp), r2: r.r2 });
+        }
+      }
+    } else {
+      const k = kurven(o).find((x) => x.i === i);
+      if (k) zeichneKurve(ctx, ab, k.f, achse, n);
+    }
+    if (q.art !== 'impuls') legende.push({ name: quellenName(q, i), farbe, strich: !!q.strich, quelle: i });
+  });
+  ctx.restore();
+
+  // Achsen
+  ctx.strokeStyle = tinte;
+  ctx.fillStyle = tinte;
+  ctx.lineWidth = 0.35;
+  const enthaeltNull = (a) => !a.log && Math.min(a.von, a.bis) <= 0 && Math.max(a.von, a.bis) >= 0;
+  const vier = enthaeltNull(o.achsen.x) && enthaeltNull(o.achsen.y) && (ab.yAchseX > ab.x0 + 0.01 || ab.xAchseY < ab.y1 - 0.01);
+  zeichneAchse(ctx, ab, o, u, 'x', rand, !vier);
+  ctx.strokeStyle = tinte;
+  ctx.fillStyle = tinte;
+  zeichneAchse(ctx, ab, o, u, 'y', rand, !vier);
+  if (vier) text(ctx, '0', ab.yAchseX - STRICH, ab.xAchseY + SCHRIFT * 0.95, SCHRIFT, 'rechts', rand);
+  if (o.achsen.y2) { ctx.strokeStyle = tinte; ctx.fillStyle = tinte; zeichneAchse(ctx, ab, o, u, 'y2', rand, true); }
+
+  zeichneMasse(ctx, ab, o, u, rand);
+  zeichneMarken(ctx, ab, o, u, rand);
+
+  // Gleichungen der Ausgleichskurven links oben in der Fläche
+  ausgleichTexte.forEach((a, i) => {
+    ctx.fillStyle = a.farbe;
+    const y = ab.y0 + 3 + i * SCHRIFT * 2.6;
+    formelLinks(ctx, a.text, ab.x0 + 2, y, SCHRIFT, rand);
+    formelLinks(ctx, 'R^2 = ' + zahlText(a.r2, 4, sp), ab.x0 + 2, y + SCHRIFT * 1.2, SCHRIFT, rand);
+  });
+
+  // Legende oder Namen an den Kurven
+  const art = o.legende || 'aus';
+  if (art === 'kasten') zeichneLegende(ctx, ab, o, u, rand, legende);
+  else if (art === 'kurven') {
+    for (const e of legende) {
+      const k = kurven(o).find((x) => x.i === e.quelle);
+      if (!k) continue;
+      const xw = o.achsen.x.von + (o.achsen.x.bis - o.achsen.x.von) * 0.92;
+      const yw = k.f(xw);
+      if (!Number.isFinite(yw)) continue;
+      const [x, y] = ab.zuMm(xw, yw, k.achse);
+      if (y < ab.y0 || y > ab.y1) continue;
+      ctx.fillStyle = e.farbe;
+      formelLinks(ctx, e.name, x, y - 2.6, SCHRIFT, rand);
+    }
+  }
+}
+
+/// Text einer Ablesung „x = 90° · y = 325 V“ (für die Ablesehilfe)
+export function ableseText(o, a) {
+  const sp = sprache();
+  const ax = o.achsen.x, ay = a.achse === 'y2' ? o.achsen.y2 : o.achsen.y;
+  const xa = xArt(ax);
+  const ex = ax.einheit ? (xa.art === 'grad' ? '°' : ' ' + ax.einheit) : '';
+  const ey = ay.einheit ? ' ' + ay.einheit : '';
+  return {
+    x: [...symbolLaeufe(ax.formel || 'x'), { text: ' = ' + gueltig(a.x, 4, sp) + ex, kursiv: false, lage: 'normal' }],
+    y: [...symbolLaeufe(ay.formel || 'y'), { text: ' = ' + gueltig(a.y, 4, sp) + ey, kursiv: false, lage: 'normal' }],
+  };
+}
+
+registriereZeichner('diagramm', zeichneDiagramm);

@@ -4,9 +4,9 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
 
 👉 **https://temmchen.github.io/geotafel/**
 
-> Im Aufbau (Version 0.4.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
+> Im Aufbau (Version 0.5.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
 
-## Was die Tafel kann (0.4.0)
+## Was die Tafel kann (0.5.0)
 
 - **Tafel und Seiten:** unendliche Zeichenfläche, verschieben und zoomen (zwei Finger, Mausrad, Knöpfe),
   „Einpassen“; Seitenleiste mit Miniaturen, neue Seite, duplizieren, umsortieren, Papierkorb.
@@ -21,7 +21,7 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
   Deutsch, Français, English; offline nutzbar und installierbar.
 
 **Tastenkürzel:** P Stift, M Textmarker, E Radierer, V Auswahl, H Hand, Leertaste + Ziehen verschiebt,
-L Strecke, K Kreis, W Winkel, T Text, F Formel, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
+L Strecke, K Kreis, W Winkel, T Text, F Formel, A Vektor, Z Zeiger, D Diagramm, O Drehzeiger, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
 + / − zoomen, 0 einpassen, 1 auf 100 %.
 
 **Adresse mit Zusätzen:** `?lang=fr` (Sprache), `?beamer=1` (Beamer-Modus), `?einfach=1` (einfache Ansicht).
@@ -42,7 +42,12 @@ L Strecke, K Kreis, W Winkel, T Text, F Formel, G Geodreieck, R Lineal, C Zirkel
   Eigenschaften mit exakten Werten, Füllung, Schraffur, Deckkraft, Pfeilspitzen.
 - **Bilder und Export:** Bilder einfügen und zuschneiden; PNG, PDF aller Seiten, Druckansicht A4.
 
-Als Nächstes: Vektoren, Zeigerdiagramme mit rotierendem Zeiger und Liniendiagramm (0.5.0).
+- **Vektoren:** Rasterfang, Kopf-an-Fuß, Summe, Vielfaches, Skalarprodukt, Kräfte; parallel verschieben, auf Wunsch verknüpft.
+- **Zeiger:** Eingabe mit Einheit, Vorlagen (RLC, Leistungsdreieck, Kompensation, Drehstrom), rotierender Zeiger mit
+  Liniendiagramm.
+- **Diagramme:** Achsen nach DIN 461, Messwerte aus Tabelle oder CSV mit Ausgleichskurve, Kennlinien, Impulsdiagramm.
+
+Als Nächstes: Handy koppeln per QR-Code (0.6.0).
 
 ## Für den USB-Stick
 

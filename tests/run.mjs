@@ -29,6 +29,14 @@ const files = [
   './transformation.test.mjs', // Drehen, Skalieren, Gruppen
   './pdf.test.mjs',        // eigener PDF-Schreiber
   './bild.test.mjs',       // Bilder und Bildablage
+  './vektor.test.mjs',     // Vektoren
+  './verknuepfung.test.mjs', // verknüpfte Repräsentanten
+  './komplex.test.mjs',    // komplexe Zahlen
+  './zeiger.test.mjs',     // Zeiger und Vorlagen
+  './sprachen-zeiger.test.mjs',
+  './ausdruck.test.mjs',   // Funktionsterme
+  './diagramm.test.mjs',   // Diagramme, Regression, CSV
+  './rotation.test.mjs',   // rotierender Zeiger
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

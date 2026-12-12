@@ -158,6 +158,23 @@ Richtung (dx, dy) hat den Winkel `atan2(−dy, dx)`). Längen auf der Tafel in m
   massstab?: { mm, wert, einheit } (Kräfte: 10 mm ≙ 10 N), verknuepft?: <Kennung der Gruppe verknüpfter
   Repräsentanten>, stil }`. Alle Repräsentanten mit gleichem `verknuepft` haben dieselben Komponenten
   (bis − von); wer einen ändert, ändert alle in EINER Operation (Gruppe).
+  Umgesetzt (F7): Typ in `modell/typen-vektor.js`, Zeichner `ansicht/zeichner-vektor.js`, Rechenkern
+  `kern/vektor.js`, Werkzeug `werkzeuge/vektor.js` (Taste A), Fenster „Vektoren“ `panels/vektor.js` (Ereignis
+  `vektor-fenster`, ohne Daten umschalten, `{ offen: true | false }`), Texte `sprachen/vektor.js`, Stil `css/vektor.css`.
+  Zusätzliche Felder: `spitze?: 'pfeil' | 'offen' | 'gross'`, `hilfe?: true` (Hilfsvektor einer Operation, blass).
+  `name` steht ohne Pfeil im Modell („a“, „AB“, „F_1“, „a+b“); jede Buchstabenfolge bekommt beim Zeichnen ihren Pfeil.
+  Die Rastereinheit steckt im Maßstab: auf Karo- und Punktpapier bekommt ein neuer Vektor
+  `massstab: { mm: 5, wert: 1, einheit: '' }`, ohne `massstab` gilt 10 mm ≙ 1; Komponenten zur Anzeige sind
+  `(bis − von) · wert / mm` mit y nach oben.
+- Verknüpfte Repräsentanten (`kern/verknuepfung.js`, typunabhängig, rein): Ein Typ meldet mit
+  `registriereVerknuepfbar(typ, { komponenten(o) → Zahlen, mitKomponenten(o, k) → Felder })`, was seine
+  Komponenten sind (Vektor: `[dx, dy]` = bis − von in mm, Ort = `von`; Zeiger: `[betrag, winkel]`, Ort = `ursprung`;
+  beide sind schon angemeldet). `verknuepfteOps(k | seite, objekt, neueKomponenten, felder?)` liefert die Gruppe, die
+  objekt (plus `felder`, z. B. einen verschobenen Fuß) und alle Partner gleichen Typs und gleicher `verknuepft`-
+  Kennung auf dieselben Komponenten setzt – EIN Rückgängig-Schritt. `ergaenzeVerknuepfung(seite, op)` ist als
+  Vorstufe gedacht (in die Vorstufe von app.js einhängen): sie ergänzt fremde Änderungen (Drehen/Skalieren mit der
+  Auswahl, Eigenschaften-Fenster) um die Partner. Weiter: `partner`, `gruppeVon`, `neueVerknuepfung`,
+  `komponentenVon`, `gleicheKomponenten`. Verschieben ändert keine Komponenten und betrifft nur das eine Objekt.
 - `zeiger { ursprung: [x, y], betrag, winkel, groesse: 'spannung' | 'strom' | 'impedanz' | 'leistung' | 'leitwert'
   | 'sonst', name, einheit, komplex?: true (unterstrichen), wert: 'effektiv' | 'scheitel', massstab: <Name>,
   verknuepft?, stil }` – `betrag` in der Einheit der Größe (V, A, Ω …), NICHT in mm; die Länge auf der Tafel ist
@@ -169,3 +186,7 @@ Richtung (dx, dy) hat den Winkel `atan2(−dy, dx)`). Längen auf der Tafel in m
   | { art: 'kennlinie', vorlage, … } | { art: 'impuls', signale: [{ name, werte: [0|1] }] } ],
   markierungen?, legende?, stil }` – Koordinaten der Quellen in Achseneinheiten; der Zeichner rechnet in mm um.
   Der rotierende Zeiger fügt sein Standbild als `zeiger`-Objekte plus ein `diagramm` mit `sinus`-Quellen ein.
+
+Erweiterungen des Diagramm-Vertrags (Umsetzung P4): `achsen.y2` (zweite y-Achse), `quelle.achse`, `art`/`daten`
+(Säulen, Kreis), `legende`, `achse.stil`; `markierungen: { auto, punkte, masse, flaechen, linien }` – Einzelheiten im
+Kopf von js/kern/diagramm.js. Ergebnisblöcke der Zeiger-Vorlagen sind Objekte vom Typ `zeigertext`.

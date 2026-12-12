@@ -3,6 +3,7 @@
 // Ein- und ausblenden über das Ereignis 'seitenleiste'; am schmalen Bildschirm liegt die Leiste über der Tafel.
 // Das Dokument wird ausschließlich über k.fuehreAus geändert.
 import { mitNachschlag } from '../modell/typen-mass.js';
+import { mitMassstaeben } from '../modell/typen-zeiger.js';
 import { symbol } from '../oberflaeche/symbole.js';
 import { meldung, frage } from '../oberflaeche/meldung.js';
 import { zeichneSeite } from '../ansicht/zeichner.js';
@@ -240,7 +241,7 @@ function male(id, e) {
   const ctx = e.canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const a = ausschnitt(s);
-  mitNachschlag(s.objekte, () => zeichneSeite(ctx, s, b, h, { palette: k.einstellungen.palette, ...(a ? { ausschnitt: a } : {}) }));
+  mitMassstaeben(s.massstaebe, () => mitNachschlag(s.objekte, () => zeichneSeite(ctx, s, b, h, { palette: k.einstellungen.palette, ...(a ? { ausschnitt: a } : {}) })));
 }
 
 /// zeichnet veraltete Miniaturen, höchstens vier je Bild, damit die Tafel flüssig bleibt

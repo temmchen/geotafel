@@ -9,6 +9,7 @@
 //   bereichAnsicht(k), bereichSeite(seite, rand), bereichAuswahl(k, rand) → { bereich, massstab, objekte? }
 //   pngErzeugen(k, { art: 'ansicht' | 'seite' | 'auswahl', faktor, papier, raster }) → Promise<{ blob, breite, hoehe }>
 import { zeichneRaster } from '../ansicht/raster.js';
+import { mitMassstaeben } from '../modell/typen-zeiger.js';
 import { tafel } from '../ansicht/stile.js';
 import { zeichneObjekte, umgebung, seitenAusschnitt } from '../ansicht/zeichner.js';
 import { gesamtGrenzen } from '../modell/objekte.js';
@@ -44,7 +45,7 @@ export function zeichneBereich(ctx, seite, opt) {
   ctx.setTransform(f * m, 0, 0, f * m, vx - x0 * f * m, vy - y0 * f * m);
   const u = umgebung(seite.tafel, opt.palette, m, [x0, y0, x1, y1], true);
   const liste = opt.objekte || seite.objekte;
-  mitNachschlag(seite.objekte, () => zeichneObjekte(ctx, liste, u));
+  mitMassstaeben(seite.massstaebe, () => mitNachschlag(seite.objekte, () => zeichneObjekte(ctx, liste, u)));
   ctx.restore();
 }
 
@@ -57,7 +58,7 @@ export function bereichAnsicht(k) {
 
 /// Grenzen aller Objekte der Seite mit Rand (leere Seite: der Ausschnitt der Miniatur)
 export function inhaltsGrenzen(seite, rand = RAND) {
-  const g = gesamtGrenzen(seite.objekte.filter((o) => !o.versteckt));
+  const g = mitMassstaeben(seite.massstaebe, () => gesamtGrenzen(seite.objekte.filter((o) => !o.versteckt)));
   if (!g) return seitenAusschnitt(seite);
   return [g[0] - rand, g[1] - rand, g[2] + rand, g[3] + rand];
 }

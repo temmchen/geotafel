@@ -1,0 +1,21 @@
+/* vektor.css – Fenster „Vektoren“ (js/panels/vektor.js). Baut auf eigenschaften.css und panels.css auf (.eig-…,
+   .knopf, .segment); Farben nur über die Variablen aus themen.css. */
+
+.vektor-fenster .vektor-reihe { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.vektor-fenster .vektor-reihe .knopf { flex: 1 1 auto; }
+.vektor-fenster .vektor-schalter[aria-pressed="true"] {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: var(--akzent-schrift);
+  font-weight: 600;
+}
+.vektor-fenster .vektor-schalter[aria-pressed="true"]:focus-visible { outline-color: var(--schrift); }
+.vektor-fenster .vektor-hinweis { margin: 4px 0 6px; color: var(--schrift-leise); line-height: 1.35; }
+.vektor-fenster .vektor-wert {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--schrift);
+}
+.vektor-fenster .vektor-regler { flex: 1 1 8em; min-height: var(--ziel); accent-color: var(--akzent); }
+.vektor-fenster .eig-werte { flex-wrap: wrap; align-items: center; }

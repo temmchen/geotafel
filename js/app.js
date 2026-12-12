@@ -22,6 +22,7 @@ import './ansicht/zeichner-mass.js';
 import './werkzeuge/hilfen.js';
 import './werkzeuge/masse.js';
 import { setzeVorstufe } from './zustand.js';
+import { freieFlaeche } from './instrumente/platte.js';
 import { Kamera, PX_PRO_MM } from './ansicht/kamera.js';
 import { TAFEL_NAMEN } from './ansicht/stile.js';
 import { PAPIERE } from './ansicht/raster.js';
@@ -56,6 +57,15 @@ import { einrichten as koppelnEinrichten } from './panels/koppeln.js';
 import { einrichten as tafelnEinrichten } from './panels/tafeln.js';
 import { einrichten as dateiEinrichten } from './panels/datei.js';
 import { einrichten as exportEinrichten } from './panels/export.js';
+import './werkzeuge/vektor.js';
+import { einrichten as vektorEinrichten } from './panels/vektor.js';
+import { ergaenzeVerknuepfung } from './kern/verknuepfung.js';
+import './modell/typen-zeiger.js';
+import './ansicht/zeichner-zeiger.js';
+import { einrichten as zeigerEinrichten } from './werkzeuge/zeiger.js';
+import './modell/typen-diagramm.js';
+import './ansicht/zeichner-diagramm.js';
+import { einrichten as diagrammEinrichten } from './werkzeuge/diagramm.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
@@ -115,7 +125,8 @@ export const k = {
   ansicht: {
     einpassen() {
       const g = gesamtGrenzen(aktuelleSeite().objekte);
-      if (g) kamera.einpassen(g, zeichner.breite, zeichner.hoehe, 48);
+      // in den Teil der Tafel, den keine Leiste verdeckt
+      if (g) kamera.einpassenIn(g, freieFlaeche(k), 48);
       else kamera.setze({ x: -12, y: -12, z: 1 });
     },
     hundert() { kamera.zoomeAuf(1, zeichner.breite / 2, zeichner.hoehe / 2); },
@@ -224,6 +235,7 @@ setzeNachschlag((id) => aktuelleSeite().objekte.find((o) => o.id === id) || null
 // wird ein bemaßtes Objekt gelöscht, bleibt das Maß mit seinem letzten Stand als freies Maß stehen
 setzeVorstufe((op) => {
   const seite = aktuelleSeite();
+  op = ergaenzeVerknuepfung(seite, op);   // verknüpfte Repräsentanten (Vektoren, Zeiger) ändern sich mit
   const ids = [];
   const sammle = (o) => {
     if (o.art === 'gruppe') o.ops.forEach(sammle);
@@ -256,6 +268,9 @@ try {
 tafelnEinrichten(k);
 dateiEinrichten(k);
 exportEinrichten(k);
+vektorEinrichten(k);
+zeigerEinrichten(k);
+diagrammEinrichten(k);
 aktualisierungEinrichten(k);
 
 window.geotafelBereit = true;

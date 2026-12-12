@@ -1,0 +1,90 @@
+/* diagramm.css – Einstellungsfenster der Diagramme und Fenster „Rotierender Zeiger“. */
+
+.gt-dg { display: flex; flex-direction: column; gap: 2px; }
+.gt-dg-zeile { gap: 8px; }
+.gt-dg-zeile > .einst-beschriftung { flex: 0 1 auto; min-width: 4.5em; }
+.gt-dg-reihe { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.gt-dg-reihe > .gt-dg-zeile { flex: 1 1 140px; }
+.gt-dg-unter { margin: 10px 0 2px; font-weight: 600; }
+.gt-dg-feld {
+  flex: 1 1 5em;
+  min-width: 0;
+  width: 6em;
+  min-height: calc(var(--ziel) * 0.82);
+  padding: 0 10px;
+  border: 1px solid var(--rand);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--flaeche);
+  color: var(--schrift);
+  font: inherit;
+}
+.gt-dg-feld.breit { flex: 3 1 12em; }
+.gt-dg-feld.klein { flex: 0 1 3.5em; width: 3.5em; }
+.gt-dg-feld:focus-visible, .gt-dg-tabelle:focus-visible { outline: 3px solid var(--akzent); outline-offset: 1px; }
+.gt-dg-feld.fehler { border-color: var(--gefahr); box-shadow: inset 0 0 0 1px var(--gefahr); }
+.gt-dg-segment { flex: 1 1 auto; }
+.gt-dg-segment .segment-knopf { padding: 0 8px; }
+.gt-dg-tabelle {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 7em;
+  padding: 8px 10px;
+  border: 1px solid var(--rand);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--flaeche);
+  color: var(--schrift);
+  font: 0.92em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  resize: vertical;
+  tab-size: 12;
+}
+.gt-dg-karte {
+  margin: 8px 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--flaeche-2);
+}
+.gt-dg-kartenkopf { display: flex; align-items: center; gap: 8px; min-height: var(--ziel); }
+.gt-dg-kartentitel { flex: 1 1 auto; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-dg-weg { min-width: var(--ziel); font-size: 1.2em; }
+.gt-dg-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.gt-dg-meldung { min-height: 1.2em; color: var(--gefahr); font-size: 0.88em; }
+.gt-dg-info { color: var(--schrift-leise); }
+.gt-dg-gleichung { font-style: italic; margin: 4px 0; min-height: 1.2em; }
+.gt-dg-fuss { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 4px; }
+
+/* Rotierender Zeiger */
+.gt-rot { display: flex; flex-direction: column; gap: 6px; }
+.gt-rot-bild {
+  position: relative;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.gt-rot-canvas { display: block; width: 100%; height: clamp(190px, 42vw, 330px); touch-action: none; }
+.gt-rot-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gt-rot-spiel { min-width: 8em; }
+.gt-rot-winkel { margin-left: auto; color: var(--schrift-leise); font-variant-numeric: tabular-nums; }
+.gt-rot-tempo { flex: 1 1 8em; min-width: 6em; accent-color: var(--akzent); min-height: var(--ziel); }
+.gt-rot-wert { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.gt-rot-liste { display: flex; flex-direction: column; gap: 4px; }
+.gt-rot-kopf, .gt-rot-zeiger {
+  display: grid;
+  grid-template-columns: var(--ziel) minmax(3em, 1fr) minmax(4em, 1.2fr) 0 minmax(3.5em, 1fr) 3.5em var(--ziel);
+  align-items: center;
+  gap: 6px;
+}
+.gt-rot-kopf { color: var(--schrift-leise); font-size: 0.82em; }
+.gt-rot-kopf span:first-child { grid-column: 2; }
+.gt-rot-kopf span:nth-child(3) { grid-column: 5; }
+.gt-rot-zeiger .gt-dg-feld { width: auto; }
+.gt-rot-farbe {
+  width: calc(var(--ziel) * 0.7);
+  height: calc(var(--ziel) * 0.7);
+  justify-self: center;
+  border: 2px solid var(--rand);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.gt-rot-farbe:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.gt-rot-anzeigen { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }

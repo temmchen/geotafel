@@ -4,6 +4,7 @@
 // Die Wahl wird in localStorage ('geotafel.export') gemerkt. Heruntergeladen wird über einen Link mit Blob (geht
 // auch in der Stick-Fassung unter file://); in Edge und Chrome wahlweise über die Dateiauswahl.
 import { registriereAktion, aktion } from '../werkzeuge/register.js';
+import { mitMassstaeben } from '../modell/typen-zeiger.js';
 import { registriereSymbol } from '../oberflaeche/symbole.js';
 import { fenster } from '../oberflaeche/fenster.js';
 import { meldung } from '../oberflaeche/meldung.js';
@@ -274,7 +275,7 @@ export function einrichten(kontext) {
       const m = Math.min(B / w, H / h);
       const vx = (B - w * m) / 2 * dpr, vy = (H - h * m) / 2 * dpr;
       if (!papier) zeichneSchach(ctx, vx, vy, w * m * dpr, h * m * dpr);
-      mitNachschlag(seite.objekte, () => zeichneBereich(ctx, seite, { bereich: b.bereich, massstab: m, faktor: dpr, versatz: [vx, vy], papier, raster, objekte: b.objekte, palette }));
+      mitMassstaeben(seite.massstaebe, () => mitNachschlag(seite.objekte, () => zeichneBereich(ctx, seite, { bereich: b.bereich, massstab: m, faktor: dpr, versatz: [vx, vy], papier, raster, objekte: b.objekte, palette })));
       const px = Math.round(w * b.massstab * Math.min(wahl.faktor, 8192 / Math.max(w * b.massstab, h * b.massstab)));
       const py = Math.round(h * b.massstab * Math.min(wahl.faktor, 8192 / Math.max(w * b.massstab, h * b.massstab)));
       masse.textContent = k.t('export.pixel', px, py);
@@ -298,9 +299,9 @@ export function einrichten(kontext) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const [fx, fy] = lage.flaeche;
     const m = lage.k * s;     // Bildschirmpixel je mm
-    mitNachschlag(seite.objekte, () => zeichneBereich(ctx, seite, {
+    mitMassstaeben(seite.massstaebe, () => mitNachschlag(seite.objekte, () => zeichneBereich(ctx, seite, {
       bereich: lage.bereich, massstab: m, faktor: dpr, versatz: [(ox + fx * s) * dpr, (oy + fy * s) * dpr], papier, raster, palette,
-    }));
+    })));
     if (lage.nummer) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#777';

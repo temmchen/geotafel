@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.5.0 – 12.12.2026
+
+- Vektoren: ziehen mit Rasterfang und Kopf-an-Fuß, Namen a⃗, b⃗ …, Spaltenvektor, Betrag, Winkel, Komponenten;
+  Summe (auch animiert und als Parallelogramm), Differenz, Gegenvektor, Vielfaches, Linearkombination,
+  Winkel, Skalarprodukt, Normalenvektor; Kräfte mit Maßstab und schiefer Ebene.
+- Parallel verschieben von Vektoren und Zeigern, auf Wunsch verknüpft: Ändert man einen Repräsentanten,
+  ändern sich alle in einem Schritt.
+- Zeiger mit Eingabe (Betrag/Winkel oder Re/Im, Dezimalkomma), Maßstab je Größe mit Legende, Bezugszeiger,
+  Phasenwinkel, Addition; Vorlagen für R, L, C, RL/RC/RLC in Reihe und parallel, Dreiecke, Kompensation, Drehstrom.
+- Rotierender Zeiger mit gekoppeltem Liniendiagramm (ωt oder ms), Summenkurve, Standbild auf die Tafel.
+- Diagramme mit Achsen nach DIN 461: Sinusgrößen, Funktionen, Wertetabellen und CSV mit Ausgleichskurve und R²,
+  Kennlinien, Impulsdiagramm, Säulen und Kreis; Markierungen, Maßpfeile, Ablesehilfe.
+- „Einpassen“ berücksichtigt die Leisten am Rand.
+
 ## 0.4.0 – 12.12.2026
 
 - Text direkt auf der Tafel (Größe, fett, kursiv, Farbe); Beschriftungen hängen am Objekt und wandern mit.

@@ -13,5 +13,8 @@ import datei from './datei.js';
 import formel from './formel.js';
 import beschriften from './beschriften.js';
 import exportTexte from './export.js';
+import vektor from './vektor.js';
+import zeiger from './zeiger.js';
+import diagramm from './diagramm.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm];

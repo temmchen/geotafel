@@ -67,6 +67,18 @@ export class Kamera {
     this._geaendert();
   }
 
+  /// wie einpassen, aber in den Bildschirmausschnitt f = [x0, y0, x1, y1] (CSS-Pixel), z. B. den von Leisten freien Teil
+  einpassenIn(g, f, rand = 32) {
+    const fb = f[2] - f[0], fh = f[3] - f[1];
+    const b = Math.max(1, g[2] - g[0]), h = Math.max(1, g[3] - g[1]);
+    const z = Math.min((fb - 2 * rand) / (b * this.pxProMm), (fh - 2 * rand) / (h * this.pxProMm));
+    this.z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    const m = this.massstab;
+    this.x = g[0] - f[0] / m - (fb / m - b) / 2;
+    this.y = g[1] - f[1] / m - (fh / m - h) / 2;
+    this._geaendert();
+  }
+
   /// sichtbarer Weltbereich [x0, y0, x1, y1]
   sicht(breite, hoehe) {
     const m = this.massstab;

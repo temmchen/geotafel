@@ -225,6 +225,7 @@ function beimEinfuegen(e) {
   const warteteSchon = !!wartetAufEinfuegen;
   clearTimeout(wartetAufEinfuegen);
   wartetAufEinfuegen = 0;
+  if (e.defaultPrevented) return;     // schon übernommen (z. B. Messwerte in ein gewähltes Diagramm)
   if (bilder.length) {
     e.preventDefault();
     fuegeDateienEin(k, bilder);
