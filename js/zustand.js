@@ -141,7 +141,13 @@ function nachOperation(op, umkehr, quelle) {
 
 /// führt eine Operation aus (mit Verlauf) – der einzige Weg, das Dokument zu ändern
 /// kette: gleiche Kennung bei aufeinanderfolgenden Aufrufen = ein gemeinsamer Rückgängig-Schritt
+let vorstufe = null;
+/// meldet eine Vorstufe an: fn(op) → op; sie darf eine Operation vor dem Ausführen ergänzen (z. B. Maße lösen,
+/// deren Bezugsobjekt gelöscht wird)
+export function setzeVorstufe(fn) { vorstufe = fn; }
+
 export function fuehreAus(op, kette = null) {
+  if (vorstufe) op = vorstufe(op);
   const umkehr = zustand.verlauf.ausfuehren(op, kette);
   nachOperation(op, umkehr, 'lokal');
   return umkehr;

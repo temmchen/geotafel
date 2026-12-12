@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.0 – 12.12.2026
+
+- Konstruktionswerkzeuge: Punkt, Strecke, Gerade, Halbgerade, Vieleck, Kreis, Kreisbogen, Ellipse, Rechteck, Winkel.
+- Fang an Punkten, Endpunkten, Schnittpunkten, Mittelpunkten, Linien und am Raster; Live-Maße.
+- Geodreieck, Lineal, Winkelmesser und Zirkel; Stift und Strecke zeichnen exakt an Instrumentkanten.
+- Bemaßung (wandert mit) und Konstruktionshilfen; Hilfslinien ein- und ausblenden.
+- Einstellungen: Millimeter-Fang, Drehrasten, Größe des Geodreiecks.
+
 ## 0.2.0 – 12.12.2026
 
 - Unendliche Tafel mit Seiten, neun Papierarten, fünf Tafelfarben und Vorlagen.

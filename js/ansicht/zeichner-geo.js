@@ -195,6 +195,7 @@ export function zeichneWinkel(ctx, o, u) {
     ctx.arc(px, py, Math.max(0.55, r * 0.07), 0, Math.PI * 2);
     ctx.fill();
   }
+  if (o.ohneText) return;
   // Beschriftung auf der Winkelhalbierenden außerhalb des Bogens
   const text = winkelText(o);
   schrift(ctx, TEXT_GROESSE);

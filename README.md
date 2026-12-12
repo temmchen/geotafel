@@ -4,9 +4,9 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
 
 👉 **https://temmchen.github.io/geotafel/**
 
-> Im Aufbau (Version 0.2.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
+> Im Aufbau (Version 0.3.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
 
-## Was die Tafel kann (0.2.0)
+## Was die Tafel kann (0.3.0)
 
 - **Tafel und Seiten:** unendliche Zeichenfläche, verschieben und zoomen (zwei Finger, Mausrad, Knöpfe),
   „Einpassen“; Seitenleiste mit Miniaturen, neue Seite, duplizieren, umsortieren, Papierkorb.
@@ -21,12 +21,22 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
   Deutsch, Français, English; offline nutzbar und installierbar.
 
 **Tastenkürzel:** P Stift, M Textmarker, E Radierer, V Auswahl, H Hand, Leertaste + Ziehen verschiebt,
-Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
+L Strecke, K Kreis, W Winkel, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
 + / − zoomen, 0 einpassen, 1 auf 100 %.
 
 **Adresse mit Zusätzen:** `?lang=fr` (Sprache), `?beamer=1` (Beamer-Modus), `?einfach=1` (einfache Ansicht).
 
-Als Nächstes: Konstruieren mit Fang, Geodreieck, Zirkel, Lineal und Winkelmesser (0.3.0).
+- **Konstruieren:** Punkt, Strecke, Gerade, Halbgerade, Vieleck, Kreis (auch durch drei Punkte), Kreisbogen,
+  Ellipse, Rechteck, Winkel – alles mit Fang an Punkten, Endpunkten, Schnittpunkten, Mittelpunkten und am Raster,
+  mit Live-Maß in cm und Grad.
+- **Geodreieck** wie auf Papier: mm-Skala, doppelte Winkelskala, Parallelen; verschieben, drehen (rastet bei 15°),
+  an Linien anschmiegen, Linien an der Kante ziehen (auf den Millimeter), Winkel antragen, Senkrechte, Parallele.
+- **Lineal** (verlängerbar bis 1 m), **Winkelmesser** (Halb- und Vollkreis), **Zirkel** (einstechen, Radius abgreifen
+  oder eintippen, Bogen oder Kreis ziehen).
+- **Bemaßung** von Längen, Radien, Durchmessern und Winkeln, die beim Verschieben mitwandert; Konstruktionshilfen
+  Mittelpunkt, Lot, Parallele, Mittelsenkrechte, Winkelhalbierende, Tangente; Hilfslinien ein- und ausblenden.
+
+Als Nächstes: Text, Formeln, Bilder und Formen (0.4.0).
 
 ## Technik
 

@@ -53,6 +53,16 @@ tastendruck?, mitte? })`, Zustand über `k.instrumente.zustand(id)` / `k.instrum
 `zuWelt(z, lx, ly)` / `zuLokal(z, x, y)`. Werkzeuge mit `kantenfang: true` fragen `k.kante(e)` und zeichnen dann
 entlang der Kante (Muster: `werkzeuge/stift.js`).
 
+Bemaßung (`modell/typen-mass.js`): Typ `mass { art, an?, an2?, punkte, versatz, einheit, stellen }`. Ein Maß mit
+`an` berechnet seine Lage bei jedem Zeichnen aus dem Bezugsobjekt; dafür setzt app.js `setzeNachschlag(fn)`,
+Miniaturen fremder Seiten zeichnen in `mitNachschlag(objekte, fn)`. Wird ein Bezugsobjekt gelöscht, hängt eine
+Vorstufe (`setzeVorstufe` in zustand.js) `loesenOps` vor die Operation: das Maß bleibt als freies Maß stehen.
+
+Flache Instrumente (Geodreieck, Lineal, Winkelmesser) teilen sich die Bedienung in `instrumente/platte.js`
+(verschieben, Drehgriff, Plakette mit Eingabe, Knopfleiste, Sperren, Anschmiegen); die reinen Rechnungen stehen in
+`kern/instrument-geometrie.js`, die des Zirkels in `kern/zirkel.js`. Ein Tipp auf einen Instrument-Griff erreicht
+das Werkzeug darunter nicht.
+
 Neuer Objekttyp = zwei Anmeldungen:
 
 - `registriereTyp(typ, { grenzen(o), treffer(o, x, y, tol), verschoben(o, dx, dy) })` in `js/modell/` (rein);

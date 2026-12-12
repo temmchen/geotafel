@@ -116,6 +116,8 @@ export function einrichten(k) {
     for (const id of Object.keys(roh)) if (instrumente.has(id)) zustaende[id] = roh[id];
   } catch (e) { /* unlesbar → leer */ }
   reihenfolge = Object.keys(zustaende).filter((id) => zustaende[id].sichtbar);
+  // Größe, Rasten und Thema ändern das Aussehen der Instrumente
+  k.an('einstellungen', () => k.plane('aktiv'));
 
   k.instrumente = {
     zustand: instrumentZustand,

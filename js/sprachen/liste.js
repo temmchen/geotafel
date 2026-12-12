@@ -5,5 +5,10 @@ import oberflaeche from './oberflaeche.js';
 import panels from './panels.js';
 import speicher from './speicher.js';
 import auswahl from './auswahl.js';
+import zirkel from './zirkel.js';
+import konstruieren from './konstruieren.js';
+import masse from './masse.js';
+import instrumente from './instrumente.js';
+import datei from './datei.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei];

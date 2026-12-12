@@ -10,6 +10,18 @@ import './modell/typen-geo.js';
 import './ansicht/zeichner-geo.js';
 import { einrichten as fangEinrichten } from './eingabe/fangen.js';
 import { einrichten as instrumenteEinrichten } from './instrumente/basis.js';
+import './instrumente/geodreieck.js';
+import './instrumente/lineal.js';
+import './instrumente/winkelmesser.js';
+import './instrumente/zirkel.js';
+import './werkzeuge/strecke.js';
+import './werkzeuge/kreis.js';
+import './werkzeuge/winkel.js';
+import { setzeNachschlag, loesenOps } from './modell/typen-mass.js';
+import './ansicht/zeichner-mass.js';
+import './werkzeuge/hilfen.js';
+import './werkzeuge/masse.js';
+import { setzeVorstufe } from './zustand.js';
 import { Kamera, PX_PRO_MM } from './ansicht/kamera.js';
 import { TAFEL_NAMEN } from './ansicht/stile.js';
 import { PAPIERE } from './ansicht/raster.js';
@@ -33,6 +45,7 @@ import { einrichten as einstellungenEinrichten } from './panels/einstellungen.js
 import { einrichten as hilfeEinrichten } from './panels/hilfe.js';
 import { einrichten as koppelnEinrichten } from './panels/koppeln.js';
 import { einrichten as tafelnEinrichten } from './panels/tafeln.js';
+import { einrichten as dateiEinrichten } from './panels/datei.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
@@ -197,6 +210,20 @@ ladeAusschnitt();
 
 // MARK: Oberfläche und Speicher
 
+setzeNachschlag((id) => aktuelleSeite().objekte.find((o) => o.id === id) || null);
+// wird ein bemaßtes Objekt gelöscht, bleibt das Maß mit seinem letzten Stand als freies Maß stehen
+setzeVorstufe((op) => {
+  const seite = aktuelleSeite();
+  const ids = [];
+  const sammle = (o) => {
+    if (o.art === 'gruppe') o.ops.forEach(sammle);
+    else if (o.art === 'entfernen' && o.seite === seite.id) ids.push(o.id);
+  };
+  sammle(op);
+  if (!ids.length) return op;
+  const vor = loesenOps(seite, ids);
+  return vor.length ? { art: 'gruppe', ops: [...vor, op] } : op;
+});
 fangEinrichten(k);
 instrumenteEinrichten(k);
 themaEinrichten(k);
@@ -214,6 +241,7 @@ try {
   console.error(e);
 }
 tafelnEinrichten(k);
+dateiEinrichten(k);
 aktualisierungEinrichten(k);
 
 window.geotafelBereit = true;

@@ -5,7 +5,8 @@
 // zusammen (die größte zuerst, die Gruppe des aktiven Werkzeugs zuletzt) und zeigen dann das zuletzt benutzte
 // Werkzeug und daneben einen Aufklapper mit allen Einträgen der Gruppe; reicht es immer noch nicht, scrollt sie.
 // Ereignis 'leiste' (ohne Daten): Zustände der Aktionsknöpfe neu lesen (z. B. Instrument ein- oder ausgeblendet).
-import { alleWerkzeuge, alleAktionen, GRUPPEN } from '../werkzeuge/register.js';
+import { alleWerkzeuge, alleAktionen, aktion, GRUPPEN } from '../werkzeuge/register.js';
+import { istStick } from '../kern/umgebung.js';
 import { neueSeite } from '../modell/dokument.js';
 import { symbol } from './symbole.js';
 import { sichtbaresThema } from './thema.js';
@@ -473,7 +474,7 @@ function dauerleiste(k) {
   teil('dunkel', 3, 'mond', () => waehleThema('dunkel'), gThema);
 
   if (kannVollbild) teil('vollbild', 3, 'vollbild', vollbild);
-  teil('koppeln', 3, 'handy', () => k.melde('koppeln'));
+  if (!istStick()) teil('koppeln', 3, 'handy', () => k.melde('koppeln'));
   teil('hilfe', 2, 'hilfe', () => k.melde('hilfe'));
   const menueKnopf = teil('menue', 1, 'menue', menue);
   menueKnopf.setAttribute('aria-haspopup', 'true');
@@ -489,6 +490,7 @@ function dauerleiste(k) {
         liste.appendChild(b);
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
+      for (const id of ['dateiSichern', 'dateiOeffnen']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));
       // seltene Knöpfe, die auf schmalen Bildschirmen nicht in die Leiste passen
@@ -500,7 +502,7 @@ function dauerleiste(k) {
       punkt('sonne', k.t('ui.hell'), () => waehleThema('hell'), 'gt-nur-schmal-3', th === 'hell');
       punkt('mond', k.t('ui.dunkel'), () => waehleThema('dunkel'), 'gt-nur-schmal-3', th === 'dunkel');
       if (kannVollbild) punkt(istVollbild() ? 'vollbildAus' : 'vollbild', k.t(istVollbild() ? 'ui.vollbildAus' : 'ui.vollbild'), vollbild, 'gt-nur-schmal-3');
-      punkt('handy', k.t('ui.koppeln'), () => k.melde('koppeln'), 'gt-nur-schmal-3');
+      if (!istStick()) punkt('handy', k.t('ui.koppeln'), () => k.melde('koppeln'), 'gt-nur-schmal-3');
       pop.appendChild(liste);
     });
   }
@@ -519,7 +521,7 @@ function dauerleiste(k) {
     setzeText(teile.zoomRein, t('ui.zoomRein'));
     setzeText(teile.einpassen, t('ui.einpassen'));
     if (teile.vollbild) setzeText(teile.vollbild, istVollbild() ? t('ui.vollbildAus') : t('ui.vollbild'));
-    setzeText(teile.koppeln, t('ui.koppeln'));
+    if (teile.koppeln) setzeText(teile.koppeln, t('ui.koppeln'));
     setzeText(teile.hilfe, t('ui.hilfe'));
     setzeText(teile.menue, t('ui.menue'));
     zustaende();

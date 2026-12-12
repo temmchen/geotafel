@@ -18,6 +18,11 @@ const files = [
   './schnitt.test.mjs',    // Schnittpunkte
   './fang.test.mjs',       // Fang (Magnet)
   './typen-geo.test.mjs',  // Punkt, Gerade, Kreis, Bogen, Winkel …
+  './zirkel.test.mjs',     // Zirkel: Bogen aus der Drehung
+  './konstruktion.test.mjs', // Rechnungen der Konstruktionswerkzeuge
+  './mass.test.mjs',       // Bemaßung
+  './hilfskonstruktion.test.mjs', // Lot, Parallele, Tangente …
+  './instrument-geometrie.test.mjs', // Geodreieck, Lineal, Winkelmesser
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

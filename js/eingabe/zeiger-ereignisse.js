@@ -216,7 +216,8 @@ export class Eingabe {
       } else if (w) {
         if (abgebrochen) { if (w.abbruch) w.abbruch(k.kontext); } else if (w.ende) w.ende(e, k.kontext);
       }
-      if (!abgebrochen && !z.bewegt && e.t - z.t0 < LANG_MS) this.tipp(e, w);
+      // ein Tipp auf einen Griff gehört dem Griff: weder Werkzeug-Tipp noch Doppeltipp
+      if (!abgebrochen && !z.bewegt && e.t - z.t0 < LANG_MS && this.modus !== 'griff') this.tipp(e, w);
     } else if (pe.pointerId === this.haupt && this.modus === 'schieben' && !z.bewegt && !abgebrochen) {
       this.tipp(e, null);
     }

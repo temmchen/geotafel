@@ -1,0 +1,72 @@
+GEOTAFEL – Stick-Fassung
+========================
+
+DEUTSCH
+
+Starten
+  Doppelklick auf „Geotafel.html“. Die Tafel öffnet sich im Browser.
+  Kein Internet, keine Anmeldung, keine Installation nötig.
+  Am besten mit Edge oder Chrome (Windows) bzw. Chrome oder Safari (Mac).
+  Firefox geht auch; dort wird beim Sichern heruntergeladen (siehe unten).
+
+Tafeln auf dem Stick sichern
+  Die Tafel speichert automatisch im Browser DIESES Rechners. Schul-PCs
+  löschen das oft beim Abmelden. Darum zum Mitnehmen:
+  Menü › „Tafel als Datei sichern …“ und die Datei (.geotafel) direkt
+  auf dem Stick ablegen, z. B. neben Geotafel.html.
+  - Edge/Chrome: Datei einmal wählen – danach wird jede Änderung von
+    selbst in dieselbe Datei gesichert. Oben in der Ecke steht dann
+    „gesichert in … · Uhrzeit“. Den Stick erst abziehen, wenn dort die
+    aktuelle Uhrzeit steht.
+  - Firefox/Safari: Die Datei wird heruntergeladen. Danach aus dem
+    Download-Ordner auf den Stick ziehen – oder im Browser einstellen,
+    dass er jedes Mal fragt, wo gespeichert werden soll.
+    Nach Änderungen erneut sichern.
+
+Tafel wieder öffnen
+  Geotafel.html starten, Menü › „Tafel-Datei öffnen …“ und die
+  .geotafel-Datei vom Stick wählen. Sie erscheint unter „Meine Tafeln“.
+
+Datenschutz
+  Nichts geht ins Internet. Die Tafeln bleiben auf diesem Rechner und
+  in den Dateien, die Sie selbst sichern.
+
+Nicht auf dem Stick: Handy koppeln und automatische Aktualisierung.
+Dafür die Internet-Fassung öffnen: https://temmchen.github.io/geotafel/
+
+
+FRANÇAIS
+
+Démarrer
+  Double-cliquer sur « Geotafel.html ». Le tableau s’ouvre dans le
+  navigateur. Ni Internet, ni connexion, ni installation.
+  De préférence avec Edge ou Chrome (Windows), Chrome ou Safari (Mac).
+  Firefox fonctionne aussi ; l’enregistrement s’y fait par
+  téléchargement (voir ci-dessous).
+
+Enregistrer les tableaux sur la clé
+  Le tableau s’enregistre automatiquement dans le navigateur de CET
+  ordinateur. Les PC de l’école l’effacent souvent à la déconnexion.
+  Pour l’emporter : Menu › « Enregistrer le tableau dans un fichier … »
+  et placer le fichier (.geotafel) directement sur la clé, par exemple
+  à côté de Geotafel.html.
+  - Edge/Chrome : choisir le fichier une fois – ensuite chaque
+    modification y est enregistrée automatiquement. Dans le coin
+    s’affiche « enregistré dans … · heure ». Ne retirer la clé que
+    lorsque l’heure actuelle y figure.
+  - Firefox/Safari : le fichier est téléchargé. Le glisser ensuite du
+    dossier de téléchargement sur la clé – ou régler le navigateur pour
+    qu’il demande à chaque fois où enregistrer.
+    Après des modifications, enregistrer à nouveau.
+
+Rouvrir un tableau
+  Lancer Geotafel.html, Menu › « Ouvrir un fichier de tableau … » et
+  choisir le fichier .geotafel sur la clé. Il apparaît dans
+  « Mes tableaux ».
+
+Protection des données
+  Rien n’est envoyé sur Internet. Les tableaux restent sur cet
+  ordinateur et dans les fichiers que vous enregistrez vous-même.
+
+Pas sur la clé : coupler le téléphone et mise à jour automatique.
+Pour cela, ouvrir la version Internet : https://temmchen.github.io/geotafel/

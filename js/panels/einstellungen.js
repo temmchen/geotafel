@@ -116,6 +116,11 @@ export function einrichten(k) {
     return g;
   }
 
+  /// Segmentwahl für eine Einstellung; Texte unter prefix + Wert
+  function wahl(name, werte, prefix) {
+    return segment(werte.map((w) => ({ wert: w, text: prefix + w })), () => wert(name), (w) => setze(name, w));
+  }
+
   function schalter(name) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -161,11 +166,6 @@ export function einrichten(k) {
 
   {
     const s = abschnitt('einst.abschnitt.darstellung');
-    const wahl = (name, werte, prefix) => segment(
-      werte.map((w) => ({ wert: w, text: prefix + w })),
-      () => wert(name),
-      (w) => setze(name, w),
-    );
     zeile(s, 'einst.thema', wahl('thema', ['system', 'hell', 'dunkel'], 'einst.thema.'), null, true);
     zeile(s, 'einst.leiste', wahl('leiste', ['oben', 'unten', 'links', 'rechts'], 'einst.leiste.'), null, true);
     zeile(s, 'einst.ansicht', segment(
@@ -187,6 +187,9 @@ export function einrichten(k) {
     zeile(s, 'einst.fangRadius', regler('fangRadius', 6, 30, 1, (v) => zahl(v, 0) + ' px'));
     zeile(s, 'einst.rasterFang', schalter('rasterFang'));
     zeile(s, 'einst.winkelFang', schalter('winkelFang'));
+    zeile(s, 'instrumente.einstellung.mmFang', schalter('mmFang'));
+    zeile(s, 'instrumente.einstellung.drehRasten', schalter('drehRasten'));
+    zeile(s, 'instrumente.einstellung.groesse', wahl('instrumentGroesse', ['normal', 'gross'], 'instrumente.einstellung.'), null, true);
   }
 
   // MARK: Neue Seiten

@@ -118,9 +118,10 @@ test('Seite löschen mit Rückfrage, Rückgängig und Papierkorb', async ({ page
   await L.getByRole('button', { name: 'Seite löschen' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click();
   expect(await seiten(page)).toHaveLength(1);
-  // Rückgängig über die Dauerleiste
   await schliesseFallsBlatt(page);
-  await knopf(page, 'Rückgängig').click();
+  // Rückgängig über die Dauerleiste; am schmalen Bildschirm steht es nur in der Werkzeugleiste
+  const dauer = page.getByRole('toolbar', { name: 'Tafel' }).getByRole('button', { name: 'Rückgängig', exact: true });
+  await ((await dauer.isVisible()) ? dauer : knopf(page, 'Rückgängig')).click();
   expect(await seiten(page)).toHaveLength(2);
   expect(await zustand(page, (m) => JSON.stringify(m.zustand.dok.seiten[1]))).toBe(vorher);
   // nochmals löschen und aus dem Papierkorb zurückholen

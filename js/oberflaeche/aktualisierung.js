@@ -2,11 +2,14 @@
 // Muster aus eigener App temmchen/fx991 (js/app.js, Service-Worker-Anmeldung, MIT), angepasst: die laufende
 // Seite wird nie neu geladen; die neue Version gilt ab dem nächsten Öffnen.
 // Entwicklung: auf localhost mit ?sw=0 ohne Service Worker (ein vorhandener wird abgemeldet).
+// Stick-Fassung (file://): kein Service Worker, keine Hinweise auf neue Versionen.
 import { meldung } from './meldung.js';
+import { istStick } from '../kern/umgebung.js';
 
 const PRUEFABSTAND = 30 * 60 * 1000;   // höchstens alle 30 min beim Zurückkehren nach einer neuen Version sehen
 
 export function einrichten(k) {
+  if (istStick()) return;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
   const sw = navigator.serviceWorker;

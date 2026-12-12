@@ -3,6 +3,7 @@
 import { fenster } from '../oberflaeche/fenster.js';
 import { symbol } from '../oberflaeche/symbole.js';
 import { uebersetze } from '../i18n.js';
+import { istStick } from '../kern/umgebung.js';
 
 export function einrichten(k) {
   const inhalt = document.createElement('div');
@@ -10,8 +11,8 @@ export function einrichten(k) {
   inhalt.innerHTML =
     '<div class="koppeln-kopf"><span class="koppeln-symbol" aria-hidden="true">' + symbol('handy') + '</span>' +
     '<h3 class="einst-ueberschrift" data-t="koppeln.nicht"></h3></div>' +
-    '<p class="einst-text" data-t="koppeln.text"></p>' +
-    '<p class="einst-text" data-t="koppeln.folgt"></p>' +
+    (istStick() ? '<p class="einst-text" data-t="datei.stick.nichtVerfuegbar"></p>'
+      : '<p class="einst-text" data-t="koppeln.text"></p><p class="einst-text" data-t="koppeln.folgt"></p>') +
     '<div class="dialog-knoepfe"><button type="button" class="knopf haupt">' + symbol('haken') +
     '<span data-t="ui.ok"></span></button></div>';
 
