@@ -155,6 +155,23 @@ run('Verlauf: *-Stapel in zeitlicher Reihenfolge', () => {
   check(dok.seiten[0].objekte.length === 2, 'Wiederholen: dann Schritt 3');
 });
 
+run('Verlauf: Stapel gelöschter Seiten werden aufgeräumt, wiederherstellbare bleiben', () => {
+  const dok = neuesDokument();
+  const v = new Verlauf(dok);
+  // 400 Seiten anlegen, beschriften und wieder entfernen: es bleiben nur die Stapel, die die letzten 200 Schritte der Seitenliste wiederherstellen
+  for (let i = 0; i < 400; i++) {
+    const q = neueSeite();
+    v.ausfuehren({ art: 'seite_neu', seiteObj: q });
+    v.ausfuehren({ art: 'hinzufuegen', seite: q.id, objekt: strich('s' + i) });
+    v.ausfuehren({ art: 'seite_entfernen', id: q.id });
+  }
+  check(v.stapel.size < 150, 'Stapel gelöschter Seiten aufgeräumt (begrenzt durch die 200 Schritte der Seitenliste, nicht 400 (' + v.stapel.size + ')');
+  // die zuletzt entfernte Seite ist über die Seitenliste weiter wiederherstellbar, samt ihrem Strich
+  v.rueckgaengig(dok.seiten[0].id);
+  check(dok.seiten.length === 2 && dok.seiten[1].objekte.length === 1, 'jüngste entfernte Seite wieder da');
+  check(v.kannRueck(dok.seiten[1].id), 'ihr Verlauf ist erhalten');
+});
+
 run('Verlauf: Kette', () => {
   const dok = neuesDokument();
   const s = dok.seiten[0].id;

@@ -8,6 +8,23 @@ export class Verlauf {
     this.tiefe = Math.max(200, tiefe);
     this.stapel = new Map();   // Seite → { rueck: [], vor: [] }
     this.nr = 0;
+    this.raeumeAb = 32;        // ab so vielen Stapeln wird aufgeräumt (wächst mit, wenn nichts zu räumen war)
+  }
+
+  /// Verwirft die Stapel von Seiten, die niemand mehr erreicht: nicht mehr im Dokument, nicht im Papierkorb und von
+  /// keinem Schritt der Seitenliste ('*') wiederherstellbar. Sonst wüchse der Speicher in einer langen Stunde mit
+  /// jeder angelegten und wieder gelöschten Seite.
+  _raeume() {
+    const lebt = new Set(this.dok.seiten.map((q) => q.id));
+    for (const e of (this.dok.papierkorb || [])) lebt.add(e.seite.id);
+    const sammle = (op) => {
+      if (op.art === 'gruppe') op.ops.forEach(sammle);
+      else if (op.art === 'seite_neu') lebt.add(op.seiteObj.id);
+    };
+    const alle = this.stapel.get('*');
+    if (alle) for (const e of alle.rueck.concat(alle.vor)) sammle(e.op);
+    for (const id of [...this.stapel.keys()]) if (id !== '*' && !lebt.has(id)) this.stapel.delete(id);
+    this.raeumeAb = this.stapel.size + 16;
   }
 
   _stapel(seite) {
@@ -31,6 +48,7 @@ export class Verlauf {
     s.rueck.push({ nr: ++this.nr, op: umkehr, kette });
     if (s.rueck.length > this.tiefe) s.rueck.shift();
     s.vor.length = 0;
+    if (this.stapel.size > this.raeumeAb) this._raeume();
     return umkehr;
   }
 

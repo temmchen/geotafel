@@ -203,7 +203,7 @@
   transform: translateY(-50%);
   border-radius: 999px;
   background: var(--flaeche-2);
-  border: 2px solid var(--rand);
+  border: 2px solid var(--rand-feld);
   box-sizing: border-box;
   transition: background 0.15s, border-color 0.15s;
 }

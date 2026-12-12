@@ -1,5 +1,6 @@
 // meldung.js – kurze Einblendungen am Rand und Rückfragen als modaler Dialog.
-// meldung(text, { dauer = 3500, aktion?: { text, fn } }) → { schliessen() }
+// meldung(text, { dauer = 3500, aktion?: { text, fn }, art?: 'fehler' }) → { schliessen() }
+//   Fehler (art 'fehler') werden als role=alert dringlich vorgelesen, alles andere höflich über den Statusbereich.
 // frage({ titel, text, ja, nein?, gefaehrlich? }) → Promise<boolean>   (Esc oder Tipp daneben = nein)
 import { t } from '../i18n.js';
 import { symbol } from './symbole.js';
@@ -23,9 +24,10 @@ function stapel() {
   return stapelEl;
 }
 
-export function meldung(text, { dauer = 3500, aktion = null } = {}) {
+export function meldung(text, { dauer = 3500, aktion = null, art = '' } = {}) {
   const el = document.createElement('div');
   el.className = 'meldung';
+  if (art === 'fehler') el.setAttribute('role', 'alert');
   const txt = document.createElement('span');
   txt.className = 'meldung-text';
   txt.textContent = text;

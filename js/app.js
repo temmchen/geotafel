@@ -293,4 +293,6 @@ kopplungEinrichten(k);
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);
 
+// Startzeit (ms seit Beginn des Ladens) bis zur ersten bedienbaren Tafel – für die Leistungsmessung (tests/browser/leistung.spec.js)
+window.__bereitMs = Math.round(performance.now());
 window.geotafelBereit = true;

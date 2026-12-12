@@ -28,10 +28,30 @@ export function stapel(k) {
   return s;
 }
 
+/// Pfeiltasten (und Pos1/Ende) springen von Knopf zu Knopf der Leiste; Tab bleibt unverändert. Eingabefelder und
+/// Regler behalten ihre Pfeile; die Tafel bekommt die Taste nicht (sonst würde die Auswahl verschoben).
+function pfeilnavigation(el, e) {
+  const schritt = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: 'anfang', End: 'ende' }[e.key];
+  if (schritt === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const b = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!b || !el.contains(b)) return;
+  const liste = Array.from(el.querySelectorAll('button')).filter((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  const i = liste.indexOf(b);
+  if (i < 0) return;
+  let n = i + (typeof schritt === 'number' ? schritt : 0);
+  if (schritt === 'anfang') n = 0;
+  else if (schritt === 'ende') n = liste.length - 1;
+  n = Math.max(0, Math.min(liste.length - 1, n));
+  e.preventDefault();
+  e.stopPropagation();
+  if (n !== i) liste[n].focus();
+}
+
 /// Leisten schirmen ihre Ereignisse von der Tafel ab (Leertaste schiebt sonst die Tafel, langes Drücken öffnet Menüs)
 export function abschirmen(el) {
   el.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+    pfeilnavigation(el, e);
   });
   el.addEventListener('keyup', (e) => { if (e.code === 'Space') e.stopPropagation(); });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -120,6 +140,8 @@ export function aufklapper(k, anker, titel, inhalt) {
   function schliessen() {
     if (!offen || offen.pop !== pop) return;
     offen = null;
+    // der Fokus kehrt zum Auslöser zurück (sonst fällt er mit dem Knopf im Aufklapper ins Leere)
+    if (pop.contains(document.activeElement) && anker.isConnected) { try { anker.focus({ preventScroll: true }); } catch (e) { anker.focus(); } }
     pop.remove();
     anker.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', draussen, true);

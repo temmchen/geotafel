@@ -100,7 +100,7 @@
   width: 5.2em;
   min-height: calc(var(--ziel) * 0.85);
   padding: 0 8px;
-  border: var(--randbreite) solid var(--rand);
+  border: var(--randbreite) solid var(--rand-feld);
   border-radius: calc(var(--radius) * 0.66);
   background: var(--flaeche);
   color: var(--schrift);

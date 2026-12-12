@@ -157,7 +157,7 @@ test('Zeigen: Hand, Pfeil und Kreis verblassen und werden nicht gespeichert', as
   expect(fehler).toEqual([]);
 });
 
-test('Spotlight: Taste J, verschieben, Größe, Rechteck; nicht gespeichert, nicht im Export', async ({ page }, info) => {
+test('Spotlight: Taste S, verschieben, Größe, Rechteck; nicht gespeichert, nicht im Export', async ({ page }, info) => {
   const fehler = sammleFehler(page);
   await start(page);
   const [cx, cy] = await inhalt(page);
@@ -165,7 +165,7 @@ test('Spotlight: Taste J, verschieben, Größe, Rechteck; nicht gespeichert, nic
   const png0 = await pngSumme(page);
   const spot = () => page.evaluate(async () => (await window.__imp('js/werkzeuge/spotlight.js')).spotZustand());
 
-  await taste(page, 'j');
+  await taste(page, 's');
   expect(await werkzeugId(page)).toBe('spotlight');
   await warte(page, 100);
   const s0 = await spot();
@@ -192,7 +192,7 @@ test('Spotlight: Taste J, verschieben, Größe, Rechteck; nicht gespeichert, nic
   // Rechteck
   await zustand(page, (m) => m.setzeStil('spotlight', { form: 'rechteck' }));
   await page.evaluate(() => window.__k.setzeWerkzeug('stift'));
-  await taste(page, 'j');
+  await taste(page, 's');
   await warte(page, 100);
   const s3 = await spot();
   expect(s3.form).toBe('rechteck');

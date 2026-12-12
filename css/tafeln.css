@@ -40,7 +40,7 @@ button.tafeln-oeffnen { cursor: pointer; }
 .tafeln-umbenennen { flex: 1 1 auto; display: flex; gap: 4px; align-items: center; min-width: 0; }
 .tafeln-feld {
   flex: 1 1 auto; min-width: 0; min-height: var(--ziel); padding: 0 10px; box-sizing: border-box;
-  border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche-2); color: var(--schrift);
+  border: 1px solid var(--rand-feld); border-radius: var(--radius); background: var(--flaeche-2); color: var(--schrift);
   font: inherit; -webkit-user-select: text; user-select: text;
 }
 

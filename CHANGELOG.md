@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.0.0 – 12.12.2026
+
+- Barrierefreiheit: gut sichtbarer Fokusrahmen in beiden Themen, kräftigere Ränder der Eingabefelder, Pfeiltasten
+  in den Leisten, Fokus kehrt nach Esc zurück, Fehlermeldungen als Hinweis für Vorleseprogramme, Tour hält bei
+  Fokus an, Beschreibung der Zeichenfläche.
+- Leistung belegt: 5 000 Objekte bei 60 Bildern je Sekunde, Start unter 0,2 s, Dauertest ohne Speicherzuwachs;
+  Rückgängig-Speicher entfernter Seiten wird aufgeräumt.
+- Spotlight liegt auf der Taste S.
+- README in drei Sprachen mit QR-Code und Bildschirmfotos, Abläufe für Lehrkräfte, Checkliste `docs/ABNAHME.md`.
+
 ## 0.8.0 – 12.12.2026
 
 - Funktionsgraph als Tafelobjekt: Funktionsliste, Parameter mit Schiebereglern, Wertetabelle, Nullstellen, Extrema,

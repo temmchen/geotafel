@@ -61,7 +61,7 @@
   min-height: var(--ziel);
   box-sizing: border-box;
   padding: 0 10px;
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: 8px;
   background: var(--flaeche);
   font-size: 16px !important;      /* iOS zoomt sonst */

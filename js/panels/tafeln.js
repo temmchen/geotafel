@@ -53,7 +53,7 @@ function istLeer(dok) {
 async function fehlerSicher(fn) {
   try { await fn(); } catch (e) {
     if (typeof console !== 'undefined') console.error(e);
-    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.sichern'));
+    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.sichern'), { art: 'fehler' });
   }
   zeichne();
 }

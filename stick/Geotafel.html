@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 0.8.0 · Stick-Fassung · 12.12.2026 -->
+<!-- Geotafel 1.0.0 · Stick-Fassung · 12.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -36,6 +36,7 @@ html, html[data-thema="hell"] {
   --schrift: #15171B;
   --schrift-leise: #545A65;
   --rand: #BCC2CC;
+  --rand-feld: #757C88;       /* Rand von Eingabefeldern: ≥ 3:1 (WCAG 1.4.11) */
   --akzent: #1A5BC4;
   --akzent-schrift: #FFFFFF;
   --gefahr: #C2261F;
@@ -49,6 +50,7 @@ html[data-thema="dunkel"] {
   --schrift: #F2F3F5;
   --schrift-leise: #A9AFBA;
   --rand: #4A505C;
+  --rand-feld: #7F8794;
   --akzent: #7AAEFF;
   --akzent-schrift: #0B1322;
   --gefahr: #FF7468;
@@ -102,7 +104,7 @@ input[type="text"], input[type="number"], input[type="search"], input[type="emai
   font: inherit;
   color: var(--schrift);
   background: var(--flaeche);
-  border: var(--randbreite) solid var(--rand);
+  border: var(--randbreite) solid var(--rand-feld);
   border-radius: calc(var(--radius) * 0.5);
   min-height: var(--ziel);
   padding: 0 0.6em;
@@ -135,6 +137,8 @@ body { font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sys
 #flaeche { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 #flaeche.schieben { cursor: grab !important; }
 .ebene { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* nur für Vorlesehilfen sichtbar */
+.nur-leser { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   </style>
   <style>/* css/werkzeugleiste.css */
 /* werkzeugleiste.css – Werkzeugleiste, Kontextleiste, Dauerleiste und Aufklapper (js/oberflaeche/leiste.js,
@@ -209,6 +213,11 @@ html:not([data-leiste]) .gt-stapel > *, html[data-leiste="unten"] .gt-stapel > *
 /* Fokusring innerhalb scrollender Leisten nach innen, sonst wird er abgeschnitten */
 .gt-werkzeugleiste :focus-visible, .gt-kontextleiste :focus-visible, .gt-dauerleiste :focus-visible,
 .gt-aufklapper :focus-visible { outline-offset: -3px; }
+/* gedrückte Knöpfe sind selbst in der Akzentfarbe: der innere Fokusring nimmt die Schrift-auf-Akzent-Farbe */
+.gt-werkzeugleiste [aria-pressed="true"]:focus-visible, .gt-kontextleiste [aria-pressed="true"]:focus-visible,
+.gt-dauerleiste [aria-pressed="true"]:focus-visible, .gt-aufklapper [aria-pressed="true"]:focus-visible { outline-color: var(--akzent-schrift); }
+/* gewählte Farbfelder haben einen Akzentring (Auswahl): der Fokusring daneben nimmt die Schriftfarbe */
+.gt-farbe[aria-pressed="true"]:focus-visible, .gt-eigen.gt-an:focus-within { outline-color: var(--schrift) !important; }
 
 .gt-text { font-size: 0.72rem; line-height: 1.15; white-space: nowrap; }
 
@@ -676,7 +685,7 @@ html[data-leiste="links"] .gt-kl-name, html[data-leiste="rechts"] .gt-kl-name { 
   transform: translateY(-50%);
   border-radius: 999px;
   background: var(--flaeche-2);
-  border: 2px solid var(--rand);
+  border: 2px solid var(--rand-feld);
   box-sizing: border-box;
   transition: background 0.15s, border-color 0.15s;
 }
@@ -1120,7 +1129,7 @@ button.tafeln-oeffnen { cursor: pointer; }
 .tafeln-umbenennen { flex: 1 1 auto; display: flex; gap: 4px; align-items: center; min-width: 0; }
 .tafeln-feld {
   flex: 1 1 auto; min-width: 0; min-height: var(--ziel); padding: 0 10px; box-sizing: border-box;
-  border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche-2); color: var(--schrift);
+  border: 1px solid var(--rand-feld); border-radius: var(--radius); background: var(--flaeche-2); color: var(--schrift);
   font: inherit; -webkit-user-select: text; user-select: text;
 }
 
@@ -1423,7 +1432,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   width: 5.2em;
   min-height: calc(var(--ziel) * 0.85);
   padding: 0 8px;
-  border: var(--randbreite) solid var(--rand);
+  border: var(--randbreite) solid var(--rand-feld);
   border-radius: calc(var(--radius) * 0.66);
   background: var(--flaeche);
   color: var(--schrift);
@@ -1450,7 +1459,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   box-sizing: border-box;
   width: 100%;
   padding: 0 12px;
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: var(--radius);
   background: var(--flaeche-2);
   color: var(--schrift);
@@ -1637,7 +1646,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   min-height: var(--ziel);
   box-sizing: border-box;
   padding: 0 10px;
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: 8px;
   background: var(--flaeche);
   font-size: 16px !important;      /* iOS zoomt sonst */
@@ -1698,7 +1707,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   width: 6em;
   min-height: calc(var(--ziel) * 0.82);
   padding: 0 10px;
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: calc(var(--radius) - 2px);
   background: var(--flaeche);
   color: var(--schrift);
@@ -1715,7 +1724,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   box-sizing: border-box;
   min-height: 7em;
   padding: 8px 10px;
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: calc(var(--radius) - 2px);
   background: var(--flaeche);
   color: var(--schrift);
@@ -1852,7 +1861,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   font: inherit;
   color: var(--schrift);
   background-color: var(--flaeche-2);
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: var(--radius);
 }
 .rechner-stellen-wahl:focus-visible { outline: 3px solid var(--akzent); outline-offset: 1px; }
@@ -1887,7 +1896,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   font-size: 1.25em;
   color: var(--schrift);
   background: var(--flaeche);
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: calc(var(--radius) - 4px);
   -webkit-user-select: text;
   user-select: text;
@@ -1930,7 +1939,7 @@ button.tafeln-oeffnen { cursor: pointer; }
   text-align: center;
 }
 .rechner-aktion span { min-width: 0; overflow-wrap: anywhere; }
-.rechner-aktion.ohne-ziel { opacity: 0.55; }
+.rechner-aktion.ohne-ziel { opacity: 0.8; }
 .rechner-wahl {
   padding: 8px;
   border: 1px solid var(--akzent);
@@ -2400,7 +2409,7 @@ html[data-thema="dunkel"] {
 .koppeln-knoepfe .knopf { flex: 1 1 auto; }
 .koppeln-konto { margin-top: 8px; }
 .koppeln-inaktiv { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; }
-.koppeln-inaktiv select, .handy-wahl select { min-height: var(--ziel); font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand); border-radius: var(--radius); padding: 0 8px; }
+.koppeln-inaktiv select, .handy-wahl select { min-height: var(--ziel); font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand-feld); border-radius: var(--radius); padding: 0 8px; }
 .koppeln select:focus-visible, .handy select:focus-visible, .handy textarea:focus-visible, .handy input:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .datenschutz .ds-abschnitt { margin: 6px 0 10px; }
 .datenschutz .einst-ueberschrift { text-transform: none; letter-spacing: 0; font-size: 1.02em; color: var(--schrift); }
@@ -2475,7 +2484,7 @@ html[data-handy] body { overscroll-behavior: none; }
 .handy-datei { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .handy-kamera-inhalt { display: flex; flex-direction: column; gap: 12px; }
 .handy-vorschau { max-width: 100%; max-height: 40vh; object-fit: contain; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--rand); align-self: center; }
-.handy-notiz, .handy-eingabe { font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand); border-radius: var(--radius); padding: 10px; width: 100%; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
+.handy-notiz, .handy-eingabe { font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand-feld); border-radius: var(--radius); padding: 10px; width: 100%; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
 .handy-eingabe { min-height: var(--ziel); }
 .handy-notiz { flex: 1 1 auto; min-height: 30vh; resize: none; }
 
@@ -2489,7 +2498,8 @@ html[data-handy] body { overscroll-behavior: none; }
 </head>
 <body>
   <div id="app">
-    <div id="flaeche" role="application" aria-label="Zeichenfläche" data-t-aria="ui.flaeche"></div>
+    <div id="flaeche" role="application" aria-label="Zeichenfläche" data-t-aria="ui.flaeche" aria-describedby="flaeche-hilfe"></div>
+    <p id="flaeche-hilfe" class="nur-leser" data-t="ui.flaecheHilfe">Hier wird mit Stift, Finger oder Maus gezeichnet. Werkzeuge wählt man in der Leiste oder per Buchstabentaste; Pfeiltasten verschieben die Auswahl, Esc bricht ab.</p>
   </div>
 <script>
 (function () {
@@ -2514,7 +2524,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '0.8.0';
+const VERSION = '1.0.0';
 };
 
 // ── js/modell/objekte.js ──
@@ -2842,6 +2852,23 @@ class Verlauf {
     this.tiefe = Math.max(200, tiefe);
     this.stapel = new Map();   // Seite → { rueck: [], vor: [] }
     this.nr = 0;
+    this.raeumeAb = 32;        // ab so vielen Stapeln wird aufgeräumt (wächst mit, wenn nichts zu räumen war)
+  }
+
+  /// Verwirft die Stapel von Seiten, die niemand mehr erreicht: nicht mehr im Dokument, nicht im Papierkorb und von
+  /// keinem Schritt der Seitenliste ('*') wiederherstellbar. Sonst wüchse der Speicher in einer langen Stunde mit
+  /// jeder angelegten und wieder gelöschten Seite.
+  _raeume() {
+    const lebt = new Set(this.dok.seiten.map((q) => q.id));
+    for (const e of (this.dok.papierkorb || [])) lebt.add(e.seite.id);
+    const sammle = (op) => {
+      if (op.art === 'gruppe') op.ops.forEach(sammle);
+      else if (op.art === 'seite_neu') lebt.add(op.seiteObj.id);
+    };
+    const alle = this.stapel.get('*');
+    if (alle) for (const e of alle.rueck.concat(alle.vor)) sammle(e.op);
+    for (const id of [...this.stapel.keys()]) if (id !== '*' && !lebt.has(id)) this.stapel.delete(id);
+    this.raeumeAb = this.stapel.size + 16;
   }
 
   _stapel(seite) {
@@ -2865,6 +2892,7 @@ class Verlauf {
     s.rueck.push({ nr: ++this.nr, op: umkehr, kette });
     if (s.rueck.length > this.tiefe) s.rueck.shift();
     s.vor.length = 0;
+    if (this.stapel.size > this.raeumeAb) this._raeume();
     return umkehr;
   }
 
@@ -5617,7 +5645,8 @@ __def["js/oberflaeche/meldung.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "meldung": () => meldung, "frage": () => frage });
 // meldung.js – kurze Einblendungen am Rand und Rückfragen als modaler Dialog.
-// meldung(text, { dauer = 3500, aktion?: { text, fn } }) → { schliessen() }
+// meldung(text, { dauer = 3500, aktion?: { text, fn }, art?: 'fehler' }) → { schliessen() }
+//   Fehler (art 'fehler') werden als role=alert dringlich vorgelesen, alles andere höflich über den Statusbereich.
 // frage({ titel, text, ja, nein?, gefaehrlich? }) → Promise<boolean>   (Esc oder Tipp daneben = nein)
 const { t } = __hole('js/i18n.js');
 const { symbol } = __hole('js/oberflaeche/symbole.js');
@@ -5641,9 +5670,10 @@ function stapel() {
   return stapelEl;
 }
 
-function meldung(text, { dauer = 3500, aktion = null } = {}) {
+function meldung(text, { dauer = 3500, aktion = null, art = '' } = {}) {
   const el = document.createElement('div');
   el.className = 'meldung';
+  if (art === 'fehler') el.setAttribute('role', 'alert');
   const txt = document.createElement('span');
   txt.className = 'meldung-text';
   txt.textContent = text;
@@ -13137,10 +13167,30 @@ function stapel(k) {
   return s;
 }
 
+/// Pfeiltasten (und Pos1/Ende) springen von Knopf zu Knopf der Leiste; Tab bleibt unverändert. Eingabefelder und
+/// Regler behalten ihre Pfeile; die Tafel bekommt die Taste nicht (sonst würde die Auswahl verschoben).
+function pfeilnavigation(el, e) {
+  const schritt = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: 'anfang', End: 'ende' }[e.key];
+  if (schritt === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const b = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!b || !el.contains(b)) return;
+  const liste = Array.from(el.querySelectorAll('button')).filter((x) => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  const i = liste.indexOf(b);
+  if (i < 0) return;
+  let n = i + (typeof schritt === 'number' ? schritt : 0);
+  if (schritt === 'anfang') n = 0;
+  else if (schritt === 'ende') n = liste.length - 1;
+  n = Math.max(0, Math.min(liste.length - 1, n));
+  e.preventDefault();
+  e.stopPropagation();
+  if (n !== i) liste[n].focus();
+}
+
 /// Leisten schirmen ihre Ereignisse von der Tafel ab (Leertaste schiebt sonst die Tafel, langes Drücken öffnet Menüs)
 function abschirmen(el) {
   el.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+    pfeilnavigation(el, e);
   });
   el.addEventListener('keyup', (e) => { if (e.code === 'Space') e.stopPropagation(); });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -13229,6 +13279,8 @@ function aufklapper(k, anker, titel, inhalt) {
   function schliessen() {
     if (!offen || offen.pop !== pop) return;
     offen = null;
+    // der Fokus kehrt zum Auslöser zurück (sonst fällt er mit dem Knopf im Aufklapper ins Leere)
+    if (pop.contains(document.activeElement) && anker.isConnected) { try { anker.focus({ preventScroll: true }); } catch (e) { anker.focus(); } }
     pop.remove();
     anker.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', draussen, true);
@@ -20332,7 +20384,7 @@ function meldeFehler(e) {
   if (typeof console !== 'undefined') console.error(e);
   if (fehlerGemeldet) return;
   fehlerGemeldet = true;
-  meldung(kontext.t('speicher.fehler.sichern'), { dauer: 8000 });
+  meldung(kontext.t('speicher.fehler.sichern'), { dauer: 8000, art: 'fehler' });
 }
 
 /// sichert die aktuelle Tafel (nur wenn sich etwas geändert hat)
@@ -20411,7 +20463,7 @@ async function einrichten(k) {
       geladen = true;
     }
   } catch (e) {
-    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.laden'), { dauer: 8000 });
+    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.laden'), { dauer: 8000, art: 'fehler' });
   }
   if (!geladen) {
     // das vorhandene (leere) Dokument wird zur neuen Tafel
@@ -20448,7 +20500,7 @@ async function oeffneTafel(k, id) {
   if (!e) return false;
   let dok;
   try { dok = ausDatei(e.dok); } catch (x) {
-    meldung(k.t(x && x.schluessel ? x.schluessel : 'speicher.fehler.laden'), { dauer: 8000 });
+    meldung(k.t(x && x.schluessel ? x.schluessel : 'speicher.fehler.laden'), { dauer: 8000, art: 'fehler' });
     return false;
   }
   if (e.geloescht) await db.stelleWiederHer(id);
@@ -20554,7 +20606,7 @@ function istLeer(dok) {
 async function fehlerSicher(fn) {
   try { await fn(); } catch (e) {
     if (typeof console !== 'undefined') console.error(e);
-    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.sichern'));
+    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.sichern'), { art: 'fehler' });
   }
   zeichne();
 }
@@ -20886,6 +20938,7 @@ function meldeFehler(z) {
   fehlerGemeldet = true;
   meldung(k.t('datei.fehler.schreiben', z.name), {
     dauer: 15000,
+    art: 'fehler',
     aktion: { text: k.t('datei.neuWaehlen'), fn: () => sichern() },
   });
 }
@@ -20983,7 +21036,7 @@ async function sichern() {
 async function uebernimm(text, dateiname, griff) {
   let dok;
   try { dok = ausDatei(text); } catch (e) {
-    meldung(k.t(e && e.schluessel ? e.schluessel : 'datei.fehler.lesen'), { dauer: 8000 });
+    meldung(k.t(e && e.schluessel ? e.schluessel : 'datei.fehler.lesen'), { dauer: 8000, art: 'fehler' });
     return false;
   }
   const name = String(dateiname || '').replace(/\.geotafel$/i, '').trim();
@@ -21019,7 +21072,7 @@ function feld() {
     if (!f) return;
     try { await uebernimm(await f.text(), f.name, null); } catch (e) {
       if (typeof console !== 'undefined') console.error(e);
-      meldung(k.t('datei.fehler.lesen'), { dauer: 8000 });
+      meldung(k.t('datei.fehler.lesen'), { dauer: 8000, art: 'fehler' });
     }
   });
   k.app.appendChild(feldEl);
@@ -21042,7 +21095,7 @@ async function oeffnen() {
     await uebernimm(await f.text(), f.name, griff);
   } catch (e) {
     if (typeof console !== 'undefined') console.error(e);
-    meldung(k.t('datei.fehler.lesen'), { dauer: 8000 });
+    meldung(k.t('datei.fehler.lesen'), { dauer: 8000, art: 'fehler' });
   }
 }
 
@@ -22835,7 +22888,7 @@ async function fuegeDateienEin(kk, dateien, ort = null) {
       n++;
     } catch (e) {
       if (typeof console !== 'undefined') console.warn(e);
-      meldung(k.t('bild.fehler.lesen', d.name || ''), { dauer: 6000 });
+      meldung(k.t('bild.fehler.lesen', d.name || ''), { dauer: 6000, art: 'fehler' });
     }
   }
   return n;
@@ -23840,7 +23893,7 @@ function einrichten(kontext) {
     } catch (e) {
       if (typeof console !== 'undefined') console.error(e);
       stand.textContent = '';
-      meldung(k.t('export.fehler'), { dauer: 8000 });
+      meldung(k.t('export.fehler'), { dauer: 8000, art: 'fehler' });
     } finally {
       laeuft = false;
       los.disabled = false;
@@ -38887,7 +38940,7 @@ function setzeSpotGroesse(k) {
 registriereWerkzeug({
   id: 'spotlight',
   gruppe: 'praesentieren',
-  taste: 'J',
+  taste: 'S',   // wie Anhang A
   symbol: 'spotlight',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'move',
@@ -39762,7 +39815,7 @@ async function importiereEine(datei) {
     const art = fehlerArt(e);
     if (art === 'abbruch') { meldung(k.t('pdfimport.abgebrochen'), { dauer: 3500 }); return -1; }
     if (typeof console !== 'undefined' && art === 'sonst') console.warn(e);
-    meldung(k.t('pdfimport.fehler.' + art, datei.name || ''), { dauer: 8000 });
+    meldung(k.t('pdfimport.fehler.' + art, datei.name || ''), { dauer: 8000, art: 'fehler' });
     return 0;
   } finally {
     steuerung = null;
@@ -39839,6 +39892,8 @@ function einrichten(k) {
   let karte = null, ring = null, balken = null, zaehler = null, titel = null, text = null, weiter = null, aus = null;
   let schritt = -1, zeitgeber = null, balkenAnim = null;
   let gemerkt = false;          // ohne localStorage: nur einmal je Sitzung
+  let vorherFokus = null;       // Rückgabe des Fokus, wenn die Tour mit Fokus in der Karte gestartet wurde
+  let haelt = false;            // Maus oder Fokus in der Karte: die Tour läuft nicht von selbst weiter (WCAG 2.2.1)
 
   function gesehen() {
     try { return localStorage.getItem(TOUR_SCHLUESSEL) === '1'; } catch (e) { return gemerkt; }
@@ -39858,7 +39913,7 @@ function einrichten(k) {
   function bauen() {
     karte = el('div', 'tour');
     karte.setAttribute('role', 'dialog');
-    karte.setAttribute('aria-live', 'polite');
+    karte.tabIndex = -1;
     ring = el('div', 'tour-ring');
     ring.setAttribute('aria-hidden', 'true');
     const kopf = el('div', 'tour-kopf');
@@ -39876,6 +39931,17 @@ function einrichten(k) {
     karte.append(kopf, text, balken, reihe);
     for (const art of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) karte.addEventListener(art, (e) => e.stopPropagation(), { passive: true });
     karte.addEventListener('contextmenu', (e) => e.preventDefault());
+    // solange Maus oder Fokus in der Karte sind, hält die Tour an; danach läuft der Schritt von vorn
+    const halte = () => { haelt = true; clearTimeout(zeitgeber); if (balkenAnim) balkenAnim.pause(); };
+    const loese = () => {
+      if (!karte || karte.matches(':hover') || karte.contains(document.activeElement)) return;
+      haelt = false;
+      if (schritt >= 0) zeige(schritt);
+    };
+    karte.addEventListener('pointerenter', halte);
+    karte.addEventListener('focusin', halte);
+    karte.addEventListener('pointerleave', () => setTimeout(loese, 0));
+    karte.addEventListener('focusout', () => setTimeout(loese, 0));
     schuetzeKnoepfe(karte);
     k.app.append(ring, karte);
   }
@@ -39925,7 +39991,7 @@ function einrichten(k) {
     const fuellung = balken.querySelector('span');
     if (!wegen && fuellung.animate) balkenAnim = fuellung.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
     else fuellung.style.transform = 'scaleX(' + ((i + 1) / TOUR_SCHRITTE.length) + ')';
-    zeitgeber = setTimeout(naechster, ms);
+    if (!haelt) zeitgeber = setTimeout(naechster, ms);
   }
 
   function naechster() {
@@ -39943,32 +40009,38 @@ function einrichten(k) {
     if (balkenAnim) { balkenAnim.cancel(); balkenAnim = null; }
     window.removeEventListener('keydown', taste, true);
     window.removeEventListener('resize', platziere);
+    const hatteFokus = karte.contains(document.activeElement);
     karte.remove();
     ring.remove();
     karte = ring = null;
     schritt = -1;
+    haelt = false;
+    if (hatteFokus && vorherFokus && document.contains(vorherFokus) && vorherFokus.focus) { try { vorherFokus.focus({ preventScroll: true }); } catch (e) { vorherFokus.focus(); } }
+    vorherFokus = null;
     k.melde('tour-ende', { art });
   }
 
-  /// Tour jetzt zeigen (auch wiederholt)
-  function starte() {
+  /// Tour jetzt zeigen (auch wiederholt); mit fokus = true (ausdrücklich gewünscht) springt der Fokus auf „Weiter“
+  function starte(fokus = true) {
     if (karte) return;
+    vorherFokus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     merke();
     bauen();
     window.addEventListener('keydown', taste, true);
     window.addEventListener('resize', platziere);
     zeige(0);
+    if (fokus === true) { try { weiter.focus({ preventScroll: true }); } catch (e) { weiter.focus(); } }
     k.melde('tour-start');
   }
 
-  k.an('tour', starte);
+  k.an('tour', () => starte(true));
   k.an('sprache', beschrifte);
   // die Leisten ordnen sich nach dem Start noch an (Gruppen klappen zusammen): Rahmen neu setzen
   k.an('einstellungen', () => { if (karte) setTimeout(platziere, 120); });
 
   const parameter = k.url ? k.url.get('tour') : null;
   const automatisiert = typeof navigator !== 'undefined' && navigator.webdriver === true;
-  if (sollTourZeigen({ gesehen: gesehen(), parameter, automatisiert })) setTimeout(starte, 900);
+  if (sollTourZeigen({ gesehen: gesehen(), parameter, automatisiert })) setTimeout(() => starte(false), 900);   // von selbst: den Fokus nicht wegnehmen
   return { starte, beende };
 }
 };
@@ -46591,6 +46663,7 @@ const de = {
   'ui.ausklappen': 'Werkzeuge',
   'ui.dauerleiste': 'Tafel',
   'ui.flaeche': 'Zeichenfläche',
+  'ui.flaecheHilfe': 'Hier wird mit Stift, Finger oder Maus gezeichnet. Werkzeuge wählt man in der Leiste oder per Buchstabentaste; Pfeiltasten verschieben die Auswahl, Esc bricht ab.',
   'ui.verlauf': 'Verlauf',
   'ui.rueck': 'Rückgängig',
   'ui.vor': 'Wiederholen',
@@ -46661,6 +46734,7 @@ const fr = {
   'ui.ausklappen': 'Outils',
   'ui.dauerleiste': 'Tableau',
   'ui.flaeche': 'Surface de dessin',
+  'ui.flaecheHilfe': 'On dessine ici au stylet, au doigt ou à la souris. Les outils se choisissent dans la barre ou par une lettre ; les flèches déplacent la sélection, Échap annule.',
   'ui.verlauf': 'Historique',
   'ui.rueck': 'Annuler',
   'ui.vor': 'Rétablir',
@@ -46731,6 +46805,7 @@ const en = {
   'ui.ausklappen': 'Tools',
   'ui.dauerleiste': 'Board',
   'ui.flaeche': 'Drawing surface',
+  'ui.flaecheHilfe': 'Draw here with a pen, finger or mouse. Pick tools in the toolbar or with a letter key; arrow keys move the selection, Esc cancels.',
   'ui.verlauf': 'History',
   'ui.rueck': 'Undo',
   'ui.vor': 'Redo',
@@ -51291,6 +51366,8 @@ kopplungEinrichten(k);
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);
 
+// Startzeit (ms seit Beginn des Ladens) bis zur ersten bedienbaren Tafel – für die Leistungsmessung (tests/browser/leistung.spec.js)
+window.__bereitMs = Math.round(performance.now());
 window.geotafelBereit = true;
 };
 

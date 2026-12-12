@@ -17,6 +17,7 @@ html, html[data-thema="hell"] {
   --schrift: #15171B;
   --schrift-leise: #545A65;
   --rand: #BCC2CC;
+  --rand-feld: #757C88;       /* Rand von Eingabefeldern: ≥ 3:1 (WCAG 1.4.11) */
   --akzent: #1A5BC4;
   --akzent-schrift: #FFFFFF;
   --gefahr: #C2261F;
@@ -30,6 +31,7 @@ html[data-thema="dunkel"] {
   --schrift: #F2F3F5;
   --schrift-leise: #A9AFBA;
   --rand: #4A505C;
+  --rand-feld: #7F8794;
   --akzent: #7AAEFF;
   --akzent-schrift: #0B1322;
   --gefahr: #FF7468;
@@ -83,7 +85,7 @@ input[type="text"], input[type="number"], input[type="search"], input[type="emai
   font: inherit;
   color: var(--schrift);
   background: var(--flaeche);
-  border: var(--randbreite) solid var(--rand);
+  border: var(--randbreite) solid var(--rand-feld);
   border-radius: calc(var(--radius) * 0.5);
   min-height: var(--ziel);
   padding: 0 0.6em;

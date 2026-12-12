@@ -205,7 +205,7 @@ function setzeSpotGroesse(k) {
 registriereWerkzeug({
   id: 'spotlight',
   gruppe: 'praesentieren',
-  taste: 'J',
+  taste: 'S',   // wie Anhang A
   symbol: 'spotlight',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'move',

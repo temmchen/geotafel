@@ -70,6 +70,11 @@ html:not([data-leiste]) .gt-stapel > *, html[data-leiste="unten"] .gt-stapel > *
 /* Fokusring innerhalb scrollender Leisten nach innen, sonst wird er abgeschnitten */
 .gt-werkzeugleiste :focus-visible, .gt-kontextleiste :focus-visible, .gt-dauerleiste :focus-visible,
 .gt-aufklapper :focus-visible { outline-offset: -3px; }
+/* gedrückte Knöpfe sind selbst in der Akzentfarbe: der innere Fokusring nimmt die Schrift-auf-Akzent-Farbe */
+.gt-werkzeugleiste [aria-pressed="true"]:focus-visible, .gt-kontextleiste [aria-pressed="true"]:focus-visible,
+.gt-dauerleiste [aria-pressed="true"]:focus-visible, .gt-aufklapper [aria-pressed="true"]:focus-visible { outline-color: var(--akzent-schrift); }
+/* gewählte Farbfelder haben einen Akzentring (Auswahl): der Fokusring daneben nimmt die Schriftfarbe */
+.gt-farbe[aria-pressed="true"]:focus-visible, .gt-eigen.gt-an:focus-within { outline-color: var(--schrift) !important; }
 
 .gt-text { font-size: 0.72rem; line-height: 1.15; white-space: nowrap; }
 

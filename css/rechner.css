@@ -27,7 +27,7 @@
   font: inherit;
   color: var(--schrift);
   background-color: var(--flaeche-2);
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: var(--radius);
 }
 .rechner-stellen-wahl:focus-visible { outline: 3px solid var(--akzent); outline-offset: 1px; }
@@ -62,7 +62,7 @@
   font-size: 1.25em;
   color: var(--schrift);
   background: var(--flaeche);
-  border: 1px solid var(--rand);
+  border: 1px solid var(--rand-feld);
   border-radius: calc(var(--radius) - 4px);
   -webkit-user-select: text;
   user-select: text;
@@ -105,7 +105,7 @@
   text-align: center;
 }
 .rechner-aktion span { min-width: 0; overflow-wrap: anywhere; }
-.rechner-aktion.ohne-ziel { opacity: 0.55; }
+.rechner-aktion.ohne-ziel { opacity: 0.8; }
 .rechner-wahl {
   padding: 8px;
   border: 1px solid var(--akzent);

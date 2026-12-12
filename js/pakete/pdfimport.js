@@ -179,7 +179,7 @@ async function importiereEine(datei) {
     const art = fehlerArt(e);
     if (art === 'abbruch') { meldung(k.t('pdfimport.abgebrochen'), { dauer: 3500 }); return -1; }
     if (typeof console !== 'undefined' && art === 'sonst') console.warn(e);
-    meldung(k.t('pdfimport.fehler.' + art, datei.name || ''), { dauer: 8000 });
+    meldung(k.t('pdfimport.fehler.' + art, datei.name || ''), { dauer: 8000, art: 'fehler' });
     return 0;
   } finally {
     steuerung = null;

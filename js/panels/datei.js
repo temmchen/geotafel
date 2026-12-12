@@ -140,6 +140,7 @@ function meldeFehler(z) {
   fehlerGemeldet = true;
   meldung(k.t('datei.fehler.schreiben', z.name), {
     dauer: 15000,
+    art: 'fehler',
     aktion: { text: k.t('datei.neuWaehlen'), fn: () => sichern() },
   });
 }
@@ -237,7 +238,7 @@ export async function sichern() {
 async function uebernimm(text, dateiname, griff) {
   let dok;
   try { dok = ausDatei(text); } catch (e) {
-    meldung(k.t(e && e.schluessel ? e.schluessel : 'datei.fehler.lesen'), { dauer: 8000 });
+    meldung(k.t(e && e.schluessel ? e.schluessel : 'datei.fehler.lesen'), { dauer: 8000, art: 'fehler' });
     return false;
   }
   const name = String(dateiname || '').replace(/\.geotafel$/i, '').trim();
@@ -273,7 +274,7 @@ function feld() {
     if (!f) return;
     try { await uebernimm(await f.text(), f.name, null); } catch (e) {
       if (typeof console !== 'undefined') console.error(e);
-      meldung(k.t('datei.fehler.lesen'), { dauer: 8000 });
+      meldung(k.t('datei.fehler.lesen'), { dauer: 8000, art: 'fehler' });
     }
   });
   k.app.appendChild(feldEl);
@@ -296,7 +297,7 @@ export async function oeffnen() {
     await uebernimm(await f.text(), f.name, griff);
   } catch (e) {
     if (typeof console !== 'undefined') console.error(e);
-    meldung(k.t('datei.fehler.lesen'), { dauer: 8000 });
+    meldung(k.t('datei.fehler.lesen'), { dauer: 8000, art: 'fehler' });
   }
 }
 

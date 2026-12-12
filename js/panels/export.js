@@ -369,7 +369,7 @@ export function einrichten(kontext) {
     } catch (e) {
       if (typeof console !== 'undefined') console.error(e);
       stand.textContent = '';
-      meldung(k.t('export.fehler'), { dauer: 8000 });
+      meldung(k.t('export.fehler'), { dauer: 8000, art: 'fehler' });
     } finally {
       laeuft = false;
       los.disabled = false;

@@ -36,6 +36,8 @@ export function einrichten(k) {
   let karte = null, ring = null, balken = null, zaehler = null, titel = null, text = null, weiter = null, aus = null;
   let schritt = -1, zeitgeber = null, balkenAnim = null;
   let gemerkt = false;          // ohne localStorage: nur einmal je Sitzung
+  let vorherFokus = null;       // Rückgabe des Fokus, wenn die Tour mit Fokus in der Karte gestartet wurde
+  let haelt = false;            // Maus oder Fokus in der Karte: die Tour läuft nicht von selbst weiter (WCAG 2.2.1)
 
   function gesehen() {
     try { return localStorage.getItem(TOUR_SCHLUESSEL) === '1'; } catch (e) { return gemerkt; }
@@ -55,7 +57,7 @@ export function einrichten(k) {
   function bauen() {
     karte = el('div', 'tour');
     karte.setAttribute('role', 'dialog');
-    karte.setAttribute('aria-live', 'polite');
+    karte.tabIndex = -1;
     ring = el('div', 'tour-ring');
     ring.setAttribute('aria-hidden', 'true');
     const kopf = el('div', 'tour-kopf');
@@ -73,6 +75,17 @@ export function einrichten(k) {
     karte.append(kopf, text, balken, reihe);
     for (const art of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) karte.addEventListener(art, (e) => e.stopPropagation(), { passive: true });
     karte.addEventListener('contextmenu', (e) => e.preventDefault());
+    // solange Maus oder Fokus in der Karte sind, hält die Tour an; danach läuft der Schritt von vorn
+    const halte = () => { haelt = true; clearTimeout(zeitgeber); if (balkenAnim) balkenAnim.pause(); };
+    const loese = () => {
+      if (!karte || karte.matches(':hover') || karte.contains(document.activeElement)) return;
+      haelt = false;
+      if (schritt >= 0) zeige(schritt);
+    };
+    karte.addEventListener('pointerenter', halte);
+    karte.addEventListener('focusin', halte);
+    karte.addEventListener('pointerleave', () => setTimeout(loese, 0));
+    karte.addEventListener('focusout', () => setTimeout(loese, 0));
     schuetzeKnoepfe(karte);
     k.app.append(ring, karte);
   }
@@ -122,7 +135,7 @@ export function einrichten(k) {
     const fuellung = balken.querySelector('span');
     if (!wegen && fuellung.animate) balkenAnim = fuellung.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
     else fuellung.style.transform = 'scaleX(' + ((i + 1) / TOUR_SCHRITTE.length) + ')';
-    zeitgeber = setTimeout(naechster, ms);
+    if (!haelt) zeitgeber = setTimeout(naechster, ms);
   }
 
   function naechster() {
@@ -140,31 +153,37 @@ export function einrichten(k) {
     if (balkenAnim) { balkenAnim.cancel(); balkenAnim = null; }
     window.removeEventListener('keydown', taste, true);
     window.removeEventListener('resize', platziere);
+    const hatteFokus = karte.contains(document.activeElement);
     karte.remove();
     ring.remove();
     karte = ring = null;
     schritt = -1;
+    haelt = false;
+    if (hatteFokus && vorherFokus && document.contains(vorherFokus) && vorherFokus.focus) { try { vorherFokus.focus({ preventScroll: true }); } catch (e) { vorherFokus.focus(); } }
+    vorherFokus = null;
     k.melde('tour-ende', { art });
   }
 
-  /// Tour jetzt zeigen (auch wiederholt)
-  function starte() {
+  /// Tour jetzt zeigen (auch wiederholt); mit fokus = true (ausdrücklich gewünscht) springt der Fokus auf „Weiter“
+  function starte(fokus = true) {
     if (karte) return;
+    vorherFokus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     merke();
     bauen();
     window.addEventListener('keydown', taste, true);
     window.addEventListener('resize', platziere);
     zeige(0);
+    if (fokus === true) { try { weiter.focus({ preventScroll: true }); } catch (e) { weiter.focus(); } }
     k.melde('tour-start');
   }
 
-  k.an('tour', starte);
+  k.an('tour', () => starte(true));
   k.an('sprache', beschrifte);
   // die Leisten ordnen sich nach dem Start noch an (Gruppen klappen zusammen): Rahmen neu setzen
   k.an('einstellungen', () => { if (karte) setTimeout(platziere, 120); });
 
   const parameter = k.url ? k.url.get('tour') : null;
   const automatisiert = typeof navigator !== 'undefined' && navigator.webdriver === true;
-  if (sollTourZeigen({ gesehen: gesehen(), parameter, automatisiert })) setTimeout(starte, 900);
+  if (sollTourZeigen({ gesehen: gesehen(), parameter, automatisiert })) setTimeout(() => starte(false), 900);   // von selbst: den Fokus nicht wegnehmen
   return { starte, beende };
 }

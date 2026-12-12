@@ -25,7 +25,7 @@ function meldeFehler(e) {
   if (typeof console !== 'undefined') console.error(e);
   if (fehlerGemeldet) return;
   fehlerGemeldet = true;
-  meldung(kontext.t('speicher.fehler.sichern'), { dauer: 8000 });
+  meldung(kontext.t('speicher.fehler.sichern'), { dauer: 8000, art: 'fehler' });
 }
 
 /// sichert die aktuelle Tafel (nur wenn sich etwas geändert hat)
@@ -104,7 +104,7 @@ export async function einrichten(k) {
       geladen = true;
     }
   } catch (e) {
-    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.laden'), { dauer: 8000 });
+    meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.laden'), { dauer: 8000, art: 'fehler' });
   }
   if (!geladen) {
     // das vorhandene (leere) Dokument wird zur neuen Tafel
@@ -141,7 +141,7 @@ export async function oeffneTafel(k, id) {
   if (!e) return false;
   let dok;
   try { dok = ausDatei(e.dok); } catch (x) {
-    meldung(k.t(x && x.schluessel ? x.schluessel : 'speicher.fehler.laden'), { dauer: 8000 });
+    meldung(k.t(x && x.schluessel ? x.schluessel : 'speicher.fehler.laden'), { dauer: 8000, art: 'fehler' });
     return false;
   }
   if (e.geloescht) await db.stelleWiederHer(id);

@@ -169,7 +169,7 @@ export async function fuegeDateienEin(kk, dateien, ort = null) {
       n++;
     } catch (e) {
       if (typeof console !== 'undefined') console.warn(e);
-      meldung(k.t('bild.fehler.lesen', d.name || ''), { dauer: 6000 });
+      meldung(k.t('bild.fehler.lesen', d.name || ''), { dauer: 6000, art: 'fehler' });
     }
   }
   return n;
