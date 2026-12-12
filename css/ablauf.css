@@ -1,0 +1,13 @@
+/* ablauf.css – Fenster „Ablauf abspielen“ */
+.ablauf { display: flex; flex-direction: column; gap: 12px; }
+.ablauf-stand { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ablauf-regler { width: 100%; min-height: 44px; accent-color: var(--akzent); touch-action: pan-y; }
+.ablauf-zeile { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr 1fr; gap: 8px; }
+.ablauf-zeile .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 0; padding: 0 8px; }
+.ablauf-zeile .knopf svg { width: 22px; height: 22px; flex: none; }
+.ablauf-spielen[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.ablauf-tempo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ablauf-tempo-titel { font-size: 0.9rem; margin-right: 4px; }
+.ablauf-tempo-knopf { min-height: 44px; padding: 0 12px; }
+.ablauf-tempo-knopf[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.ablauf .knopf:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }

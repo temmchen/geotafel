@@ -151,6 +151,7 @@ export function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse =
       el.hidden = true;
       lage.offen = false;
       sichern();
+      if (typeof f.beimSchliessen === 'function') { try { f.beimSchliessen(); } catch (e) { console.error(e); } }
       const i = stapel.indexOf(f);
       if (i >= 0) stapel.splice(i, 1);
       if (hatteFokus) {

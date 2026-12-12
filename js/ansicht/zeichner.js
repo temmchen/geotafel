@@ -25,6 +25,12 @@ export function umgebung(tafelName, palette, massstab, sicht = null, exportieren
   };
 }
 
+// Konstruktionsablauf abspielen: nur die ersten n Objekte einer Seite zeigen (reine Ansicht, das Dokument bleibt)
+let ablauf = null;      // { seite: id, n }
+export function setzeAblauf(wert) { ablauf = wert && Number.isFinite(wert.n) ? { seite: wert.seite, n: Math.max(0, Math.floor(wert.n)) } : null; }
+export function ablaufStand() { return ablauf ? { ...ablauf } : null; }
+function sichtbare(s) { return ablauf && ablauf.seite === s.id ? s.objekte.slice(0, ablauf.n) : s.objekte; }
+
 /// zeichnet Objekte in den Kontext (Weltkoordinaten): zuerst Textmarker, dann alles andere in Reihenfolge
 export function zeichneObjekte(ctx, objekte, u) {
   for (let lauf = 0; lauf < 2; lauf++) {
@@ -199,7 +205,7 @@ export class Zeichner {
       this.inWelt(e.ctx);
       const u = this.umgebung();
       u.sicht = [x0 / f + c.x, y0 / f + c.y, x1 / f + c.x, y1 / f + c.y];
-      zeichneObjekte(e.ctx, s.objekte, u);
+      zeichneObjekte(e.ctx, sichtbare(s), u);
       e.ctx.restore();
     }
     this.bereich = null;
@@ -210,7 +216,7 @@ export class Zeichner {
       e.ctx.setTransform(1, 0, 0, 1, 0, 0);
       e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height);
       this.inWelt(e.ctx);
-      zeichneObjekte(e.ctx, s.objekte, this.umgebung());
+      zeichneObjekte(e.ctx, sichtbare(s), this.umgebung());
       e.canvas.style.transform = '';
       clearTimeout(this.nachzug);
       this.bild = { x: c.x, y: c.y, m: c.massstab };
