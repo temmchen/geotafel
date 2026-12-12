@@ -103,6 +103,25 @@ export function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse =
   };
   const sichern = () => merke(id, { ...lage });
 
+  // Beim allerersten Öffnen (noch keine gemerkte Lage) in den freien Raum zwischen den Leisten legen, damit das
+  // Fenster weder die Werkzeugleiste noch die Kontextleiste verdeckt; danach bestimmt der Nutzer die Lage.
+  let frisch = typeof gemerkt.y !== 'number' && typeof gemerkt.h !== 'number';
+  function passeInFreienRaum() {
+    if (schmal()) return;
+    const A = app.getBoundingClientRect();
+    let oben = 0, unten = A.height;
+    for (const l of document.querySelectorAll('.gt-huelle, .gt-kontextleiste, .gt-dauerleiste')) {
+      const r = l.getBoundingClientRect();
+      if (!r.width || !r.height || r.width < A.width * 0.3) continue;      // nur waagerechte Leisten
+      if (r.top - A.top < A.height / 2) oben = Math.max(oben, r.bottom - A.top);
+      else unten = Math.min(unten, r.top - A.top);
+    }
+    const frei = unten - oben - 16;
+    if (frei < MIN_H) return;
+    lage.h = Math.min(lage.h, frei);
+    lage.y = Math.max(oben + 8, Math.min(lage.y, unten - 8 - lage.h));
+  }
+
   let vorherFokus = null;
 
   const f = {
@@ -118,6 +137,7 @@ export function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse =
       sichern();
       stapel.push(f);
       nachVorne();
+      if (frisch) { frisch = false; passeInFreienRaum(); }
       anwenden();
       if (opt.fokus === false) return;
       requestAnimationFrame(() => {

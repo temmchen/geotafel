@@ -8,6 +8,10 @@
 - Leistung belegt: 5 000 Objekte bei 60 Bildern je Sekunde, Start unter 0,2 s, Dauertest ohne Speicherzuwachs;
   Rückgängig-Speicher entfernter Seiten wird aufgeräumt.
 - Spotlight liegt auf der Taste S.
+- Kein Text auf Zeigern: Namen sehr kurzer Zeiger weichen aus, im Fenster „Rotierender Zeiger“ liegen die Namen
+  frei neben den Spitzen; im Standbild stehen φ/Δt und die Beschriftung der Zeitachse frei von Achsenwerten.
+- Eingefügte Vorlagen und Standbilder rücken ganz in den freien Bereich (nicht unter Leisten oder das Fenster);
+  Fenster öffnen beim ersten Mal zwischen den Leisten.
 - README in drei Sprachen mit QR-Code und Bildschirmfotos, Abläufe für Lehrkräfte, Checkliste `docs/ABNAHME.md`.
 
 ## 0.8.0 – 12.12.2026

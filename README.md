@@ -56,7 +56,7 @@ vom **USB-Stick**. Auf dem iPhone/iPad: Safari → Teilen → „Zum Home-Bildsc
 T Text · F Formel · A Vektor · Z Zeiger · D Diagramm · O Drehzeiger · Y Funktionsgraph · N Rechner · B Körper ·
 G Geodreieck · R Lineal · C Zirkel · X Laser · S Spotlight · U Abdecken · Q Handy koppeln · Strg/⌘ Z rückgängig ·
 Strg/⌘ ⇧ Z wiederholen · Entf löscht · Strg/⌘ D dupliziert · Bild ↑/↓ Seite · 0 einpassen · 1 auf 100 % ·
-Leertaste + Ziehen verschiebt · Esc beendet. Die vollständige Liste steht in der Hilfe (?).
+Leertaste + Ziehen verschiebt · Esc beendet. Die vollständige Liste steht in der **Hilfe** (Knopf oben rechts).
 
 **Adresse mit Zusätzen:** `?lang=fr` bzw. `?lang=en` (Sprache), `?beamer=1` (Beamer-Modus), `?einfach=1`
 (einfache Ansicht).
@@ -70,11 +70,11 @@ Leertaste + Ziehen verschiebt · Esc beendet. Die vollständige Liste steht in d
    drehen und an der Kante entlang zeichnen. Mit `W` nachmessen.
 3. **Vektoren addieren:** Mit `A` zwei Vektoren ziehen (Rasterfang), beide antippen und im Fenster *Vektoren*
    **Summe** wählen – als Parallelogramm oder Kopf an Fuß; Komponenten einblenden.
-4. **Zeigerdiagramm RLC:** **Vorlagen** → *RLC in Reihe*, oder **Schaltung eingeben** mit eigenen Werten; Zeiger
-   und Rechenweg erscheinen auf der Tafel. Mit dem **Drehzeiger** `O` laufen Zeiger und Liniendiagramm synchron,
-   **Standbild auf die Tafel** hält einen Moment fest.
-5. **Liniendiagramm aus Messwerten:** Diagramm `D` → *Messwerte*, die Tabelle aus Excel einfügen, Achsen „U in V“
-   und „I in mA“ beschriften, Ausgleichskurve *linear* mit R² einblenden.
+4. **Zeigerdiagramm RLC:** **Vorlagen** → *RLC in Reihe* → **Einfügen**, oder **Schaltung eingeben** mit eigenen
+   Werten; Zeiger und Rechenweg erscheinen auf der Tafel. Der **Drehzeiger** `O` zeigt Zeiger und Liniendiagramm
+   synchron (eigene Werte für Scheitelwert und φ eintragen), **Standbild auf die Tafel** hält einen Moment fest.
+5. **Liniendiagramm aus Messwerten:** Diagramm `D` → *Messwerte* (Achsen „U in V“ und „I in mA“ sind vorbelegt),
+   die Tabelle aus Excel einfügen, Ausgleichskurve *linear* mit R² einblenden.
 
 Für den Test am Schul-Display gibt es die Checkliste **[docs/ABNAHME.md](docs/ABNAHME.md)**.
 
@@ -154,11 +154,11 @@ Einzelheiten in [docs/DATENSCHUTZ.md](docs/DATENSCHUTZ.md) und in der App unter 
 ## Section française
 
 **Tableau numérique pour les mathématiques et l’électrotechnique** – pour l’écran interactif en classe, le
-projecteur, l’iPad, le Mac et l’iPhone. Constructions comme sur papier (équerre, compas, règle, rapporteur),
+vidéoprojecteur, l’iPad, le Mac et l’iPhone. Constructions comme sur papier (équerre, compas, règle, rapporteur),
 cotation des longueurs et des angles, vecteurs, **diagrammes de Fresnel** avec modèles (RLC, triphasé étoile et
 triangle : tensions en bleu, courants en rouge) et **saisie d’un circuit** avec le calcul complexe détaillé,
 diagrammes selon DIN 461, graphes de fonctions, calculatrice complexe, solides en 3D, outils de présentation
-(pointeur laser, projecteur, cache), import de fiches PDF, export PNG/PDF. Le téléphone devient tablette à dessin et
+(pointeur laser, spot lumineux, cache), import de fiches PDF, export PNG/PDF. Le téléphone devient tablette à dessin et
 télécommande par **QR-code** (chiffrement de bout en bout). Fonctionne hors ligne et depuis une **clé USB**
 (un seul fichier). Interface en français, allemand et anglais.
 

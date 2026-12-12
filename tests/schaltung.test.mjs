@@ -14,6 +14,7 @@ import { alleKacheln, kachelZeiger, vorschauSvg, GRUPPEN } from '../js/kern/vorl
 import { berechne, vorlageObjekte, VORLAGEN, standardWerte, vorlage } from '../js/kern/zeiger-vorlagen.js';
 import { spitzeVon, STANDARD_FARBE } from '../js/kern/zeiger.js';
 import { anwenden } from '../js/modell/operationen.js';
+import { standbild } from '../js/kern/rotation.js';
 import { mitMassstaeben, textKaesten, linienVon, kaestenUeberlappen } from '../js/modell/typen-zeiger.js';
 import '../js/modell/typen-formel.js';
 import { BEREICHE } from '../js/sprachen/liste.js';
@@ -581,6 +582,28 @@ function kollisionen(objekte, ms) {
   }
   return fehler;
 }
+
+run('Zeiger-Vorlagen und Standbild: kein Text auf einem Zeiger (auch bei sehr kurzen Zeigern)', () => {
+  const varianten = { '': {}, res: { XL: 100, XC: 100 }, kap: { XL: 40, XC: 160 }, klein: { R: 300, XL: 20, XC: 10 }, dreieck: { schaltung: 'dreieck' }, phi0: { phi: 0 }, phiNeg: { phi: -60 }, phi90: { phi: 90 }, unsym: { unsym: true }, ohneAussen: { aussen: false }, w0: { w0: 0 }, dreieckUnsym: { schaltung: 'dreieck', unsym: true }, kapLeist: { kapazitiv: true }, cos: { cos1: 0.5, cos2: 1 } };
+  for (const v of VORLAGEN) for (const [name, aend] of Object.entries(varianten)) {
+    if (name && !Object.keys(aend).some((k) => v.felder.includes(k))) continue;
+    let erg; erg = berechne(v.id, { ...standardWerte(v.id), ...aend });
+    if (!erg || erg.fehler) continue;
+    const { objekte, massstaebe } = vorlageObjekte(erg, { mitte: [100, 80], massstaebe: {} });
+    const f = kollisionen(objekte, massstaebe);
+    check(f.length === 0, `Vorlage ${v.id} (${name || 'Standard'}): ${f.length ? [...new Set(f)].slice(0, 3).join('; ') : 'frei'}`);
+  }
+  let nr = 0; const neueId = () => 's' + (++nr);
+  const paare = [[0, -30], [0, 0], [0, 90], [0, -90], [30, 30.5], [0, 180], [45, 60], [0, 12], [-20, -160]];
+  for (const [p1, p2] of paare) for (const summe of [false, true]) for (const wt of [0, 50, 135, 200, 300]) {
+    const liste = [{ name: 'U', scheitel: 325, phi: p1, einheit: 'V', groesse: 'spannung', farbe: 'blau' }, summe ? { name: 'U_2', scheitel: 200, phi: p2, einheit: 'V', groesse: 'spannung', farbe: 'rot' } : { name: 'I', scheitel: 10, phi: p2, einheit: 'A', groesse: 'strom', farbe: 'rot' }];
+    const seite = { id: 'S', massstaebe: {}, objekte: [] };
+    const r = standbild(liste, { summe, f: 50, anzeigen: {} }, { seite, wt, ort: [60, 80], neueId, namen: {} });
+    const ms = r.op.ops.find((o) => o.art === 'seite_aendern').felder.massstaebe;
+    const f = kollisionen(r.zeiger, ms);
+    check(f.length === 0, `Standbild φ ${p1}/${p2}${summe ? ' Summe' : ''} ωt ${wt}: ${f.length ? [...new Set(f)].join('; ') : 'frei'}`);
+  }
+});
 
 run('Schaltung: Beschriftungen kollidieren nicht (auch bei φ ≈ 0)', () => {
   const XL = 2 * Math.PI * 50 * 0.5, XC = 1 / (2 * Math.PI * 50 * 20e-6);

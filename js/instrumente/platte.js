@@ -199,6 +199,7 @@ function abstandZuKanten(kanten, lx, ly) {
 
 let frei = null;                // { zeit, r: [x0, y0, x1, y1] } – von keiner Leiste verdeckter Teil der Tafel
 /// Teil der Tafel (CSS-Pixel der Tafel), den keine Leiste am Rand verdeckt (kurz gemerkt)
+export function freieFlaecheNeu() { frei = null; }
 export function freieFlaeche(k) {
   const jetzt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const B = k.zeichner.breite, H = k.zeichner.hoehe;
@@ -207,16 +208,17 @@ export function freieFlaeche(k) {
   const app = k.app, fl = k.flaeche;
   if (app && fl && fl.getBoundingClientRect) {
     const f = fl.getBoundingClientRect();
-    for (const el of app.children) {
-      if (el === fl || el === eingabeEl || el.classList.contains('meldungen')) continue;
+    // zwei Durchgänge: eine Leiste, die an einer Randleiste anliegt (Kontextleiste über der Werkzeugleiste), zählt mit
+    for (const el of [...app.children, ...app.children]) {
+      if (el === fl || el === eingabeEl || el.classList.contains('meldungen') || el.classList.contains('fenster')) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2 || getComputedStyle(el).visibility === 'hidden') continue;
       const l = r.left - f.left, o = r.top - f.top, re = r.right - f.left, u = r.bottom - f.top;
       if (re <= 0 || u <= 0 || l >= B || o >= H) continue;
       // Leisten am Rand: über mehr als ein Drittel der Kante; kleinere Inseln an einer Ecke zählen mit
       const breit = r.width > B / 3, hoch = r.height > H / 3;
-      if (o <= 20 && (breit || r.width >= r.height)) y0 = Math.max(y0, u);
-      else if (u >= H - 20 && (breit || r.width >= r.height)) y1 = Math.min(y1, o);
+      if (o <= y0 + 20 && (breit || r.width >= r.height)) y0 = Math.max(y0, u);
+      else if (u >= y1 - 20 && (breit || r.width >= r.height)) y1 = Math.min(y1, o);
       else if (l <= 20 && (hoch || r.height > r.width)) x0 = Math.max(x0, re);
       else if (re >= B - 20 && (hoch || r.height > r.width)) x1 = Math.min(x1, l);
     }

@@ -272,6 +272,19 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
         }
       }
     }
+    // sehr kurzer Zeiger oder keine freie Lage am Schaft: rund um die Spitze suchen (auch weiter weg), statt den
+    // Namen auf einen fremden Zeiger zu legen
+    if (best.wert >= 100) {
+      for (const r of [2, 4, 7, 10, 14, 19, 25, 32]) {
+        for (let i = 0; i < 24; i++) {
+          const w = i * Math.PI / 12;
+          const x = s[0] + Math.cos(w) * (r + m0.b / 2), y = s[1] - Math.sin(w) * (r + m0.h / 2);
+          const k = [x - m0.b / 2, y - m0.h / 2, x + m0.b / 2, y + m0.h / 2];
+          const wert = kosten(k, o.id) * 100 + 20 + r * 2;
+          if (wert < best.wert) best = { wert, x, y, k };
+        }
+      }
+    }
     o.lage = [best.x - mx, best.y - my];
     belegt.push([best.k[0] - 0.6, best.k[1] - 0.6, best.k[2] + 0.6, best.k[3] + 0.6]);
   }

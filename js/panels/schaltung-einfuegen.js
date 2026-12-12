@@ -41,8 +41,7 @@ export function fuegeSatzEin(k, satz, { kennung = null } = {}) {
     for (const o of satz.objekte) ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: o });
     k.fuehreAus({ art: 'gruppe', ops });
     const g = mitMassstaeben(m, () => gesamtGrenzen(satz.objekte));
-    const [x0, y0] = k.kamera.zuWelt(0, 0), [x1, y1] = k.kamera.zuWelt(k.zeichner.breite, k.zeichner.hoehe);
-    if (g && (g[2] - g[0] > (x1 - x0) * 0.9 || g[3] - g[1] > (y1 - y0) * 0.9) && k.ansicht && k.ansicht.einpassen) k.ansicht.einpassen();
+    if (g && k.ansicht && k.ansicht.zeige) k.ansicht.zeige(g);
     return true;
   }
   // neue Seite dahinter mit Papier und Tafel der aktuellen

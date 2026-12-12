@@ -9,6 +9,8 @@ import { VORLAGEN, FELDER, vorlage, standardWerte, berechne, vorlageObjekte, erg
 import { baueDialog, knopfEl, feldEl, zahlFeld, wahlFeld, schalterFeld, zahlText, setzeFormel } from './zeiger-eingabe.js';
 import { neueSeite } from '../modell/dokument.js';
 import { markiereSatz } from '../kern/satz.js';
+import { gesamtGrenzen } from '../modell/objekte.js';
+import { mitMassstaeben } from '../modell/typen-zeiger.js';
 
 let vd = null;
 let kontext = null;
@@ -134,6 +136,7 @@ function einfuegen() {
     const ops = [{ art: 'seite_aendern', id: seite.id, felder: { massstaebe } }];
     for (const o of objekte) ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: o });
     k.fuehreAus({ art: 'gruppe', ops });
+    if (k.ansicht && k.ansicht.zeige) k.ansicht.zeige(mitMassstaeben(massstaebe, () => gesamtGrenzen(objekte)));
     return;
   }
   // neue Seite dahinter mit Papier und Tafel der aktuellen

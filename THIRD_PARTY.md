@@ -23,3 +23,15 @@ Fremdbibliotheken liegen ausschließlich im Ordner `vendor/`, jeweils mit ihrer 
   `sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==`
 - Änderung: keine (Dateien unverändert kopiert). Nicht mitgenommen: `cmaps/` (nur für Schriften asiatischer Sprachen
   ohne eingebettete Zeichentabelle), Quelltext-Fassungen, Sourcemaps, `quickjs` (PDF-Skripte bleiben aus).
+
+## Vermittlungsserver (`server/`, nicht Teil der Web-App)
+
+Die Web-App selbst lädt nichts davon; diese Pakete werden nur beim Einrichten des Servers über `npm install`
+geholt (Fassungen laut `server/package-lock.json`) und liegen nicht im Repository.
+
+- **@simplewebauthn/server** (^14.2.0) – prüft Passkey-Registrierung und -Anmeldung im Worker. Lizenz: MIT,
+  © Matthew Miller. Quelle: npm (registry.npmjs.org).
+- **wrangler** (4.173.1, nur Entwicklung) – lokaler Testlauf und Bereitstellen des Workers. Lizenz: MIT oder
+  Apache-2.0, © Cloudflare, Inc. Quelle: npm.
+- **ws** (^8.23.2, nur Entwicklung) – WebSocket-Gegenstelle für die Servertests. Lizenz: MIT, © Einar Otto Stangvik
+  und Mitwirkende. Quelle: npm.

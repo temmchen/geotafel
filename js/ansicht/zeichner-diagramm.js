@@ -113,12 +113,15 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
       const [x] = ab.zuMm(wert, 0);
       linie(ctx, x, y - STRICH / 2, x, y + STRICH / 2);
       if (!mitNull && wert === 0 && Math.abs(x - ab.yAchseX) < 0.01) continue;
-      text(ctx, s, x, unten, SCHRIFT, 'mitte', rand);
+      // unter einer rechten Achse stünde der letzte Wert auf deren Linie: links daneben setzen
+      if (o.achsen.y2 && Math.abs(x - ab.x1) < 0.01) text(ctx, s, x - 0.9, unten, SCHRIFT, 'rechts', rand);
+      else text(ctx, s, x, unten, SCHRIFT, 'mitte', rand);
       letzte.push(x);
     }
     letzte = letzte.slice(-2);
     // Formelzeichen (und „in V“) über dem Pfeil, rechtsbündig an der Spitze
-    zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
+    // mit rechter Achse links von ihr (sonst läge der Text auf der Achse und ihren Werten)
+    zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
     if (zwischen && letzte.length === 2) text(ctx, at.einheit, (letzte[0] + letzte[1]) / 2, unten, SCHRIFT, 'mitte', rand);
     return;
   }
@@ -131,7 +134,8 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
     const [, y] = ab.zuMm(0, wert, seite === 'y2' ? 'y2' : 'y');
     linie(ctx, x - STRICH / 2, y, x + STRICH / 2, y);
     if (!mitNull && wert === 0 && !rechts && Math.abs(y - ab.xAchseY) < 0.01) continue;
-    if (rechts) text(ctx, s, x + STRICH, y, SCHRIFT, 'links', rand);
+    // auf Höhe der x-Achse läuft deren Pfeil durch: den Wert der rechten Achse darunter setzen
+    if (rechts) text(ctx, s, x + STRICH, Math.abs(y - ab.xAchseY) < 0.01 ? y + SCHRIFT * 0.85 : y, SCHRIFT, 'links', rand);
     else text(ctx, s, x - STRICH, y, SCHRIFT, 'rechts', rand);
     letzte.push(y);
   }
@@ -257,9 +261,9 @@ function zeichneMasse(ctx, ab, o, u, rand) {
     let [x0, y0] = ab.zuMm(m.von[0], m.von[1], m.achse);
     let [x1, y1] = ab.zuMm(m.bis[0], m.bis[1], m.achse);
     if (Math.hypot(x1 - x0, y1 - y0) < 0.5) continue;
-    // φ/Δt: knapp unter der Nulllinie zwischen den Nulldurchgängen
+    // φ/Δt: unter der Zeile der Achsenwerte zwischen den Nulldurchgängen (nicht auf den Zahlen)
     const unter = m.art === 'phi';
-    if (unter) { y0 += 3; y1 += 3; }
+    if (unter) { const ab2 = SCHRIFT * 1.75 + 1.2; y0 += ab2; y1 += ab2; }
     ctx.save();
     ctx.strokeStyle = farbe;
     ctx.fillStyle = farbe;

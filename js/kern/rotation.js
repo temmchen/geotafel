@@ -12,6 +12,7 @@
 //   zeitachse(zustand)            Achse des Liniendiagramms (ωt in ° oder rad, t in ms)
 //   standbild(zeigerListe, zustand, opt) → Operation (Gruppe): Zeiger als Objekte 'zeiger' + ein 'diagramm'
 import { STANDARD_MASSSTAB } from './zeiger.js';
+import { ordneBeschriftungen } from '../modell/typen-zeiger.js';
 import { schoeneZahl, rahmenFuer, achse, TAU } from './diagramm.js';
 
 export const WURZEL2 = Math.SQRT2;
@@ -200,6 +201,9 @@ export function standbild(liste, zustand, opt) {
   if (s12) {
     zeigerObjekte.push(baueZeiger({ ...liste[0], ...s12, name: (opt.namen && opt.namen.summe) || (liste[0].name + ' + ' + liste[1].name), farbe: 'violett', komplex: liste[0].komplex }, { stil: { farbe: 'violett', staerke: 0.7, art: 'strich' } }));
   }
+
+  // Namen so legen, dass sie weder einander noch fremde Pfeile berühren
+  ordneBeschriftungen(zeigerObjekte, { ...vorhanden, ...neueMassstaebe });
 
   // Liniendiagramm rechts daneben, gleiche Länge je Einheit wie die Zeiger
   const e1 = einheiten[0], e2 = einheiten[1];

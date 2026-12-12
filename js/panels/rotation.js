@@ -14,7 +14,7 @@ import { meldung } from '../oberflaeche/meldung.js';
 import { t, sprache } from '../i18n.js';
 import { zahl, liesZahl, mitEinheit } from '../kern/zahlformat.js';
 import { farbe as farbWert, STIFT_FARBEN } from '../ansicht/stile.js';
-import { neueId } from '../modell/objekte.js';
+import { neueId, gesamtGrenzen } from '../modell/objekte.js';
 import { zeichneLaeufe, laeufeBreite } from '../ansicht/zeichner-diagramm.js';
 import { zeichneSpitze } from '../ansicht/zeichner-pfeile.js';
 import { achsenText, teilungsTexte, anteil, symbolLaeufe } from '../kern/diagramm.js';
@@ -326,11 +326,38 @@ function zeichneBild() {
     ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(sx - Math.cos(rw) * Math.min(6, l), sy - Math.sin(rw) * Math.min(6, l)); ctx.stroke();
     ctx.setLineDash([]);
     if (l > 2) zeichneSpitze(ctx, sx, sy, rw, Math.min(11, l * 0.6));
-    if (!z.summe && z.name) {
-      ctx.fillStyle = c;
-      const ox = Math.cos(rw) * 13, oy = Math.sin(rw) * 13;
-      formel(ctx, z.name, sx + ox, sy + oy, 12, 'mitte');
+  }
+  // Namen an den Spitzen: so, dass sie weder einen Zeiger noch eine Projektionslinie noch einander berühren
+  const strecken = [];
+  for (const z of alle) {
+    const [sx, sy] = spitze(z, wt, g.mitte, g.sk[z.einheit] || 1);
+    strecken.push([mx, my, sx, sy], [sx, sy, xc, sy]);
+  }
+  const trifft = (k) => strecken.some(([x0, y0, x1, y1]) => {
+    for (let i = 0; i <= 48; i++) { const x = x0 + (x1 - x0) * i / 48, y = y0 + (y1 - y0) * i / 48; if (x > k[0] && x < k[2] && y > k[1] && y < k[3]) return true; }
+    return false;
+  });
+  const namen = [];
+  for (const z of alle) {
+    if (z.summe || !z.name) continue;
+    const [sx, sy] = spitze(z, wt, g.mitte, g.sk[z.einheit] || 1);
+    const rw = Math.atan2(sy - my, sx - mx);
+    const bw = laeufeBreite(symbolLaeufe(z.name), 12) / 2 + 3, bh = 9;
+    let best = null;
+    for (const r of [13, 18, 24, 31]) {
+      for (const dw of [0.6, -0.6, 1.1, -1.1, 0, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+        const w = rw + dw;
+        const x = sx + Math.cos(w) * (r + Math.abs(Math.cos(w)) * (bw - 6)), y = sy + Math.sin(w) * r;
+        const k = [x - bw, y - bh, x + bw, y + bh];
+        const aussen = k[0] < 1 || k[1] < 1 || k[2] > g.b - 1 || k[3] > g.h - 1;
+        const wert = (trifft(k) ? 100 : 0) + (namen.some((n) => k[0] < n[2] && n[0] < k[2] && k[1] < n[3] && n[1] < k[3]) ? 100 : 0)
+          + (aussen ? 200 : 0) + (r - 13) + Math.abs(dw) * 2;
+        if (!best || wert < best.wert) best = { wert, x, y, k };
+      }
     }
+    namen.push(best.k);
+    ctx.fillStyle = fw(z.farbe);
+    formel(ctx, z.name, best.x, best.y, 12, 'mitte');
   }
   ctx.fillStyle = hg();
   ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, TAU); ctx.fill();
@@ -504,6 +531,7 @@ function legeStandbild() {
   const r = standbild(liste, zustand, { seite: s, wt, ort, neueId, namen: { summe: liste.length >= 2 ? liste[0].name + ' + ' + liste[1].name : '' } });
   k.fuehreAus(r.op);
   k.setzeAuswahl([...r.zeiger.map((o) => o.id), r.diagramm.id]);
+  if (k.ansicht && k.ansicht.zeige) k.ansicht.zeige(gesamtGrenzen([...r.zeiger, r.diagramm]), { meide: fen && fen.el });
   meldung(t('rotation.standbild.ok'), { dauer: 2000 });
   return r;
 }

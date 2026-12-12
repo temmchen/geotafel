@@ -5858,7 +5858,7 @@ function schuetzeKnoepfe(wurzel, ms = 600) {
 // ── js/instrumente/platte.js ──
 __def["js/instrumente/platte.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "farben": () => farben, "freieFlaeche": () => freieFlaeche, "zeichneStrecke": () => zeichneStrecke, "schliesseEingabe": () => schliesseEingabe, "zahlEingabe": () => zahlEingabe, "plattenTeile": () => plattenTeile, "registrierePlatte": () => registrierePlatte });
+__exportiere(__ns, { "farben": () => farben, "freieFlaecheNeu": () => freieFlaecheNeu, "freieFlaeche": () => freieFlaeche, "zeichneStrecke": () => zeichneStrecke, "schliesseEingabe": () => schliesseEingabe, "zahlEingabe": () => zahlEingabe, "plattenTeile": () => plattenTeile, "registrierePlatte": () => registrierePlatte });
 // platte.js – gemeinsame Bedienung der flachen Instrumente (Geodreieck, Lineal, Winkelmesser).
 //   Fläche ziehen      → verschieben; der Nullpunkt rastet auf Punkten, Endpunkten und Schnittpunkten ein, eine Kante
 //                        (bzw. eine Parallele des Geodreiecks) schmiegt sich an eine fast parallele Linie an
@@ -6060,6 +6060,7 @@ function abstandZuKanten(kanten, lx, ly) {
 
 let frei = null;                // { zeit, r: [x0, y0, x1, y1] } – von keiner Leiste verdeckter Teil der Tafel
 /// Teil der Tafel (CSS-Pixel der Tafel), den keine Leiste am Rand verdeckt (kurz gemerkt)
+function freieFlaecheNeu() { frei = null; }
 function freieFlaeche(k) {
   const jetzt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const B = k.zeichner.breite, H = k.zeichner.hoehe;
@@ -6068,16 +6069,17 @@ function freieFlaeche(k) {
   const app = k.app, fl = k.flaeche;
   if (app && fl && fl.getBoundingClientRect) {
     const f = fl.getBoundingClientRect();
-    for (const el of app.children) {
-      if (el === fl || el === eingabeEl || el.classList.contains('meldungen')) continue;
+    // zwei Durchgänge: eine Leiste, die an einer Randleiste anliegt (Kontextleiste über der Werkzeugleiste), zählt mit
+    for (const el of [...app.children, ...app.children]) {
+      if (el === fl || el === eingabeEl || el.classList.contains('meldungen') || el.classList.contains('fenster')) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2 || getComputedStyle(el).visibility === 'hidden') continue;
       const l = r.left - f.left, o = r.top - f.top, re = r.right - f.left, u = r.bottom - f.top;
       if (re <= 0 || u <= 0 || l >= B || o >= H) continue;
       // Leisten am Rand: über mehr als ein Drittel der Kante; kleinere Inseln an einer Ecke zählen mit
       const breit = r.width > B / 3, hoch = r.height > H / 3;
-      if (o <= 20 && (breit || r.width >= r.height)) y0 = Math.max(y0, u);
-      else if (u >= H - 20 && (breit || r.width >= r.height)) y1 = Math.min(y1, o);
+      if (o <= y0 + 20 && (breit || r.width >= r.height)) y0 = Math.max(y0, u);
+      else if (u >= y1 - 20 && (breit || r.width >= r.height)) y1 = Math.min(y1, o);
       else if (l <= 20 && (hoch || r.height > r.width)) x0 = Math.max(x0, re);
       else if (re >= B - 20 && (hoch || r.height > r.width)) x1 = Math.min(x1, l);
     }
@@ -8942,6 +8944,25 @@ function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse = '' }) 
   };
   const sichern = () => merke(id, { ...lage });
 
+  // Beim allerersten Öffnen (noch keine gemerkte Lage) in den freien Raum zwischen den Leisten legen, damit das
+  // Fenster weder die Werkzeugleiste noch die Kontextleiste verdeckt; danach bestimmt der Nutzer die Lage.
+  let frisch = typeof gemerkt.y !== 'number' && typeof gemerkt.h !== 'number';
+  function passeInFreienRaum() {
+    if (schmal()) return;
+    const A = app.getBoundingClientRect();
+    let oben = 0, unten = A.height;
+    for (const l of document.querySelectorAll('.gt-huelle, .gt-kontextleiste, .gt-dauerleiste')) {
+      const r = l.getBoundingClientRect();
+      if (!r.width || !r.height || r.width < A.width * 0.3) continue;      // nur waagerechte Leisten
+      if (r.top - A.top < A.height / 2) oben = Math.max(oben, r.bottom - A.top);
+      else unten = Math.min(unten, r.top - A.top);
+    }
+    const frei = unten - oben - 16;
+    if (frei < MIN_H) return;
+    lage.h = Math.min(lage.h, frei);
+    lage.y = Math.max(oben + 8, Math.min(lage.y, unten - 8 - lage.h));
+  }
+
   let vorherFokus = null;
 
   const f = {
@@ -8957,6 +8978,7 @@ function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse = '' }) 
       sichern();
       stapel.push(f);
       nachVorne();
+      if (frisch) { frisch = false; passeInFreienRaum(); }
       anwenden();
       if (opt.fokus === false) return;
       requestAnimationFrame(() => {
@@ -15387,6 +15409,19 @@ function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
           const k = [x - m0.b / 2, y - m0.h / 2, x + m0.b / 2, y + m0.h / 2];
           const wert = kosten(k, o.id) * 100 + extra * 2 + Math.abs(t - 0.5) * 12 + (t > 1 ? 10 : 0) + (seite !== vorzug ? 9 : 0);
           if (!best || wert < best.wert) best = { wert, x, y, k };
+        }
+      }
+    }
+    // sehr kurzer Zeiger oder keine freie Lage am Schaft: rund um die Spitze suchen (auch weiter weg), statt den
+    // Namen auf einen fremden Zeiger zu legen
+    if (best.wert >= 100) {
+      for (const r of [2, 4, 7, 10, 14, 19, 25, 32]) {
+        for (let i = 0; i < 24; i++) {
+          const w = i * Math.PI / 12;
+          const x = s[0] + Math.cos(w) * (r + m0.b / 2), y = s[1] - Math.sin(w) * (r + m0.h / 2);
+          const k = [x - m0.b / 2, y - m0.h / 2, x + m0.b / 2, y + m0.h / 2];
+          const wert = kosten(k, o.id) * 100 + 20 + r * 2;
+          if (wert < best.wert) best = { wert, x, y, k };
         }
       }
     }
@@ -26146,6 +26181,8 @@ const { VORLAGEN, FELDER, vorlage, standardWerte, berechne, vorlageObjekte, erge
 const { baueDialog, knopfEl, feldEl, zahlFeld, wahlFeld, schalterFeld, zahlText, setzeFormel } = __hole('js/panels/zeiger-eingabe.js');
 const { neueSeite } = __hole('js/modell/dokument.js');
 const { markiereSatz } = __hole('js/kern/satz.js');
+const { gesamtGrenzen } = __hole('js/modell/objekte.js');
+const { mitMassstaeben } = __hole('js/modell/typen-zeiger.js');
 
 let vd = null;
 let kontext = null;
@@ -26271,6 +26308,7 @@ function einfuegen() {
     const ops = [{ art: 'seite_aendern', id: seite.id, felder: { massstaebe } }];
     for (const o of objekte) ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: o });
     k.fuehreAus({ art: 'gruppe', ops });
+    if (k.ansicht && k.ansicht.zeige) k.ansicht.zeige(mitMassstaeben(massstaebe, () => gesamtGrenzen(objekte)));
     return;
   }
   // neue Seite dahinter mit Papier und Tafel der aktuellen
@@ -29425,12 +29463,15 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
       const [x] = ab.zuMm(wert, 0);
       linie(ctx, x, y - STRICH / 2, x, y + STRICH / 2);
       if (!mitNull && wert === 0 && Math.abs(x - ab.yAchseX) < 0.01) continue;
-      text(ctx, s, x, unten, SCHRIFT, 'mitte', rand);
+      // unter einer rechten Achse stünde der letzte Wert auf deren Linie: links daneben setzen
+      if (o.achsen.y2 && Math.abs(x - ab.x1) < 0.01) text(ctx, s, x - 0.9, unten, SCHRIFT, 'rechts', rand);
+      else text(ctx, s, x, unten, SCHRIFT, 'mitte', rand);
       letzte.push(x);
     }
     letzte = letzte.slice(-2);
     // Formelzeichen (und „in V“) über dem Pfeil, rechtsbündig an der Spitze
-    zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
+    // mit rechter Achse links von ihr (sonst läge der Text auf der Achse und ihren Werten)
+    zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
     if (zwischen && letzte.length === 2) text(ctx, at.einheit, (letzte[0] + letzte[1]) / 2, unten, SCHRIFT, 'mitte', rand);
     return;
   }
@@ -29443,7 +29484,8 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
     const [, y] = ab.zuMm(0, wert, seite === 'y2' ? 'y2' : 'y');
     linie(ctx, x - STRICH / 2, y, x + STRICH / 2, y);
     if (!mitNull && wert === 0 && !rechts && Math.abs(y - ab.xAchseY) < 0.01) continue;
-    if (rechts) text(ctx, s, x + STRICH, y, SCHRIFT, 'links', rand);
+    // auf Höhe der x-Achse läuft deren Pfeil durch: den Wert der rechten Achse darunter setzen
+    if (rechts) text(ctx, s, x + STRICH, Math.abs(y - ab.xAchseY) < 0.01 ? y + SCHRIFT * 0.85 : y, SCHRIFT, 'links', rand);
     else text(ctx, s, x - STRICH, y, SCHRIFT, 'rechts', rand);
     letzte.push(y);
   }
@@ -29569,9 +29611,9 @@ function zeichneMasse(ctx, ab, o, u, rand) {
     let [x0, y0] = ab.zuMm(m.von[0], m.von[1], m.achse);
     let [x1, y1] = ab.zuMm(m.bis[0], m.bis[1], m.achse);
     if (Math.hypot(x1 - x0, y1 - y0) < 0.5) continue;
-    // φ/Δt: knapp unter der Nulllinie zwischen den Nulldurchgängen
+    // φ/Δt: unter der Zeile der Achsenwerte zwischen den Nulldurchgängen (nicht auf den Zahlen)
     const unter = m.art === 'phi';
-    if (unter) { y0 += 3; y1 += 3; }
+    if (unter) { const ab2 = SCHRIFT * 1.75 + 1.2; y0 += ab2; y1 += ab2; }
     ctx.save();
     ctx.strokeStyle = farbe;
     ctx.fillStyle = farbe;
@@ -30604,6 +30646,7 @@ __exportiere(__ns, { "standardZustand": () => standardZustand, "normiere": () =>
 //   zeitachse(zustand)            Achse des Liniendiagramms (ωt in ° oder rad, t in ms)
 //   standbild(zeigerListe, zustand, opt) → Operation (Gruppe): Zeiger als Objekte 'zeiger' + ein 'diagramm'
 const { STANDARD_MASSSTAB } = __hole('js/kern/zeiger.js');
+const { ordneBeschriftungen } = __hole('js/modell/typen-zeiger.js');
 const { schoeneZahl, rahmenFuer, achse, TAU } = __hole('js/kern/diagramm.js');
 
 const WURZEL2 = Math.SQRT2;
@@ -30793,6 +30836,9 @@ function standbild(liste, zustand, opt) {
     zeigerObjekte.push(baueZeiger({ ...liste[0], ...s12, name: (opt.namen && opt.namen.summe) || (liste[0].name + ' + ' + liste[1].name), farbe: 'violett', komplex: liste[0].komplex }, { stil: { farbe: 'violett', staerke: 0.7, art: 'strich' } }));
   }
 
+  // Namen so legen, dass sie weder einander noch fremde Pfeile berühren
+  ordneBeschriftungen(zeigerObjekte, { ...vorhanden, ...neueMassstaebe });
+
   // Liniendiagramm rechts daneben, gleiche Länge je Einheit wie die Zeiger
   const e1 = einheiten[0], e2 = einheiten[1];
   const radius = Math.max(...zeigerObjekte.map((o) => Math.abs(o.betrag) * mmJe(o.einheit)), 10);
@@ -30856,7 +30902,7 @@ const { meldung } = __hole('js/oberflaeche/meldung.js');
 const { t, sprache } = __hole('js/i18n.js');
 const { zahl, liesZahl, mitEinheit } = __hole('js/kern/zahlformat.js');
 const { farbe: farbWert, STIFT_FARBEN } = __hole('js/ansicht/stile.js');
-const { neueId } = __hole('js/modell/objekte.js');
+const { neueId, gesamtGrenzen } = __hole('js/modell/objekte.js');
 const { zeichneLaeufe, laeufeBreite } = __hole('js/ansicht/zeichner-diagramm.js');
 const { zeichneSpitze } = __hole('js/ansicht/zeichner-pfeile.js');
 const { achsenText, teilungsTexte, anteil, symbolLaeufe } = __hole('js/kern/diagramm.js');
@@ -31168,11 +31214,38 @@ function zeichneBild() {
     ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(sx - Math.cos(rw) * Math.min(6, l), sy - Math.sin(rw) * Math.min(6, l)); ctx.stroke();
     ctx.setLineDash([]);
     if (l > 2) zeichneSpitze(ctx, sx, sy, rw, Math.min(11, l * 0.6));
-    if (!z.summe && z.name) {
-      ctx.fillStyle = c;
-      const ox = Math.cos(rw) * 13, oy = Math.sin(rw) * 13;
-      formel(ctx, z.name, sx + ox, sy + oy, 12, 'mitte');
+  }
+  // Namen an den Spitzen: so, dass sie weder einen Zeiger noch eine Projektionslinie noch einander berühren
+  const strecken = [];
+  for (const z of alle) {
+    const [sx, sy] = spitze(z, wt, g.mitte, g.sk[z.einheit] || 1);
+    strecken.push([mx, my, sx, sy], [sx, sy, xc, sy]);
+  }
+  const trifft = (k) => strecken.some(([x0, y0, x1, y1]) => {
+    for (let i = 0; i <= 48; i++) { const x = x0 + (x1 - x0) * i / 48, y = y0 + (y1 - y0) * i / 48; if (x > k[0] && x < k[2] && y > k[1] && y < k[3]) return true; }
+    return false;
+  });
+  const namen = [];
+  for (const z of alle) {
+    if (z.summe || !z.name) continue;
+    const [sx, sy] = spitze(z, wt, g.mitte, g.sk[z.einheit] || 1);
+    const rw = Math.atan2(sy - my, sx - mx);
+    const bw = laeufeBreite(symbolLaeufe(z.name), 12) / 2 + 3, bh = 9;
+    let best = null;
+    for (const r of [13, 18, 24, 31]) {
+      for (const dw of [0.6, -0.6, 1.1, -1.1, 0, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+        const w = rw + dw;
+        const x = sx + Math.cos(w) * (r + Math.abs(Math.cos(w)) * (bw - 6)), y = sy + Math.sin(w) * r;
+        const k = [x - bw, y - bh, x + bw, y + bh];
+        const aussen = k[0] < 1 || k[1] < 1 || k[2] > g.b - 1 || k[3] > g.h - 1;
+        const wert = (trifft(k) ? 100 : 0) + (namen.some((n) => k[0] < n[2] && n[0] < k[2] && k[1] < n[3] && n[1] < k[3]) ? 100 : 0)
+          + (aussen ? 200 : 0) + (r - 13) + Math.abs(dw) * 2;
+        if (!best || wert < best.wert) best = { wert, x, y, k };
+      }
     }
+    namen.push(best.k);
+    ctx.fillStyle = fw(z.farbe);
+    formel(ctx, z.name, best.x, best.y, 12, 'mitte');
   }
   ctx.fillStyle = hg();
   ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, TAU); ctx.fill();
@@ -31346,6 +31419,7 @@ function legeStandbild() {
   const r = standbild(liste, zustand, { seite: s, wt, ort, neueId, namen: { summe: liste.length >= 2 ? liste[0].name + ' + ' + liste[1].name : '' } });
   k.fuehreAus(r.op);
   k.setzeAuswahl([...r.zeiger.map((o) => o.id), r.diagramm.id]);
+  if (k.ansicht && k.ansicht.zeige) k.ansicht.zeige(gesamtGrenzen([...r.zeiger, r.diagramm]), { meide: fen && fen.el });
   meldung(t('rotation.standbild.ok'), { dauer: 2000 });
   return r;
 }
@@ -41212,8 +41286,7 @@ function fuegeSatzEin(k, satz, { kennung = null } = {}) {
     for (const o of satz.objekte) ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: o });
     k.fuehreAus({ art: 'gruppe', ops });
     const g = mitMassstaeben(m, () => gesamtGrenzen(satz.objekte));
-    const [x0, y0] = k.kamera.zuWelt(0, 0), [x1, y1] = k.kamera.zuWelt(k.zeichner.breite, k.zeichner.hoehe);
-    if (g && (g[2] - g[0] > (x1 - x0) * 0.9 || g[3] - g[1] > (y1 - y0) * 0.9) && k.ansicht && k.ansicht.einpassen) k.ansicht.einpassen();
+    if (g && k.ansicht && k.ansicht.zeige) k.ansicht.zeige(g);
     return true;
   }
   // neue Seite dahinter mit Papier und Tafel der aktuellen
@@ -51095,7 +51168,7 @@ __hole('js/ansicht/zeichner-mass.js');
 __hole('js/werkzeuge/hilfen.js');
 __hole('js/werkzeuge/masse.js');
 const { setzeVorstufe } = __hole('js/zustand.js');
-const { freieFlaeche } = __hole('js/instrumente/platte.js');
+const { freieFlaeche, freieFlaecheNeu } = __hole('js/instrumente/platte.js');
 const { Kamera, PX_PRO_MM } = __hole('js/ansicht/kamera.js');
 const { TAFEL_NAMEN } = __hole('js/ansicht/stile.js');
 const { PAPIERE } = __hole('js/ansicht/raster.js');
@@ -51211,6 +51284,30 @@ const k = {
       // in den Teil der Tafel, den keine Leiste verdeckt
       if (g) kamera.einpassenIn(g, freieFlaeche(k), 48);
       else kamera.setze({ x: -12, y: -12, z: 1 });
+    },
+    /// bringt den Weltbereich g = [x0, y0, x1, y1] ganz in den von Leisten freien Teil (nach dem nächsten Bild,
+    /// wenn die Kontextleiste steht): verschiebt nur so weit wie nötig; passt er nicht, wird verkleinert
+    /// opt.meide: Element (offenes Fenster), neben dem der Bereich liegen soll
+    zeige(g, opt = {}) {
+      if (!g) return;
+      const tu = () => {
+        freieFlaecheNeu();
+        const F = [...freieFlaeche(k)], r = 14;
+        if (opt.meide && !opt.meide.hidden && opt.meide.getBoundingClientRect) {
+          const m = opt.meide.getBoundingClientRect(), f = flaeche.getBoundingClientRect();
+          const l = m.left - f.left, re = m.right - f.left;
+          // nur wenn daneben genug Platz bleibt (sonst läge das Fenster ohnehin über allem)
+          if (l - F[0] >= F[2] - re && l - F[0] > 240) F[2] = Math.min(F[2], l);
+          else if (F[2] - re > 240) F[0] = Math.max(F[0], re);
+        }
+        const [a, b] = kamera.zuSchirm(g[0], g[1]), [c, d] = kamera.zuSchirm(g[2], g[3]);
+        if (a >= F[0] + r && b >= F[1] + r && c <= F[2] - r && d <= F[3] - r) return;
+        if (c - a > F[2] - F[0] - 2 * r || d - b > F[3] - F[1] - 2 * r) { kamera.einpassenIn(g, F, 24); return; }
+        const dx = a < F[0] + r ? F[0] + r - a : c > F[2] - r ? F[2] - r - c : 0;
+        const dy = b < F[1] + r ? F[1] + r - b : d > F[3] - r ? F[3] - r - d : 0;
+        kamera.verschiebe(dx, dy);
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(tu)); else tu();
     },
     hundert() { kamera.zoomeAuf(1, zeichner.breite / 2, zeichner.hoehe / 2); },
     zoome(faktor) { kamera.zoome(faktor, zeichner.breite / 2, zeichner.hoehe / 2); },

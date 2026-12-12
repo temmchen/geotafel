@@ -22,7 +22,7 @@ import './ansicht/zeichner-mass.js';
 import './werkzeuge/hilfen.js';
 import './werkzeuge/masse.js';
 import { setzeVorstufe } from './zustand.js';
-import { freieFlaeche } from './instrumente/platte.js';
+import { freieFlaeche, freieFlaecheNeu } from './instrumente/platte.js';
 import { Kamera, PX_PRO_MM } from './ansicht/kamera.js';
 import { TAFEL_NAMEN } from './ansicht/stile.js';
 import { PAPIERE } from './ansicht/raster.js';
@@ -138,6 +138,30 @@ export const k = {
       // in den Teil der Tafel, den keine Leiste verdeckt
       if (g) kamera.einpassenIn(g, freieFlaeche(k), 48);
       else kamera.setze({ x: -12, y: -12, z: 1 });
+    },
+    /// bringt den Weltbereich g = [x0, y0, x1, y1] ganz in den von Leisten freien Teil (nach dem nächsten Bild,
+    /// wenn die Kontextleiste steht): verschiebt nur so weit wie nötig; passt er nicht, wird verkleinert
+    /// opt.meide: Element (offenes Fenster), neben dem der Bereich liegen soll
+    zeige(g, opt = {}) {
+      if (!g) return;
+      const tu = () => {
+        freieFlaecheNeu();
+        const F = [...freieFlaeche(k)], r = 14;
+        if (opt.meide && !opt.meide.hidden && opt.meide.getBoundingClientRect) {
+          const m = opt.meide.getBoundingClientRect(), f = flaeche.getBoundingClientRect();
+          const l = m.left - f.left, re = m.right - f.left;
+          // nur wenn daneben genug Platz bleibt (sonst läge das Fenster ohnehin über allem)
+          if (l - F[0] >= F[2] - re && l - F[0] > 240) F[2] = Math.min(F[2], l);
+          else if (F[2] - re > 240) F[0] = Math.max(F[0], re);
+        }
+        const [a, b] = kamera.zuSchirm(g[0], g[1]), [c, d] = kamera.zuSchirm(g[2], g[3]);
+        if (a >= F[0] + r && b >= F[1] + r && c <= F[2] - r && d <= F[3] - r) return;
+        if (c - a > F[2] - F[0] - 2 * r || d - b > F[3] - F[1] - 2 * r) { kamera.einpassenIn(g, F, 24); return; }
+        const dx = a < F[0] + r ? F[0] + r - a : c > F[2] - r ? F[2] - r - c : 0;
+        const dy = b < F[1] + r ? F[1] + r - b : d > F[3] - r ? F[3] - r - d : 0;
+        kamera.verschiebe(dx, dy);
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(tu)); else tu();
     },
     hundert() { kamera.zoomeAuf(1, zeichner.breite / 2, zeichner.hoehe / 2); },
     zoome(faktor) { kamera.zoome(faktor, zeichner.breite / 2, zeichner.hoehe / 2); },

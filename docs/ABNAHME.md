@@ -6,7 +6,7 @@ ankreuzen; bei „nein“ kurz notieren, was zu sehen war (am besten mit Foto).
 
 | Nr. | Prüfung | Erwartet | ja | nein |
 | --- | --- | --- | --- | --- |
-| 1 | *Menü › Papier:* Karo 5 mm, Tafelfarbe Kreidegrün, Thema dunkel. | Raster und alle Knöpfe gut lesbar, auch aus der letzten Reihe. | ☐ | ☐ |
+| 1 | *Seitenübersicht (Knopf „1/1“ oben) › Papier:* Karo 5 mm, Tafelfarbe Kreidegrün; oben **Dunkel** wählen. | Raster und alle Knöpfe gut lesbar, auch aus der letzten Reihe. | ☐ | ☐ |
 | 2 | Geodreieck `G` antippen, mit dem Finger an der Kante eine Strecke von 8,0 cm zeichnen. | Live-Maß zeigt 8,0 cm; mit **Bemaßung** nachgemessen ebenfalls 8,0 cm. | ☐ | ☐ |
 | 3 | Geodreieck über die Plakette auf 37° drehen, Winkel antragen, mit `W` nachmessen. | Plakette zeigt 37,0°, gemessener Winkel 37,0°. | ☐ | ☐ |
 | 4 | Mit dem Zirkel `C` ein Dreieck aus drei Seiten (6 cm, 5 cm, 4 cm) konstruieren. | Bögen schneiden sich, der Schnittpunkt rastet ein; die Seiten messen 6,0 / 5,0 / 4,0 cm. | ☐ | ☐ |
@@ -18,7 +18,7 @@ ankreuzen; bei „nein“ kurz notieren, was zu sehen war (am besten mit Foto).
 | 10 | **Handy koppeln** `Q`: mit dem iPhone scannen, Vergleichszahl vergleichen, am Handy zeichnen, Foto einfügen, Laser vom Handy. *(Nur wenn der Server eingerichtet ist.)* | Gleiche Zahl auf beiden Geräten; Strich erscheint ohne spürbare Verzögerung; Foto auf der Tafel; roter Laserpunkt. | ☐ | ☐ |
 | 11 | Mit Passkey (Face ID) anmelden, Tafel freigeben, abmelden. *(Nur mit Server.)* | Nach dem Abmelden bleibt am Display kein Konto und keine Sitzung zurück. | ☐ | ☐ |
 | 12 | WLAN am Display ausschalten, Seite neu laden. | Tafel startet und funktioniert weiter (nur „Handy koppeln“ meldet, dass kein Netz da ist). | ☐ | ☐ |
-| 13 | *Menü › Exportieren › PDF aller Seiten*, Datei öffnen. | Alle Seiten scharf (Vektor), Instrumente, Laser und Abdeckungen sind nicht im PDF. | ☐ | ☐ |
+| 13 | *Menü › Exportieren …*, Art **PDF**, Umfang **Alle Seiten**, Datei öffnen. | Alle Seiten scharf (Vektor), Instrumente, Laser und Abdeckungen sind nicht im PDF. | ☐ | ☐ |
 | 14 | Einen Arbeitsblatt-PDF importieren und darauf schreiben. | Jede PDF-Seite wird eine Tafelseite; der Stift schreibt darüber, das Blatt bleibt fest. | ☐ | ☐ |
 | 15 | Mit Stift schreiben und dabei die Hand auf das Display legen. | Nur der Stift zeichnet; der Handballen hinterlässt keinen Strich. | ☐ | ☐ |
 | 16 | Zwei Finger: verschieben und zoomen; dabei nichts gewählt. | Tafel folgt flüssig, ohne Ruckeln, ohne ungewollte Striche. | ☐ | ☐ |
