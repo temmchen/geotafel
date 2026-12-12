@@ -530,7 +530,7 @@ export const auswahl = registriereWerkzeug({
   id: 'auswahl',
   gruppe: 'zeichnen',
   taste: 'V',
-  einfach: true,
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'default',
   stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' },
   // Farbe, Stärke und Strichart wirken auf die Auswahl (nicht in der einfachen Ansicht)

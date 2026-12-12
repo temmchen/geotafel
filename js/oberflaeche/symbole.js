@@ -95,6 +95,7 @@ const FORMEN = {
   // Gruppen der Werkzeugleiste
   zeichnen: P('M3 16c2.5-5 4.5-5.5 5.5-2.5s2.5 3.5 4.5-1 4-5 8-4'),
   konstruieren: P('M5 19L12 5l7 14z') + PUNKT(5, 19, 1.8) + PUNKT(12, 5, 1.8) + PUNKT(19, 19, 1.8),
+  messen: P('M3 16h18M3 13v6M21 13v6') + P('M6 16l2-1.6M6 16l2 1.6M18 16l-2-1.6M18 16l-2 1.6') + P('M8 9a6 6 0 0 1 8 0'),
   instrumente: P('M3 19.5h11L3 8.5z') + P('M6 19.5v-1.8M9 19.5v-1.8') + '<circle cx="17.5" cy="5.5" r="1.5"/>' + P('M17 7l-2.2 12.5M18 7l2.5 12.5'),
   darstellen: P('M4 3.5V20h16.5') + P('M8 16l9-9M12.5 7H17v4.5'),
   praesentieren: '<rect x="3" y="3.5" width="18" height="11.5" rx="1.5"/>' + P('M12 15v4.5M8 20.5h8') + P('M7.5 11.5l3-3 2 2 3.5-3.5'),

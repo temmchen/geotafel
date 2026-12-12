@@ -12,7 +12,7 @@
 const werkzeuge = new Map();
 const aktionen = new Map();
 
-export const GRUPPEN = ['zeichnen', 'konstruieren', 'instrumente', 'darstellen', 'praesentieren', 'einfuegen'];
+export const GRUPPEN = ['zeichnen', 'konstruieren', 'messen', 'instrumente', 'darstellen', 'praesentieren', 'einfuegen'];
 
 export function registriereWerkzeug(def) {
   werkzeuge.set(def.id, def);

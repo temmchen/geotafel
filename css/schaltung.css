@@ -1,0 +1,128 @@
+/* schaltung.css – Stil des Pakets Schaltungen und Vorlagen (Wechselstrom): Kachel-Übersicht „Vorlagen“,
+   Fenster „Schaltung eingeben“ und „Vorlage ändern“. Eigene Klassen mit Vorsatz sch-; Farben aus den Themen
+   (hell/dunkel); Spannungen blau, Ströme rot wie die Tafelfarben der Zeiger. */
+
+html, html[data-thema="hell"] {
+  --sch-u: #1F5CC6;      /* Spannung (Tafelfarbe blau, hell) */
+  --sch-i: #D12B2B;      /* Strom (Tafelfarbe rot, hell) */
+  --sch-z: #545A65;      /* Impedanz, Leitwert, Leistung */
+  --sch-o: #C24E00;
+}
+html[data-thema="dunkel"] {
+  --sch-u: #7DB4FF;
+  --sch-i: #FF7A70;
+  --sch-z: #A9AFBA;
+  --sch-o: #FF9A4D;
+}
+
+/* ---------- Vorlagen-Übersicht ---------- */
+
+.sch-vorlagen { display: flex; flex-direction: column; gap: 14px; }
+.sch-vorlagen-kopf { display: flex; flex-direction: column; gap: 4px; }
+.sch-hinweis { margin: 0; font-size: 0.9em; color: var(--schrift-leise); }
+.sch-gruppe-kacheln h3 { margin: 0 0 8px; font-size: 1em; font-weight: 600; }
+.sch-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 10px; }
+
+.sch-kachel {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  min-height: var(--ziel); padding: 8px;
+  border: var(--randbreite) solid var(--rand); border-radius: var(--radius);
+  background: var(--flaeche-2); color: var(--schrift);
+  font: inherit; text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sch-kachel:hover { border-color: var(--akzent); }
+.sch-kachel:active { background: var(--flaeche); }
+.sch-kachel:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.sch-kachel-bild {
+  display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 1 / 1; border-radius: 8px; background: var(--flaeche);
+}
+.sch-kachel-bild .sch-vorschau { width: 100%; height: 100%; }
+.sch-kachel-eingabe .sch-kachel-bild .symbol { width: 72%; height: 72%; color: var(--schrift); stroke-width: 1.3; }
+.sch-kachel-name { font-size: 0.92em; line-height: 1.25; overflow-wrap: anywhere; }
+
+/* Vorschaubilder: Spannungen blau, Ströme rot */
+.sch-vorschau line { stroke-width: 2.6; stroke-linecap: round; }
+.sch-u { stroke: var(--sch-u); }
+.sch-i { stroke: var(--sch-i); }
+.sch-z, .sch-s, .sch-y { stroke: var(--sch-z); }
+.sch-o { stroke: var(--sch-o); }
+.sch-k-u { fill: var(--sch-u); }
+.sch-k-i { fill: var(--sch-i); }
+.sch-k-z, .sch-k-s, .sch-k-y { fill: var(--sch-z); }
+.sch-k-o { fill: var(--sch-o); }
+
+/* ---------- Eingabefenster ---------- */
+
+.sch-dialog { display: flex; flex-direction: column; gap: 10px; }
+.sch-dialog button, .sch-dialog input, .sch-dialog select, .sch-dialog summary { font: inherit; color: var(--schrift); }
+.sch-dialog :focus-visible, .sch-vorlagen :focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.sch-dialog [hidden] { display: none; }
+.sch-dialog button svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.sch-feld { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sch-feld-breit { flex-direction: column; align-items: stretch; }
+.sch-feldname { flex: 1 1 9em; min-width: 7em; color: var(--schrift-leise); }
+.sch-feld-breit .sch-feldname { flex: none; }
+.sch-feld-breit .sch-ausdruck { flex: none; }
+.sch-zahl, .sch-wahl, .sch-ausdruck {
+  flex: 1 1 7em; min-width: 0; min-height: var(--ziel); box-sizing: border-box;
+  padding: 0 10px; border: 1px solid var(--rand); border-radius: 8px;
+  background: var(--flaeche); font-size: 16px !important;     /* iOS zoomt sonst */
+  -webkit-user-select: text; user-select: text;
+}
+.sch-ausdruck { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.02em; }
+.sch-zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.sch-einheit { min-width: 2.2em; color: var(--schrift-leise); }
+
+.sch-schalter { display: flex; align-items: center; gap: 10px; min-height: var(--ziel); cursor: pointer; }
+.sch-schalter input { width: 24px; height: 24px; accent-color: var(--akzent); }
+
+.sch-knopfreihe { display: flex; flex-wrap: wrap; gap: 8px; }
+.sch-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: var(--ziel); min-height: var(--ziel); padding: 0 12px;
+  border: 1px solid var(--rand); border-radius: var(--radius); background: var(--flaeche-2);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.sch-knopf:disabled { cursor: default; }
+.sch-typ-r svg { color: var(--schrift); }
+.sch-art-knopf.gewaehlt, .sch-art-knopf.gewaehlt:not(:disabled):hover { background: var(--akzent) !important; border-color: var(--akzent) !important; color: var(--akzent-schrift) !important; font-weight: 600; }
+.sch-art-knopf.gewaehlt svg { color: var(--akzent-schrift); }
+
+.sch-bauteile { display: flex; flex-direction: column; gap: 8px; }
+.sch-bauteil { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) minmax(5.5em, 8em); gap: 8px; align-items: center; }
+.sch-bauteilname { font-size: 1.05em; }
+.sch-bauteilname i { font-style: italic; }
+
+.sch-gruppe { display: flex; flex-direction: column; gap: 8px; }
+.sch-meldung { margin: 0; min-height: 1.2em; font-size: 0.92em; color: var(--schrift-leise); }
+.sch-meldung.fehler { color: var(--gefahr); font-weight: 600; }
+.sch-ausdruck[aria-invalid="true"] { border-color: var(--gefahr); border-width: 2px; }
+
+.sch-ergebnis { padding: 8px 12px; border-radius: 8px; background: var(--flaeche-2); }
+.sch-ergebnis h3 { margin: 0 0 4px; font-size: 0.95em; }
+.sch-ergliste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-x: auto; }
+.sch-ergliste .katex { font-size: 1.02em; }
+.sch-art-hinweis { margin-top: 6px; }
+.sch-rw { margin-top: 8px; }
+.sch-rw summary { min-height: var(--ziel); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.sch-rw-inhalt h4 { margin: 10px 0 2px; font-size: 0.95em; }
+.sch-rw-block { overflow-x: auto; padding-bottom: 4px; }
+
+.sch-vorlagenname { margin: 0; font-weight: 600; }
+.sch-fuss { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 6px; }
+.sch-aktion { padding: 0 16px; }
+.sch-ja:not(:disabled), .sch-ja:not(:disabled):hover { background: var(--akzent) !important; border-color: var(--akzent) !important; color: var(--akzent-schrift) !important; font-weight: 600; }
+.sch-ja:not(:disabled):hover { filter: brightness(1.12); }
+.sch-ja:disabled { color: var(--schrift-leise); }
+
+@media (max-width: 599px) {
+  .sch-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sch-bauteil { grid-template-columns: 2.6em minmax(0, 1fr) 6.5em; }
+  .sch-fuss .sch-knopf { flex: 1 1 8em; }
+}
+@media (prefers-contrast: more) {
+  .sch-kachel, .sch-knopf, .sch-zahl, .sch-wahl, .sch-ausdruck { border-width: 2px; }
+}

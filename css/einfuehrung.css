@@ -1,1 +1,92 @@
 /* einfuehrung.css – Stil des Pakets Einfache Ansicht, Hilfe mit Animation, Tour (Abschnitt 5) (nur Variablen aus css/themen.css) */
+
+/* MARK: Bilder der Hilfe (Standbild + kleine Animation) */
+
+.ha {
+  position: relative;
+  margin: 8px 0 0;
+  width: min(100%, 240px);
+  aspect-ratio: 120 / 72;
+  box-sizing: border-box;
+  background: var(--flaeche-2);
+  border: var(--randbreite) solid var(--rand);
+  border-radius: var(--radius);
+  overflow: hidden;
+  color: var(--schrift);
+}
+.ha-svg { display: block; width: 100%; height: 100%; }
+.ha-hand { pointer-events: none; }
+.ha-symbol { position: absolute; inset: 0; display: grid; place-items: center; color: var(--schrift); }
+.ha-symbol svg { width: 36px; height: 36px; }
+
+.ha .ha-l { fill: none; stroke: var(--schrift); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ha .ha-a { fill: none; stroke: var(--akzent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ha .ha-g { fill: none; stroke: var(--schrift-leise); stroke-width: 1.2; stroke-linecap: round; opacity: 0.8; }
+.ha .ha-fl { fill: var(--flaeche); }
+.ha .ha-dick { stroke-width: 3.2; }
+.ha .ha-strich { stroke-dasharray: 4 3; }
+.ha .ha-zug { stroke-dasharray: 1; }
+.ha .ha-fa { fill: var(--akzent); stroke: none; }
+.ha .ha-ring { fill: var(--akzent); fill-opacity: 0.25; stroke: none; }
+.ha .ha-glas { fill: var(--akzent); fill-opacity: 0.14; stroke: var(--schrift); stroke-width: 1.8; stroke-linejoin: round; }
+.ha .ha-marker { fill: none; stroke: #F2C200; stroke-opacity: 0.65; stroke-width: 9; stroke-linecap: butt; }
+.ha .ha-gummi { fill: var(--akzent); fill-opacity: 0.35; stroke: var(--schrift); stroke-width: 1.6; }
+.ha .ha-zeiger { fill: var(--schrift); stroke: var(--flaeche); stroke-width: 0.8; }
+.ha .ha-text { fill: var(--schrift); stroke: none; font: 600 11px/1 system-ui, -apple-system, sans-serif; }
+.ha .ha-gross { font-size: 15px; }
+.ha .ha-akzenttext { fill: var(--akzent); }
+.ha .ha-rechts { text-anchor: end; }
+.ha .ha-taste { opacity: 0.35; }
+.ha .ha-laser { fill: none; stroke: #E5281E; stroke-width: 2.4; stroke-linecap: round; }
+.ha .ha-laserring { fill: #E5281E; fill-opacity: 0.3; }
+.ha .ha-laserpunkt { fill: #E5281E; }
+.ha .ha-dunkel { fill: #000; fill-opacity: 0.6; }
+.ha .ha-deckel { fill: var(--schrift-leise); stroke: var(--schrift); stroke-width: 1.5; }
+
+.hilfe-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.hilfe-knopf { display: inline-flex; align-items: center; gap: 8px; }
+.hilfe-knopf svg { width: 24px; height: 24px; flex: none; }
+
+/* MARK: Tour beim ersten Start */
+
+.tour-ring {
+  position: absolute;
+  z-index: 1700;
+  box-sizing: border-box;
+  border: 3px solid var(--akzent);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 3px var(--flaeche);
+  pointer-events: none;
+  transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s;
+}
+.tour {
+  position: absolute;
+  z-index: 1710;
+  left: 50%;
+  top: 28%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  background: var(--flaeche);
+  color: var(--schrift);
+  border: var(--randbreite) solid var(--rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+.tour-kopf { display: flex; align-items: baseline; gap: 10px; }
+.tour-zaehler { color: var(--schrift-leise); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.tour-titel { font-size: 1.1em; }
+.tour-text { margin: 6px 0 10px; line-height: 1.45; }
+.tour-balken { height: 4px; border-radius: 2px; background: var(--flaeche-2); overflow: hidden; margin-bottom: 10px; }
+.tour-balken span { display: block; height: 100%; background: var(--akzent); transform-origin: left center; transform: scaleX(0); }
+.tour-knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.tour-knoepfe button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.tour-knoepfe svg { width: 24px; height: 24px; flex: none; }
+.tour-weiter { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+@media (hover: hover) {
+  .tour-weiter:not(:disabled):hover { background: var(--akzent); border-color: var(--schrift); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring { transition: none; }
+}

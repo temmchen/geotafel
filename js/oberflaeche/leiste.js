@@ -288,10 +288,14 @@ function werkzeugleiste(k) {
       abschnitt.className = 'gt-abschnitt';
       abschnitt.setAttribute('role', 'group');
       abschnitt.setAttribute('aria-label', k.t('gruppe.' + g));
-      const klappt = zu.has(g) && liste.length > 2;
+      // Einträge mit `fest: true` (z. B. „Vorlagen“) stehen immer einzeln in der Leiste, nie im Aufklapper
+      const feste = liste.filter((x) => x.def.fest);
+      const rest = liste.filter((x) => !x.def.fest);
+      const klappt = zu.has(g) && rest.length > 2;
       if (klappt) {
-        abschnitt.appendChild(werkzeugKnopf(vertreter(liste, g), g));
-        abschnitt.appendChild(gruppenKnopf(g, liste));
+        for (const x of feste) abschnitt.appendChild(werkzeugKnopf(x, g));
+        abschnitt.appendChild(werkzeugKnopf(vertreter(rest, g), g));
+        abschnitt.appendChild(gruppenKnopf(g, rest));
       } else {
         for (const x of liste) abschnitt.appendChild(werkzeugKnopf(x, g));
       }
@@ -340,6 +344,7 @@ function werkzeugleiste(k) {
     // Reihenfolge des Zusammenklappens: nicht aktive Gruppen vor der aktiven, größere vor kleineren
     const aktiv = k.zustand.werkzeug;
     const kandidaten = Array.from(eintraege())
+      .map(([g, liste]) => [g, liste.filter((x) => !x.def.fest)])
       .filter(([, liste]) => liste.length > 2)
       .map(([g, liste]) => ({ g, n: liste.length, aktiv: liste.some((x) => !x.aktion && x.def.id === aktiv) }))
       .sort((a, b) => (a.aktiv - b.aktiv) || (b.n - a.n));

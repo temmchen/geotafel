@@ -124,7 +124,7 @@ function aufraeumen(k) {
 registriereWerkzeug({
   id: 'pfeil',
   gruppe: 'zeichnen',
-  einfach: true,
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'crosshair',
   optionen: ['farbe', 'staerke', 'art'],
   farben: STIFT_FARBEN,

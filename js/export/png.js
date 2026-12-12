@@ -58,7 +58,7 @@ export function bereichAnsicht(k) {
 
 /// Grenzen aller Objekte der Seite mit Rand (leere Seite: der Ausschnitt der Miniatur)
 export function inhaltsGrenzen(seite, rand = RAND) {
-  const g = mitMassstaeben(seite.massstaebe, () => gesamtGrenzen(seite.objekte.filter((o) => !o.versteckt)));
+  const g = mitMassstaeben(seite.massstaebe, () => gesamtGrenzen(seite.objekte.filter((o) => !o.versteckt && o.typ !== 'abdeckung')));   // Abdeckungen erscheinen nicht im Export
   if (!g) return seitenAusschnitt(seite);
   return [g[0] - rand, g[1] - rand, g[2] + rand, g[3] + rand];
 }

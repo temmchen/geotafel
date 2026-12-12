@@ -349,7 +349,7 @@ registriereWerkzeug({
   id: 'text',
   gruppe: 'zeichnen',
   taste: 'T',
-  einfach: true,
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'text',
   optionen: ['farbe'],
   farben: STIFT_FARBEN,

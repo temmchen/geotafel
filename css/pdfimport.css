@@ -1,1 +1,18 @@
-/* pdfimport.css – Stil des Pakets PDF-Import (F16) (nur Variablen aus css/themen.css) */
+/* pdfimport.css – Fortschrittsfenster des PDF-Imports (js/pakete/pdfimport.js). Nur Variablen aus themen.css. */
+
+.pdfimport-fenster .pdfimport-inhalt { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; }
+.pdfimport-fenster .pdfimport-text { margin: 0; color: var(--schrift); line-height: 1.4; overflow-wrap: anywhere; }
+.pdfimport-fenster .pdfimport-balken {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--akzent);
+}
+.pdfimport-fenster .pdfimport-abbrechen {
+  align-self: flex-end;
+  min-height: var(--ziel);
+  min-width: var(--ziel);
+}
+.pdfimport-fenster .pdfimport-abbrechen:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .pdfimport-fenster .pdfimport-balken { transition: none; }
+}

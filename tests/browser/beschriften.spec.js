@@ -331,19 +331,17 @@ for (const art of ARTEN) {
   });
 }
 
-test('einfache Ansicht: Text, Stempel und nur der einfache Pfeil', async ({ page }) => {
+test('einfache Ansicht: Text, Pfeil, Stempel stehen nicht in der Leiste; der Pfeil bleibt einfach', async ({ page }) => {
   const fehler = sammleFehler(page);
   const [cx, cy] = await bereit(page, '?lang=de&einfach=1');
   const einfach = await page.evaluate(async () => {
     const r = await import(new URL('js/werkzeuge/register.js', document.baseURI).href);
     return ['text', 'pfeil', 'stempel'].map((id) => !!(r.werkzeug(id) && r.werkzeug(id).einfach));
   });
-  expect(einfach).toEqual([true, true, true]);
-  // am breiten Bildschirm stehen sie direkt in der Leiste
-  if ((await page.viewportSize()).width >= 1200) {
-    for (const id of ['text', 'pfeil', 'stempel']) {
-      expect(await page.locator(`button[data-id="${id}"]`).count(), id).toBeGreaterThan(0);
-    }
+  // Abschnitt 5: einfache Ansicht = Stift, Textmarker, Radierer, Geodreieck, Zirkel, Farben, Seiten
+  expect(einfach).toEqual([false, false, false]);
+  for (const id of ['text', 'pfeil', 'stempel']) {
+    expect(await page.locator(`.gt-werkzeugleiste button[data-id="${id}"]`).count(), id).toBe(0);
   }
   await zustand(page, (m) => m.setzeStil('pfeil', { modus: 'gebogen' }));
   await werkzeug(page, 'pfeil');

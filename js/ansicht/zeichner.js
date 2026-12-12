@@ -41,6 +41,9 @@ export function zeichneObjekt(ctx, o, u) {
   if (!fn) return;
   ctx.save();
   if (o.stil && typeof o.stil.deckkraft === 'number') ctx.globalAlpha *= o.stil.deckkraft;
+  // Beamer-Modus: am Bildschirm dickere Linien (nicht im Export, das Dokument bleibt unverändert)
+  const f = u.linienFaktor;
+  if (f && f !== 1 && o.stil && typeof o.stil.staerke === 'number') o = { ...o, stil: { ...o.stil, staerke: o.stil.staerke * f } };
   fn(ctx, o, u);
   // Zusätze, die an vielen Typen hängen können (Pfeilenden, Beschriftung am Objekt)
   for (const n of ['pfeile', 'beschriftung']) if (o[n]) { const z = zeichner.get(n); if (z) z(ctx, o, u); }
@@ -157,10 +160,14 @@ export class Zeichner {
     u.inWelt = (ctx) => this.inWelt(ctx);
     u.breite = this.breite;
     u.hoehe = this.hoehe;
+    u.linienFaktor = this.beamer() ? 1.5 : 1;
     return u;
   }
 
   /// stellt den Kontext auf Weltkoordinaten (mm)
+  /// Beamer-Modus an? (fehlt die Angabe, z. B. in Tests: nein)
+  beamer() { return !!(this.k.beamer && this.k.beamer()); }
+
   inWelt(ctx) {
     const c = this.k.kamera, f = c.massstab * this.dpr;
     ctx.setTransform(f, 0, 0, f, -c.x * f, -c.y * f);
@@ -176,7 +183,7 @@ export class Zeichner {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = tafel(s.tafel).grund;
       ctx.fillRect(0, 0, this.breite, this.hoehe);
-      zeichneRaster(ctx, s, { x: c.x, y: c.y, massstab: c.massstab, breite: this.breite, hoehe: this.hoehe });
+      zeichneRaster(ctx, s, { x: c.x, y: c.y, massstab: c.massstab, breite: this.breite, hoehe: this.hoehe, beamer: this.beamer() });
     }
     if (this.bereich && !this.schmutz.inhalt) {
       // nur den geänderten Bereich neu zeichnen (auf ganze Gerätepixel gerundet, mit etwas Rand)

@@ -58,7 +58,7 @@ function stempelObjekt(k, l) {
 registriereWerkzeug({
   id: 'stempel',
   gruppe: 'einfuegen',
-  einfach: true,
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'crosshair',
   optionen: ['farbe'],
   farben: STIFT_FARBEN,

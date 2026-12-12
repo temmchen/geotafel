@@ -4,9 +4,9 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
 
 👉 **https://temmchen.github.io/geotafel/**
 
-> Im Aufbau (Version 0.5.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
+> Im Aufbau (Version 0.8.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
 
-## Was die Tafel kann (0.5.0)
+## Was die Tafel kann (0.8.0)
 
 - **Tafel und Seiten:** unendliche Zeichenfläche, verschieben und zoomen (zwei Finger, Mausrad, Knöpfe),
   „Einpassen“; Seitenleiste mit Miniaturen, neue Seite, duplizieren, umsortieren, Papierkorb.
@@ -21,7 +21,8 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
   Deutsch, Français, English; offline nutzbar und installierbar.
 
 **Tastenkürzel:** P Stift, M Textmarker, E Radierer, V Auswahl, H Hand, Leertaste + Ziehen verschiebt,
-L Strecke, K Kreis, W Winkel, T Text, F Formel, A Vektor, Z Zeiger, D Diagramm, O Drehzeiger, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
+L Strecke, K Kreis, W Winkel, T Text, F Formel, A Vektor, Z Zeiger, D Diagramm, O Drehzeiger, G Geodreieck, R Lineal, C Zirkel, Y Funktionsgraph, N Rechner, B Körper, X Laser, J Spotlight, U Abdecken, Q Handy koppeln,
+Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
 + / − zoomen, 0 einpassen, 1 auf 100 %.
 
 **Adresse mit Zusätzen:** `?lang=fr` (Sprache), `?beamer=1` (Beamer-Modus), `?einfach=1` (einfache Ansicht).
@@ -33,7 +34,7 @@ L Strecke, K Kreis, W Winkel, T Text, F Formel, A Vektor, Z Zeiger, D Diagramm, 
   an Linien anschmiegen, Linien an der Kante ziehen (auf den Millimeter), Winkel antragen, Senkrechte, Parallele.
 - **Lineal** (verlängerbar bis 1 m), **Winkelmesser** (Halb- und Vollkreis), **Zirkel** (einstechen, Radius abgreifen
   oder eintippen, Bogen oder Kreis ziehen).
-- **Bemaßung** von Längen, Radien, Durchmessern und Winkeln, die beim Verschieben mitwandert; Konstruktionshilfen
+- **Messen (Bemaßung)** von Längen, Radien, Durchmessern und Winkeln, die beim Verschieben mitwandert; Konstruktionshilfen
   Mittelpunkt, Lot, Parallele, Mittelsenkrechte, Winkelhalbierende, Tangente; Hilfslinien ein- und ausblenden.
 
 - **Beschriften:** Text, Formeln mit Knopfleiste (KaTeX, offline), Beschriftungen am Objekt, Pfeile aller Art
@@ -47,7 +48,21 @@ L Strecke, K Kreis, W Winkel, T Text, F Formel, A Vektor, Z Zeiger, D Diagramm, 
   Liniendiagramm.
 - **Diagramme:** Achsen nach DIN 461, Messwerte aus Tabelle oder CSV mit Ausgleichskurve, Kennlinien, Impulsdiagramm.
 
-Als Nächstes: Handy koppeln per QR-Code (0.6.0).
+- **Vorlagen und Schaltungen (Wechselstrom):** Knopf „Vorlagen“ mit Kacheln (Drehstrom Stern und Dreieck mit
+  Spannungen und Strömen, R/L/C, RL/RC/RLC in Reihe und parallel, Dreiecke, Kompensation); „Schaltung eingeben“
+  (z. B. `R1 + (L1 || C1)`) zeichnet die Zeiger – Spannungen blau, Ströme rot – und schreibt die komplexe Rechnung
+  Schritt für Schritt daneben; Doppeltipp öffnet die Eingabe wieder zum Ändern.
+- **Funktionsgraph:** Funktionen mit Parametern und Schiebereglern, Wertetabelle, Nullstellen, Extrema,
+  Wendepunkte, Schnittpunkte, Tangente, Normale, Fläche – Ergebnisse wie in RPN42.
+- **Rechner:** wissenschaftlich, mit komplexen Zahlen in j (Komponenten- und Polarform), Verlauf, „Auf die Tafel“.
+- **Körper:** Würfel bis Kugel, frei drehbar oder als Schrägbild, verdeckte Kanten gestrichelt, Netz auf- und zuklappen.
+- **Präsentieren:** Laserpointer, Zeigehand, Kreis-Hervorhebung, Spotlight, Lupe, Abdecken (Schritt für Schritt
+  aufdecken), Stoppuhr und Countdown; nichts davon landet im Export.
+- **PDF-Arbeitsblätter** importieren: jede Seite wird eine Tafelseite mit dem Blatt als Hintergrund.
+- **Hilfe** mit kleiner Animation je Werkzeug, Tour beim ersten Start (unter 30 Sekunden), alle Tastenkürzel.
+- **Handy koppeln** (QR-Code, Ende-zu-Ende-verschlüsselt): Zeichenblock, Fernbedienung, Laser, Dokumentenkamera,
+  Notizen, Anmelden mit Passkey. Braucht den eigenen kleinen Server (`server/README_SERVER.md`); solange er nicht
+  eingerichtet ist, arbeitet die Tafel ganz normal ohne ihn.
 
 ## Für den USB-Stick
 
@@ -79,7 +94,8 @@ brauchen einmalig `npm install` und `npx playwright install chromium webkit`.
 
 ## Datenschutz
 
-Keine Tracker, keine Werbung, keine fremden Dienste. Alle Tafeln bleiben im Browser des Geräts.
+Keine Tracker, keine Werbung, keine fremden Dienste. Alle Tafeln bleiben im Browser des Geräts. Für die
+Handy-Kopplung sieht der eigene Server nur verschlüsselte Daten; Einzelheiten in `docs/DATENSCHUTZ.md`.
 
 ---
 

@@ -1,11 +1,23 @@
-// hilfe.js – Fenster „Hilfe“: Kurzanleitung je Werkzeug und Aktion, Gesten, Tastenkürzel, Datenschutz.
+// hilfe.js – Fenster „Hilfe“: Kurzanleitung mit kleiner Animation je Werkzeug und Aktion (alle angemeldeten, auch
+// die späteren Pakete), Ansichten, Tour, Gesten, Tastenkürzel (aus den `taste:` der Werkzeuge plus feste), Datenschutz.
 // Öffnet und schließt sich beim Ereignis 'hilfe'; der Inhalt wird beim Öffnen und nach dem Sprachwechsel neu gebaut.
 import { fenster } from '../oberflaeche/fenster.js';
 import { symbol } from '../oberflaeche/symbole.js';
 import { hat } from '../i18n.js';
 import { alleWerkzeuge, alleAktionen, GRUPPEN } from '../werkzeuge/register.js';
+import { figur } from '../oberflaeche/hilfe-animation.js';
+import { tastenZeilen } from '../kern/hilfe-daten.js';
+import { motivFuer } from '../kern/hilfe-motive.js';
+import { istStick } from '../kern/umgebung.js';
 
 const GESTEN = ['ein', 'zwei', 'lang', 'doppel', 'rad', 'leer'];
+
+/// Sprachschlüssel der festen Kürzel (kern/hilfe-daten.js)
+const FEST = {
+  rueck: 'hilfe.tk.rueck', vor: 'hilfe.tk.vor', loeschen: 'hilfe.tk.loeschen', duplizieren: 'hilfe.tk.duplizieren',
+  seite: 'hilfe.tk.seite', ansicht: 'hilfe.tk.ansicht', schieben: 'hilfe.tk.schieben', pfeile: 'hilfe.tk.pfeile',
+  koppeln: 'einfuehrung.tk.koppeln', esc: 'hilfe.tk.esc',
+};
 
 function istApple() {
   const p = (typeof navigator !== 'undefined') ? (navigator.platform || navigator.userAgent || '') : '';
@@ -35,6 +47,16 @@ export function einrichten(k) {
 
   function taste(text) { return el('kbd', 'taste', text); }
 
+  function hilfeKnopf(sym, beschriftung, fn) {
+    const b = el('button', 'hilfe-knopf');
+    b.type = 'button';
+    b.innerHTML = svg(sym) + '<span class="gt-text"></span>';
+    b.querySelector('.gt-text').textContent = beschriftung;
+    b.setAttribute('aria-label', beschriftung);
+    b.addEventListener('click', fn);
+    return b;
+  }
+
   function abschnitt(schluessel) {
     const s = el('section', 'hilfe-abschnitt');
     s.append(el('h3', 'einst-ueberschrift', t(schluessel)));
@@ -58,7 +80,9 @@ export function einrichten(k) {
         kopf.append(kb);
       }
       text.append(kopf);
-      if (hat('werkzeug.' + d.id + '.hilfe')) text.append(el('p', 'hilfe-text', t('werkzeug.' + d.id + '.hilfe')));
+      text.append(el('p', 'hilfe-text', hat('werkzeug.' + d.id + '.hilfe') ? t('werkzeug.' + d.id + '.hilfe') : t('einfuehrung.hilfe.allgemein')));
+      const name = hat('werkzeug.' + d.id) ? t('werkzeug.' + d.id) : d.id;
+      text.append(figur(d, t(motivFuer(d) === 'allgemein' ? 'einfuehrung.standbild' : 'einfuehrung.animation', name)));
       li.append(sym, text);
       ul.append(li);
     }
@@ -69,6 +93,16 @@ export function einrichten(k) {
     inhalt.textContent = '';
     const werkzeuge = alleWerkzeuge();
     const aktionen = alleAktionen();
+
+    // Ansichten und Tour
+    const sa = abschnitt('einfuehrung.ansicht.titel');
+    sa.append(el('p', 'hilfe-text', t('einfuehrung.ansicht.text')));
+    const knoepfe = el('div', 'hilfe-knoepfe');
+    knoepfe.append(
+      hilfeKnopf('einstellungen', t('einfuehrung.ansicht.knopf'), () => { f.schliessen(); k.melde('einstellungen-oeffnen'); }),
+      hilfeKnopf('hilfe', t('einfuehrung.tour.knopf'), () => { f.schliessen(); k.melde('tour'); }),
+    );
+    sa.append(knoepfe);
 
     const sw = abschnitt('hilfe.werkzeuge');
     if (werkzeuge.length) eintraege(sw, werkzeuge);
@@ -84,6 +118,7 @@ export function einrichten(k) {
     sg.append(dl);
 
     // Tastenkürzel: die der Werkzeuge und Aktionen, dann die festen
+    const apple = istApple();
     const st = abschnitt('hilfe.tasten');
     const tab = el('table', 'hilfe-tasten');
     const tb = el('tbody');
@@ -97,26 +132,23 @@ export function einrichten(k) {
       tr.append(td, el('td', '', wirkung));
       tb.append(tr);
     };
-    for (const d of nachGruppe([...werkzeuge, ...aktionen])) {
-      if (d.taste) reihe([String(d.taste).toUpperCase()], t('werkzeug.' + d.id));
-    }
-    const apple = istApple();
     const strg = apple ? '⌘' : t('hilfe.k.strg');
-    reihe([strg + ' Z'], t('hilfe.tk.rueck'));
-    reihe(apple ? [strg + ' ⇧ Z'] : [strg + ' ⇧ Z', strg + ' Y'], t('hilfe.tk.vor'));
-    reihe([t('hilfe.k.entf')], t('hilfe.tk.loeschen'));
-    reihe([strg + ' D'], t('hilfe.tk.duplizieren'));
-    reihe([t('hilfe.k.bild')], t('hilfe.tk.seite'));
-    reihe(['0 / 1'], t('hilfe.tk.ansicht'));
-    reihe([t('hilfe.k.leer')], t('hilfe.tk.schieben'));
-    reihe([t('hilfe.k.pfeile')], t('hilfe.tk.pfeile'));
-    reihe(['Esc'], t('hilfe.tk.esc'));
+    const ersetze = (x) => x.replace('{strg}', strg).replace('{entf}', t('hilfe.k.entf')).replace('{bild}', t('hilfe.k.bild'))
+      .replace('{leer}', t('hilfe.k.leer')).replace('{pfeile}', t('hilfe.k.pfeile'));
+    for (const z of tastenZeilen([...werkzeuge, ...aktionen], { apple, stick: istStick() })) {
+      reihe(z.tasten.map(ersetze), z.wirkung.werkzeug ? t('werkzeug.' + z.wirkung.werkzeug) : t(FEST[z.wirkung.fest]));
+    }
     tab.append(tb);
     st.append(tab);
 
     // Datenschutz und Fußzeile
     const sd = abschnitt('hilfe.datenschutz.titel');
     sd.append(el('p', 'hilfe-text', t('hilfe.datenschutz')));
+    // ausführliche Seite „Datenschutz“ (Paket Kopplung, Ereignis 'datenschutz')
+    const ds = el('button', 'knopf', t('hilfe.datenschutz.titel'));
+    ds.type = 'button';
+    ds.addEventListener('click', () => k.melde('datenschutz'));
+    sd.append(ds);
     inhalt.append(el('p', 'hilfe-fuss', t('hilfe.fuss', k.version)));
   }
 

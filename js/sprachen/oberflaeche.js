@@ -42,6 +42,7 @@ const de = {
 
   'gruppe.zeichnen': 'Zeichnen',
   'gruppe.konstruieren': 'Konstruieren',
+  'gruppe.messen': 'Messen',
   'gruppe.instrumente': 'Instrumente',
   'gruppe.darstellen': 'Darstellen',
   'gruppe.praesentieren': 'Präsentieren',
@@ -111,6 +112,7 @@ const fr = {
 
   'gruppe.zeichnen': 'Dessiner',
   'gruppe.konstruieren': 'Construire',
+  'gruppe.messen': 'Mesurer',
   'gruppe.instrumente': 'Instruments',
   'gruppe.darstellen': 'Représenter',
   'gruppe.praesentieren': 'Présenter',
@@ -180,6 +182,7 @@ const en = {
 
   'gruppe.zeichnen': 'Draw',
   'gruppe.konstruieren': 'Construct',
+  'gruppe.messen': 'Measure',
   'gruppe.instrumente': 'Instruments',
   'gruppe.darstellen': 'Display',
   'gruppe.praesentieren': 'Present',

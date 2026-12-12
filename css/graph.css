@@ -1,1 +1,45 @@
 /* graph.css – Stil des Pakets Funktionsgraph (F10) (nur Variablen aus css/themen.css) */
+
+/* Fenster „Funktionsgraph“ (js/panels/graph.js). Baut auf eigenschaften.css und panels.css auf (.eig-…, .knopf,
+   .segment); Farben nur über die Variablen aus themen.css. */
+.fenster-graph .graph-hinweis { margin: 4px 0 8px; color: var(--schrift-leise); line-height: 1.35; }
+.fenster-graph .graph-fehler { margin: 2px 0 4px; min-height: 0; color: var(--gefahr); line-height: 1.3; }
+.fenster-graph .graph-fehler:empty { display: none; }
+.fenster-graph .graph-funktionen { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.fenster-graph .graph-funktion { padding: 6px; border: var(--randbreite) solid var(--rand); border-radius: var(--radius); background: var(--flaeche-2); }
+.fenster-graph .graph-fkopf { display: flex; align-items: center; gap: 8px; }
+.fenster-graph .graph-farbe {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-width: var(--ziel); min-height: var(--ziel); padding: 0 10px;
+  border: var(--randbreite) solid var(--rand); border-radius: var(--radius);
+  background: var(--flaeche); color: var(--schrift); font: inherit; font-style: italic; cursor: pointer;
+}
+.fenster-graph .graph-farbe:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.fenster-graph .graph-fleck { display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--rand); }
+.fenster-graph .graph-term { flex: 1 1 8em; min-width: 0; width: auto; text-align: left; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.fenster-graph .graph-term[aria-invalid="true"] { border-color: var(--gefahr); box-shadow: 0 0 0 1px var(--gefahr); }
+.fenster-graph .graph-freihe, .fenster-graph .graph-reihe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.fenster-graph .graph-freihe .knopf, .fenster-graph .graph-reihe .knopf { flex: 1 1 auto; }
+.fenster-graph .graph-schalter[aria-pressed="true"] { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift); font-weight: 600; }
+.fenster-graph .graph-schalter[aria-pressed="true"]:focus-visible { outline-color: var(--schrift); }
+.fenster-graph .graph-regler { padding: 4px 0 8px; border-bottom: var(--randbreite) dashed var(--rand); }
+.fenster-graph .graph-regler:last-child { border-bottom: 0; }
+.fenster-graph .graph-regler-kopf { display: flex; align-items: center; gap: 8px; }
+.fenster-graph .graph-pname { min-width: 1.4em; font-style: italic; font-weight: 700; }
+.fenster-graph .graph-regler-grenzen { display: flex; align-items: center; gap: 6px; }
+.fenster-graph .graph-regler-grenzen .eig-feld { width: 4.4em; }
+.fenster-graph .graph-schieber { flex: 1 1 6em; min-width: 5em; min-height: var(--ziel); accent-color: var(--akzent); }
+.fenster-graph .graph-auswahl { width: auto; min-width: 5em; text-align: left; }
+.fenster-graph .eig-werte { flex-wrap: wrap; align-items: center; }
+.fenster-graph .graph-ergebnisse { list-style: none; margin: 0 0 6px; padding: 0; max-height: 14em; overflow: auto; }
+.fenster-graph .graph-ergebnis, .fenster-graph .graph-leer { display: flex; align-items: center; gap: 8px; min-height: calc(var(--ziel) * 0.8); padding: 2px 0; line-height: 1.3; }
+.fenster-graph .graph-leer { color: var(--schrift-leise); }
+.fenster-graph .graph-etext { flex: 1 1 auto; min-width: 0; font-variant-numeric: tabular-nums; }
+.fenster-graph .graph-klein { flex: none; }
+.fenster-graph .graph-vorschau { max-height: 13em; overflow: auto; margin: 6px 0; border: var(--randbreite) solid var(--rand); border-radius: var(--radius); }
+.fenster-graph .graph-vorschau:focus-visible { outline: 3px solid var(--akzent); outline-offset: 1px; }
+.fenster-graph .graph-tabelle { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fenster-graph .graph-tabelle th, .fenster-graph .graph-tabelle td { padding: 3px 8px; text-align: right; border-bottom: 1px solid var(--rand); }
+.fenster-graph .graph-tabelle th { position: sticky; top: 0; background: var(--flaeche-2); font-style: italic; }
+.fenster-graph .graph-fuss { display: flex; justify-content: flex-end; padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .fenster-graph * { transition: none !important; animation: none !important; } }

@@ -1,0 +1,32 @@
+{
+  // Kopplungs-Server der Geotafel: ein Worker mit drei Durable Objects.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "geotafel-kopplung",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Keine Protokolle/Auswertung: der Server soll nichts über Verbindungen aufbewahren.
+  "observability": { "enabled": false },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "RAUM", "class_name": "Raum" },
+      { "name": "KONTEN", "class_name": "Konten" },
+      { "name": "BEGRENZER", "class_name": "Begrenzer" }
+    ]
+  },
+
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Raum", "Konten", "Begrenzer"] }
+  ],
+
+  // Öffentliche Einstellungen (keine Geheimnisse!). Das Geheimnis EINLADUNG wird mit
+  // `npx wrangler secret put EINLADUNG` gesetzt, lokal steht es in .dev.vars.
+  "vars": {
+    "RP_ID": "temmchen.github.io",
+    "ORIGINS": "https://temmchen.github.io,http://localhost:*,http://127.0.0.1:*,geotafel://app",
+    "INAKTIV_MIN": "90",
+    "JURISDICTION": "eu"
+  }
+}

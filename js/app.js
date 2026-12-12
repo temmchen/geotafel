@@ -73,6 +73,8 @@ import { einrichten as koerperEinrichten } from './pakete/koerper.js';
 import { einrichten as praesentierenEinrichten } from './pakete/praesentieren.js';
 import { einrichten as pdfimportEinrichten } from './pakete/pdfimport.js';
 import { einrichten as einfuehrungEinrichten } from './pakete/einfuehrung.js';
+import { einrichten as schaltungEinrichten } from './pakete/schaltung.js';
+import { einrichten as kopplungEinrichten } from './pakete/kopplung.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
@@ -103,6 +105,7 @@ const zeichner = new Zeichner(flaeche, {
   kamera,
   seite: aktuelleSeite,
   palette: () => zustand.einstellungen.palette,
+  beamer: () => !!zustand.einstellungen.beamer,
 });
 
 /// Kontext für Werkzeuge, Instrumente und Fenster
@@ -230,7 +233,7 @@ an('werkzeug', ({ alt, neu }) => {
 });
 an('einstellungen', ({ name, wert }) => {
   if (name === 'pxProMm') { kamera.pxProMm = wert || PX_PRO_MM; kameraBewegt(); }
-  if (name === 'palette') zeichner.plane('alles');
+  if (name === 'palette' || name === 'beamer') zeichner.plane('alles');   // Beamer: dickere Linien, kräftigeres Raster
 });
 
 flaeche.style.cursor = (werkzeug(zustand.werkzeug) || {}).zeiger || 'default';
@@ -284,6 +287,8 @@ koerperEinrichten(k);
 praesentierenEinrichten(k);
 pdfimportEinrichten(k);
 einfuehrungEinrichten(k);
+schaltungEinrichten(k);
+kopplungEinrichten(k);
 // in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);

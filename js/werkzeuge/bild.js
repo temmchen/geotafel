@@ -46,7 +46,7 @@ registriereSymbol('bildGanz', '<rect x="4" y="4" width="16" height="16" rx="1.5"
 registriereAktion({
   id: 'bildEinfuegen',
   gruppe: 'einfuegen',
-  einfach: true,
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   ausfuehren: (kk) => { k = k || kk; waehleDatei(); },
 });
 

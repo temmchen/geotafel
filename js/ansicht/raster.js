@@ -153,7 +153,7 @@ function linienStufen(ctx, g, a, t, liste, normalen) {
     const grob = sichtbar[i + 1];
     const r = grob ? Math.round(grob.schritt / st.schritt) : 0;
     const lw = geraeteBreite(st.breite, g.d);
-    ctx.globalAlpha = st.deckkraft;
+    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
     ctx.strokeStyle = t[st.farbe];
     ctx.lineWidth = lw;
     ctx.beginPath();
@@ -175,7 +175,7 @@ function punkteStufen(ctx, g, a, t, liste) {
     const [j0, j1] = sichtbareIndizes(y0, y1 - y0, st.schritt);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 80000) continue;
     const gr = geraeteBreite(st.breite, g.d);
-    ctx.globalAlpha = st.deckkraft;
+    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
     ctx.fillStyle = t[st.farbe];
     ctx.beginPath();                                  // alle Punkte einer Stufe in einem Pfad: eine Füllung
     for (let j = j0; j <= j1; j++) {
@@ -321,7 +321,7 @@ function polar(ctx, g, a, t) {
     const r = kreise[i + 1] ? Math.round(kreise[i + 1].schritt / st.schritt) : 0;
     const [k0, k1] = sichtbareIndizes(rMin, rMax - rMin, st.schritt);
     if (k1 - k0 > MAX_LINIEN) continue;
-    ctx.globalAlpha = st.deckkraft;
+    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
     ctx.strokeStyle = t[st.farbe];
     ctx.lineWidth = geraeteBreite(st.breite, d);
     ctx.beginPath();

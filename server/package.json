@@ -1,0 +1,18 @@
+{
+  "name": "geotafel-kopplung",
+  "private": true,
+  "description": "Kopplungs-Server der Geotafel (Cloudflare Worker mit Durable Objects)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "lokal": "wrangler dev --local",
+    "test": "node --test --test-concurrency=3 \"tests/*.test.js\""
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1",
+    "ws": "^8.23.2"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.0"
+  }
+}

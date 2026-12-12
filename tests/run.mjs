@@ -44,6 +44,8 @@ const files = [
   './praesentieren.test.mjs',
   './pdfimport.test.mjs',
   './einfuehrung.test.mjs',
+  './schaltung.test.mjs',
+  './kopplung.test.mjs',
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

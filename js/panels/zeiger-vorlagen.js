@@ -2,12 +2,13 @@
 // Ergebnis live sehen, einfügen. Das Ergebnis ist eine normale, bearbeitbare Zeichnung (Zeiger, Phasenbogen,
 // Ergebnistext, Legende): auf einer leeren Seite in der Mitte der Ansicht, sonst auf einer neuen Seite dahinter.
 // Maßstäbe der Seite und alle Objekte (bzw. die neue Seite) sind EINE Operation.
-//   oeffneZeigerVorlagen(k, { regel?: 'u-i' | 'i-u', vorlage?: id })
+//   oeffneZeigerVorlagen(k, { regel?: 'u-i' | 'i-u', vorlage?: id, werte?: { Feld: Wert } })
 import { t } from '../i18n.js';
 import { liesZahl } from '../kern/zahlformat.js';
 import { VORLAGEN, FELDER, vorlage, standardWerte, berechne, vorlageObjekte, ergebnisText } from '../kern/zeiger-vorlagen.js';
 import { baueDialog, knopfEl, feldEl, zahlFeld, wahlFeld, schalterFeld, zahlText, setzeFormel } from './zeiger-eingabe.js';
 import { neueSeite } from '../modell/dokument.js';
+import { markiereSatz } from '../kern/satz.js';
 
 let vd = null;
 let kontext = null;
@@ -126,6 +127,8 @@ function einfuegen() {
   const leer = !seite.objekte.length;
   const mitte = k.kamera.zuWelt(k.zeichner.breite / 2, k.zeichner.hoehe / 2);
   const { objekte, massstaebe } = vorlageObjekte(erg, { mitte, massstaebe: leer ? seite.massstaebe : {}, regel: auftrag.regel });
+  // als Satz markieren: Doppeltipp auf Ergebnis oder Legende öffnet die Vorlage später mit diesen Werten wieder
+  markiereSatz(objekte, { art: 'vorlage', vorlage: vd.wahl.value, werte: werte.get(vd.wahl.value) || {} });
   vd.d.schliessen();
   if (leer) {
     const ops = [{ art: 'seite_aendern', id: seite.id, felder: { massstaebe } }];
@@ -147,6 +150,8 @@ export function oeffneZeigerVorlagen(k, opt = {}) {
   kontext = k;
   auftrag = opt;
   if (opt.vorlage && vorlage(opt.vorlage)) vd.wahl.value = opt.vorlage;
+  // vorgegebene Werte (z. B. aus der Vorlagen-Übersicht: Drehstrom in Dreieck) überschreiben die zuletzt eingegebenen
+  if (opt.werte && vorlage(vd.wahl.value)) werte.set(vd.wahl.value, { ...standardWerte(vd.wahl.value), ...(werte.get(vd.wahl.value) || {}), ...opt.werte });
   zeigeFelder(vd.wahl.value);
   const r = k.flaeche.getBoundingClientRect();
   vd.d.oeffnen(r.left + r.width / 2, r.top + r.height / 3);

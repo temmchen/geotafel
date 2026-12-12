@@ -1,5 +1,28 @@
 # Änderungen
 
+## 0.8.0 – 12.12.2026
+
+- Funktionsgraph als Tafelobjekt: Funktionsliste, Parameter mit Schiebereglern, Wertetabelle, Nullstellen, Extrema,
+  Wendepunkte, Schnittpunkte, Tangente, Normale, Fläche zwischen Kurven (Ergebnisse wie in RPN42).
+- Rechner: Grundrechenarten bis Logarithmen, Grad/Bogenmaß, komplexe Zahlen in j, Ans, Verlauf, „Auf die Tafel“,
+  Übernahme in Eingabefelder, fx-991-Trainer.
+- Körper: zehn Körper, frei drehbar oder in Kavalierperspektive, verdeckte Kanten gestrichelt, Ecken und Kanten
+  beschriftbar, Raumdiagonale, Körpernetz auf- und zuklappen.
+- Präsentieren: Laserpointer, Zeigehand, Kreis-Hervorhebung, Spotlight, Lupe, Abdecken, Stoppuhr/Countdown;
+  im Beamer-Modus dickere Linien und kräftigeres Raster.
+- PDF-Arbeitsblätter importieren (pdf.js lokal).
+- Vorlagen-Übersicht für Zeigerdiagramme (Drehstrom Stern/Dreieck mit Spannungen und Strömen u. a.) und
+  „Schaltung eingeben“ mit ausführlicher komplexer Rechnung; nachträglich änderbar.
+- Bemaßung als eigene Gruppe „Messen“, immer sichtbar.
+- Einfache Ansicht nach Abschnitt 5 (Stift, Textmarker, Radierer, Geodreieck, Zirkel); Hilfe mit Animationen, Tour.
+
+## 0.6.0 – 12.12.2026 (Kopplung lokal)
+
+- Handy koppeln per QR-Code mit Vergleichszahl, Ende-zu-Ende-Verschlüsselung (AES-256-GCM), Live-Zeichnen,
+  Fernbedienung, Laser, Dokumentenkamera, Notizen; Passkey-Anmeldung und Freigabe fremder Tafeln.
+- Kopplungs-Server (Cloudflare Worker) mit lokalen Tests; bereitgestellt wird er erst nach Einrichtung durch die
+  Lehrkraft (`server/README_SERVER.md`).
+
 ## 0.5.0 – 12.12.2026
 
 - Vektoren: ziehen mit Rasterfang und Kopf-an-Fuß, Namen a⃗, b⃗ …, Spaltenvektor, Betrag, Winkel, Komponenten;

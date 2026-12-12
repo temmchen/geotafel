@@ -22,5 +22,7 @@ import koerperTexte from './koerper.js';
 import praesentierenTexte from './praesentieren.js';
 import pdfimportTexte from './pdfimport.js';
 import einfuehrungTexte from './einfuehrung.js';
+import schaltungTexte from './schaltung.js';
+import kopplungTexte from './kopplung.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte];

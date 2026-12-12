@@ -1,1 +1,63 @@
-/* praesentieren.css – Stil des Pakets Präsentieren (F15) (nur Variablen aus css/themen.css) */
+/* praesentieren.css – Stil des Pakets Präsentieren (F15): Fenster Stoppuhr (nur Variablen aus css/themen.css) */
+
+.stoppuhr { display: flex; flex-direction: column; gap: 12px; padding: 4px; container-type: inline-size; min-height: 100%; }
+.stoppuhr-zeit {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.1;
+  padding: 10px 8px;
+  border: var(--randbreite) solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--flaeche-2);
+  color: var(--schrift);
+  font-size: clamp(44px, 20cqw, 400px);
+}
+.stoppuhr-zeit.ende { background: var(--gefahr); border-color: var(--gefahr); color: var(--akzent-schrift); }
+.stoppuhr-zeit.blinkt { animation: stoppuhr-blinken 0.7s steps(2, start) infinite; }
+@keyframes stoppuhr-blinken { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .stoppuhr-zeit.blinkt { animation: none; }
+}
+.stoppuhr-status { min-height: 1.3em; text-align: center; font-weight: 600; color: var(--gefahr); }
+.stoppuhr-zeile { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.stoppuhr-einstellung { display: flex; flex-direction: column; gap: 8px; }
+.stoppuhr-einstellung[hidden] { display: none; }
+.stoppuhr-knopf { min-width: 0; padding: 0 12px; }
+.stoppuhr-knopf[aria-pressed="true"] {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: var(--akzent-schrift);
+  font-weight: 600;
+}
+.stoppuhr-knopf:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.stoppuhr-steuerung { margin-top: auto; }
+.stoppuhr-steuerung .stoppuhr-start { flex: 1 1 8em; }
+
+/* groß einblenden: das Fenster füllt fast die ganze Tafel */
+.fenster.stoppuhr-gross {
+  left: 4vw !important;
+  top: 4vh !important;
+  width: 92vw !important;
+  height: 92vh !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+.fenster.stoppuhr-gross .stoppuhr-zeit { font-size: clamp(64px, 30cqw, 40vh); }
+
+/* der Haupt-Knopf bleibt auch unter dem Zeiger blau (die allgemeine Hover-Regel für Knöpfe wäre spezifischer) */
+@media (hover: hover) {
+  button.stoppuhr-start:not(:disabled):not([aria-pressed="true"]):hover {
+    background: var(--akzent);
+    border-color: var(--akzent);
+    color: var(--akzent-schrift);
+    filter: brightness(1.12);
+  }
+}
+
+@media (max-width: 599px) {
+  .stoppuhr { gap: 8px; }
+  .stoppuhr-zeile { gap: 6px; }
+  .stoppuhr-knopf { padding: 0 8px; gap: 4px; font-size: 0.92rem; }
+  .stoppuhr-zeit { padding: 4px 6px; }
+}

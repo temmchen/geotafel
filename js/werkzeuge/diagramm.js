@@ -125,7 +125,7 @@ registriereWerkzeug({
   gruppe: 'darstellen',
   symbol: 'diagramm',
   taste: 'D',
-  einfach: true,
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'crosshair',
   stil: DIAGRAMM_STIL,
   eigeneOptionen: () => [{

@@ -1,1 +1,39 @@
-/* koerper.css – Stil des Pakets Körper (F12) (nur Variablen aus css/themen.css) */
+/* koerper.css – Fenster „Körper“ (js/panels/koerper.js) und Werkzeug Körper (F12). Baut auf eigenschaften.css und
+   panels.css auf (.eig-…, .knopf); Farben nur über die Variablen aus themen.css. */
+
+.koerper-fenster .koerper-vorschau-box { margin: 2px 0 8px; }
+.koerper-fenster .koerper-vorschau {
+  display: block;
+  width: 100%;
+  border: var(--randbreite, 1px) solid var(--rand);
+  border-radius: var(--radius);
+  touch-action: none;
+  cursor: grab;
+  background: var(--flaeche-2);
+}
+.koerper-fenster .koerper-vorschau:active { cursor: grabbing; }
+.koerper-fenster .koerper-vorschau:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.koerper-fenster .koerper-hinweis { margin: 4px 0 6px; color: var(--schrift-leise); line-height: 1.35; }
+.koerper-fenster .koerper-info { font-variant-numeric: tabular-nums; }
+
+.koerper-fenster .koerper-arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2em, 1fr)); gap: 6px; }
+.koerper-fenster .koerper-arten .knopf { justify-content: flex-start; min-width: 0; }
+.koerper-fenster .koerper-reihe { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.koerper-fenster .koerper-reihe .knopf { flex: 1 1 auto; }
+
+.koerper-fenster .koerper-schalter[aria-pressed="true"],
+.koerper-fenster .koerper-art[aria-pressed="true"] {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: var(--akzent-schrift);
+  font-weight: 600;
+}
+.koerper-fenster .koerper-schalter[aria-pressed="true"]:focus-visible,
+.koerper-fenster .koerper-art[aria-pressed="true"]:focus-visible { outline-color: var(--schrift); }
+.koerper-fenster .knopf:disabled { opacity: 0.5; }
+
+.koerper-fenster .koerper-regler-box { display: flex; align-items: center; gap: 8px; flex: 1 1 14em; }
+.koerper-fenster .koerper-regler { flex: 1 1 auto; min-width: 6em; min-height: var(--ziel); accent-color: var(--akzent); }
+.koerper-fenster .koerper-wert { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.koerper-fenster .eig-werte { flex-wrap: wrap; align-items: center; }
+.koerper-fenster [hidden] { display: none !important; }

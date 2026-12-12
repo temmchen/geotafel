@@ -157,7 +157,8 @@ function lege(k) {
 
 export const masse = registriereWerkzeug({
   id: ID,
-  gruppe: 'konstruieren',
+  // eigene Gruppe „Messen“: immer direkt in der Leiste sichtbar (nie in einer eingeklappten Gruppe)
+  gruppe: 'messen',
   zeiger: 'crosshair',
   optionen: ['farbe'],
   farben: STIFT_FARBEN,
