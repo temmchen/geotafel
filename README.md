@@ -38,6 +38,18 @@ L Strecke, K Kreis, W Winkel, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rü
 
 Als Nächstes: Text, Formeln, Bilder und Formen (0.4.0).
 
+## Für den USB-Stick
+
+Die ganze Tafel steckt in einer einzigen Datei: **[stick/Geotafel.html](stick/Geotafel.html)** (dazu
+`stick/LIESMICH.txt`). Beide auf den Stick kopieren, in der Schule doppelklicken – ohne Internet, ohne Anmeldung,
+ohne Installation. Tafeln über *Menü › Tafel als Datei sichern* direkt auf den Stick legen und später mit
+*Tafel-Datei öffnen* wieder holen; in Edge und Chrome sichert die Tafel danach bei jeder Änderung von selbst.
+
+```bash
+node werkzeug/stick.mjs --schreiben            # Stick-Datei neu erzeugen
+node werkzeug/stick.mjs --ziel /Volumes/STICK  # zusätzlich nach /Volumes/STICK/Geotafel/ kopieren
+```
+
 ## Technik
 
 Reine ES-Module ohne Build-Schritt und ohne Framework; lauffähig direkt von GitHub Pages oder lokal über einen

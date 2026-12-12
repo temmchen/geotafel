@@ -7,6 +7,8 @@
 - Geodreieck, Lineal, Winkelmesser und Zirkel; Stift und Strecke zeichnen exakt an Instrumentkanten.
 - Bemaßung (wandert mit) und Konstruktionshilfen; Hilfslinien ein- und ausblenden.
 - Einstellungen: Millimeter-Fang, Drehrasten, Größe des Geodreiecks.
+- Stick-Fassung: die ganze Tafel als eine Datei `stick/Geotafel.html`, startet per Doppelklick ohne Internet.
+- Tafel als Datei sichern und öffnen (`.geotafel`); in Edge und Chrome sichert sie danach von selbst nach.
 
 ## 0.2.0 – 12.12.2026
 

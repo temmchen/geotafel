@@ -34,3 +34,25 @@ Beamer-Modus) und der fünf Tafelfarben aus `tests/browser/` (Ablage `tests/brow
     Display nicht), welche Farbe gewählt ist. Die Palette „Farbenblind“ steckt tief in den Einstellungen.
 14. **Gut:** klare Symbole mit Beschriftung am Mac, aktives Werkzeug deutlich blau, Tinte auf allen fünf Tafeln
     kräftig (Kontrast 7,7:1 auf Kreidegrün bis 17,8:1 auf Weiß), dunkle Leisten am 4K-Display ruhig.
+
+
+## Instrumente (0.3.0)
+
+Gesehen auf Mac (1440 × 900), 4K-Display, iPhone, hell und dunkel, Internet- und Stick-Fassung.
+
+- **Geodreieck:** ohne Anleitung verständlich. Die Knopfleiste unter der Hypotenuse ist beschriftet (Schenkel,
+  Senkrechte, Parallele, Abstand, Spiegeln, 90° drehen, Sperren, Schließen), der runde Drehgriff über der Spitze
+  ist klar als Griff zu erkennen, die Winkel-Plakette zeigt den Drehwinkel groß, die Marke beim Winkelantragen
+  ist orange und gut sichtbar. Linien an der Kante zeigen ihre Länge live in cm.
+- **Zirkel:** Nadel, Bleistiftschenkel und Drehgriff sind deutlich unterschieden; die Radius-Plakette
+  „r = 4,0 cm“ mit eigenem Schloss steht am Bleistift. Die Knöpfe am Gelenk tragen seit 0.3.0 eine kurze
+  Beschriftung („Schließen“, „Festhalten“/„Lösen“), weil zwei gleiche Schlösser (Zirkel und Radius) ohne Text
+  nicht zu unterscheiden waren.
+- **Lineal, Winkelmesser:** dieselbe Bedienung wie das Geodreieck (Drehgriff, Plakette, Leiste); das Verlängern
+  des Lineals über die Rillen am rechten Ende ist ohne Hinweis nicht sofort zu finden – die Länge lässt sich
+  aber auch in der Leiste eingeben.
+
+Offen für später:
+- iPhone: Unter 560 px Breite zeigt die Leiste am Geodreieck nur Symbole.
+- Bei 1440 px und 4K kürzt die Werkzeugleiste einzelne Beschriftungen („Winkelmess…“).
+- Stick-Fassung: Der Erst-Hinweis verdeckt die obere Leiste, bis er nach 20 s verschwindet oder geschlossen wird.

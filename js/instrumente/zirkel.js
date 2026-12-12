@@ -162,7 +162,7 @@ function aufrecht(ctx, z, a, p, fn) {
   ctx.restore();
 }
 
-function rundKnopf(ctx, z, a, f, p, r, zeichneInhalt) {
+function rundKnopf(ctx, z, a, f, p, r, zeichneInhalt, text = '') {
   aufrecht(ctx, z, a, p, () => {
     const rp = r / a.px;
     ctx.beginPath();
@@ -172,7 +172,21 @@ function rundKnopf(ctx, z, a, f, p, r, zeichneInhalt) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = f.kante;
     ctx.stroke();
+    ctx.save();
     zeichneInhalt(rp);
+    ctx.restore();
+    if (text) {
+      // kurze Beschriftung unter dem Knopf (Symbol allein ist ohne Anleitung nicht eindeutig)
+      ctx.font = `600 ${Math.max(11, rp * 0.5)}px ${SCHRIFT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = f.flaeche;
+      ctx.strokeText(text, 0, rp + 3);
+      ctx.fillStyle = f.schrift;
+      ctx.fillText(text, 0, rp + 3);
+    }
   });
 }
 
@@ -314,7 +328,7 @@ function zeichne(ctx, z, u, k) {
     ctx.moveTo(-s, -s); ctx.lineTo(s, s);
     ctx.moveTo(s, -s); ctx.lineTo(-s, s);
     ctx.stroke();
-  });
+  }, k.t('zirkel.knopf.schliessen'));
   rundKnopf(ctx, z, a, f, a.sperren, a.knopfR, (rp) => {
     if (z.gesperrt) {
       ctx.beginPath();
@@ -323,7 +337,7 @@ function zeichne(ctx, z, u, k) {
       ctx.fill();
     }
     schlossSymbol(ctx, rp * 1.05, !!z.gesperrt, z.gesperrt ? f.aufAkzent : f.schrift);
-  });
+  }, k.t(z.gesperrt ? 'zirkel.knopf.geloest' : 'zirkel.knopf.festhalten'));
 
   // Radiusanzeige „r = 4,3 cm“ mit Schloss, immer aufrecht
   const an = a.anzeige;

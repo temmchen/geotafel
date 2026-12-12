@@ -11574,7 +11574,7 @@ function aufrecht(ctx, z, a, p, fn) {
   ctx.restore();
 }
 
-function rundKnopf(ctx, z, a, f, p, r, zeichneInhalt) {
+function rundKnopf(ctx, z, a, f, p, r, zeichneInhalt, text = '') {
   aufrecht(ctx, z, a, p, () => {
     const rp = r / a.px;
     ctx.beginPath();
@@ -11584,7 +11584,21 @@ function rundKnopf(ctx, z, a, f, p, r, zeichneInhalt) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = f.kante;
     ctx.stroke();
+    ctx.save();
     zeichneInhalt(rp);
+    ctx.restore();
+    if (text) {
+      // kurze Beschriftung unter dem Knopf (Symbol allein ist ohne Anleitung nicht eindeutig)
+      ctx.font = `600 ${Math.max(11, rp * 0.5)}px ${SCHRIFT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = f.flaeche;
+      ctx.strokeText(text, 0, rp + 3);
+      ctx.fillStyle = f.schrift;
+      ctx.fillText(text, 0, rp + 3);
+    }
   });
 }
 
@@ -11726,7 +11740,7 @@ function zeichne(ctx, z, u, k) {
     ctx.moveTo(-s, -s); ctx.lineTo(s, s);
     ctx.moveTo(s, -s); ctx.lineTo(-s, s);
     ctx.stroke();
-  });
+  }, k.t('zirkel.knopf.schliessen'));
   rundKnopf(ctx, z, a, f, a.sperren, a.knopfR, (rp) => {
     if (z.gesperrt) {
       ctx.beginPath();
@@ -11735,7 +11749,7 @@ function zeichne(ctx, z, u, k) {
       ctx.fill();
     }
     schlossSymbol(ctx, rp * 1.05, !!z.gesperrt, z.gesperrt ? f.aufAkzent : f.schrift);
-  });
+  }, k.t(z.gesperrt ? 'zirkel.knopf.geloest' : 'zirkel.knopf.festhalten'));
 
   // Radiusanzeige „r = 4,3 cm“ mit Schloss, immer aufrecht
   const an = a.anzeige;
@@ -15458,6 +15472,9 @@ const __standard = {
     'zirkel.radius-eingeben': 'Radius in cm',
     'zirkel.uebernehmen': 'Übernehmen',
     'zirkel.abbrechen': 'Abbrechen',
+    'zirkel.knopf.schliessen': 'Schließen',
+    'zirkel.knopf.festhalten': 'Festhalten',
+    'zirkel.knopf.geloest': 'Lösen',
     'zirkel.radius-gesperrt': 'Radius gesperrt',
     'zirkel.ungueltig': 'Bitte einen Radius zwischen {0} und {1} eingeben.',
   },
@@ -15469,6 +15486,9 @@ const __standard = {
     'zirkel.radius-eingeben': 'Rayon en cm',
     'zirkel.uebernehmen': 'Valider',
     'zirkel.abbrechen': 'Annuler',
+    'zirkel.knopf.schliessen': 'Fermer',
+    'zirkel.knopf.festhalten': 'Bloquer',
+    'zirkel.knopf.geloest': 'Débloquer',
     'zirkel.radius-gesperrt': 'Rayon verrouillé',
     'zirkel.ungueltig': 'Veuillez saisir un rayon entre {0} et {1}.',
   },
@@ -15480,6 +15500,9 @@ const __standard = {
     'zirkel.radius-eingeben': 'Radius in cm',
     'zirkel.uebernehmen': 'Apply',
     'zirkel.abbrechen': 'Cancel',
+    'zirkel.knopf.schliessen': 'Close',
+    'zirkel.knopf.festhalten': 'Hold',
+    'zirkel.knopf.geloest': 'Release',
     'zirkel.radius-gesperrt': 'Radius locked',
     'zirkel.ungueltig': 'Please enter a radius between {0} and {1}.',
   },
