@@ -6,14 +6,27 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
 
 > Im Aufbau (Version 0.2.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
 
-## Inhalt (geplant)
+## Was die Tafel kann (0.2.0)
 
-- unendliche Tafel mit Seiten und Papierarten (Karo, Kästchen, Millimeter, Linien, Punkte)
-- Zeichnen, Radieren, Konstruieren mit Fang
-- Geodreieck, Zirkel, Lineal, Winkelmesser
-- Vektoren, Zeigerdiagramme mit rotierendem Zeiger und Liniendiagramm
-- Liniendiagramme aus Funktion, Sinusgröße oder Messwerten
-- Hell und Dunkel, Deutsch / Français / English, offline nutzbar
+- **Tafel und Seiten:** unendliche Zeichenfläche, verschieben und zoomen (zwei Finger, Mausrad, Knöpfe),
+  „Einpassen“; Seitenleiste mit Miniaturen, neue Seite, duplizieren, umsortieren, Papierkorb.
+- **Papier:** Karo 5 mm, Kästchen 1 cm, Millimeterpapier, Linien, Punkte, leer, Koordinatensystem,
+  Polarkoordinaten, isometrisches Raster; fünf Tafelfarben; Vorlagen (Koordinatensystem, Zeigerdiagramm,
+  Liniendiagramm 0…360°, Drehstrom-Stern, Arbeitsblatt-Rand).
+- **Zeichnen:** Stift mit Glättung und Druckstärke, Textmarker, Teil- und Objektradierer, „Seite leeren“.
+- **Auswahl:** antippen oder Rahmen aufziehen; verschieben, kopieren, duplizieren, löschen, sperren, nach vorne / hinten.
+- **Rückgängig und Wiederholen** für alles, auch über viele Schritte.
+- **Speichern:** automatisch im Browser; „Meine Tafeln“ mit Umbenennen, Duplizieren und Papierkorb.
+- **Oberfläche:** Werkzeugleiste oben, unten, links oder rechts; Hell und Dunkel; Beamer-Modus; einfache Ansicht;
+  Deutsch, Français, English; offline nutzbar und installierbar.
+
+**Tastenkürzel:** P Stift, M Textmarker, E Radierer, V Auswahl, H Hand, Leertaste + Ziehen verschiebt,
+Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
++ / − zoomen, 0 einpassen, 1 auf 100 %.
+
+**Adresse mit Zusätzen:** `?lang=fr` (Sprache), `?beamer=1` (Beamer-Modus), `?einfach=1` (einfache Ansicht).
+
+Als Nächstes: Konstruieren mit Fang, Geodreieck, Zirkel, Lineal und Winkelmesser (0.3.0).
 
 ## Technik
 

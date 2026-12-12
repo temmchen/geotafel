@@ -1,7 +1,8 @@
 // playwright.config.js – Browser-Szenarien (tests/browser). Start: npx playwright test
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 8741;
+// eigener Port über GEOTAFEL_PORT, z. B. für einen zweiten Stand neben dem laufenden
+const PORT = Number(process.env.GEOTAFEL_PORT) || 8741;
 
 export default defineConfig({
   testDir: 'tests/browser',

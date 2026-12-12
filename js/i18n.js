@@ -32,7 +32,8 @@ export function t(schluessel, ...werte) {
 
 export function hat(schluessel) { return texte.de[schluessel] !== undefined; }
 
-/// setzt die Texte aller Elemente mit data-t (Inhalt), data-t-titel (title und aria-label), data-t-platz (placeholder)
+/// setzt die Texte aller Elemente mit data-t (Inhalt), data-t-titel (title und aria-label), data-t-aria (nur
+/// aria-label), data-t-platz (placeholder)
 export function uebersetze(wurzel) {
   for (const el of wurzel.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
   for (const el of wurzel.querySelectorAll('[data-t-titel]')) {
@@ -40,6 +41,7 @@ export function uebersetze(wurzel) {
     el.title = s;
     el.setAttribute('aria-label', s);
   }
+  for (const el of wurzel.querySelectorAll('[data-t-aria]')) el.setAttribute('aria-label', t(el.dataset.tAria));
   for (const el of wurzel.querySelectorAll('[data-t-platz]')) el.placeholder = t(el.dataset.tPlatz);
 }
 
