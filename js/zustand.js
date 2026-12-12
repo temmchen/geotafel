@@ -1,0 +1,189 @@
+// zustand.js – der gemeinsame Zustand der App und die Ereignisse zwischen den Modulen.
+// Ereignisse (an/melde):
+//   'dokument'      neues Dokument geladen
+//   'operation'     { op, umkehr, quelle }  nach jeder ausgeführten Operation ('lokal', 'rueck', 'vor', 'fern')
+//   'objekte'       { seite }               Objekte einer Seite geändert
+//   'seiten'        Seitenliste oder Seiteneigenschaften geändert
+//   'seite'         andere Seite gewählt
+//   'werkzeug'      aktives Werkzeug gewechselt
+//   'stil'          Stil des aktiven Werkzeugs geändert
+//   'auswahl'       Auswahl geändert
+//   'einstellungen' { name, wert }
+//   'kamera'        Ausschnitt geändert
+import { neuesDokument, findeSeite } from './modell/dokument.js';
+import { Verlauf } from './modell/verlauf.js';
+import { betroffen } from './modell/operationen.js';
+
+const hoerer = new Map();
+
+export function an(name, fn) {
+  if (!hoerer.has(name)) hoerer.set(name, new Set());
+  hoerer.get(name).add(fn);
+  return () => hoerer.get(name).delete(fn);
+}
+
+export function melde(name, daten) {
+  const h = hoerer.get(name);
+  if (!h) return;
+  for (const fn of Array.from(h)) {
+    try { fn(daten); } catch (e) { if (typeof console !== 'undefined') console.error(e); }
+  }
+}
+
+export const STANDARD_EINSTELLUNGEN = {
+  sprache: null,            // null = wie der Browser
+  thema: 'system',          // system | hell | dunkel
+  leiste: 'unten',          // oben | unten | links | rechts
+  leisteEingeklappt: false,
+  einfach: false,           // einfache Ansicht
+  beamer: false,
+  nurStift: false,          // nur der Stift zeichnet, der Finger verschiebt
+  handballen: true,         // große Kontaktflächen ignorieren
+  glaettung: 0.5,           // 0 … 1
+  rasterFang: true,
+  winkelFang: true,
+  fangRadius: 14,           // Bildschirmpixel
+  palette: 'standard',      // standard | farbenblind
+  pxProMm: null,            // Kalibrierung der Echtgröße; null = 96 dpi
+  tafel: 'weiss',           // Vorgabe für neue Seiten
+  papier: 'karo5',
+  radierer: 'teil',         // teil | objekt
+  radierGroesse: 6,         // mm
+  wischRadierer: false,     // Handfläche radiert
+};
+
+export const zustand = {
+  dok: neuesDokument(),
+  verlauf: null,
+  seitenIndex: 0,
+  werkzeug: 'stift',
+  stile: {},                // je Werkzeug gemerkter Stil
+  auswahl: new Set(),
+  einstellungen: { ...STANDARD_EINSTELLUNGEN },
+  tafelId: null,            // Kennung der gespeicherten Tafel
+};
+zustand.verlauf = new Verlauf(zustand.dok);
+
+const SCHLUESSEL = 'geotafel.einstellungen';
+const speicher = (typeof localStorage !== 'undefined') ? localStorage : null;
+
+export function ladeEinstellungen() {
+  if (!speicher) return;
+  try {
+    const roh = JSON.parse(speicher.getItem(SCHLUESSEL) || '{}');
+    for (const k of Object.keys(STANDARD_EINSTELLUNGEN)) if (k in roh) zustand.einstellungen[k] = roh[k];
+    if (roh.stile) zustand.stile = roh.stile;
+  } catch (e) { /* unlesbar → Standard */ }
+}
+
+function sichereEinstellungen() {
+  if (!speicher) return;
+  try { speicher.setItem(SCHLUESSEL, JSON.stringify({ ...zustand.einstellungen, stile: zustand.stile })); } catch (e) { /* voll */ }
+}
+
+export function setzeEinstellung(name, wert) {
+  if (zustand.einstellungen[name] === wert) return;
+  zustand.einstellungen[name] = wert;
+  sichereEinstellungen();
+  melde('einstellungen', { name, wert });
+}
+
+export function aktuelleSeite() {
+  return zustand.dok.seiten[zustand.seitenIndex];
+}
+
+export function setzeDokument(dok, tafelId = null) {
+  zustand.dok = dok;
+  zustand.verlauf = new Verlauf(dok);
+  zustand.seitenIndex = 0;
+  zustand.tafelId = tafelId;
+  zustand.auswahl.clear();
+  melde('dokument');
+  melde('seiten');
+  melde('seite');
+  melde('auswahl');
+}
+
+function nachOperation(op, umkehr, quelle) {
+  const b = betroffen(op);
+  if (zustand.seitenIndex >= zustand.dok.seiten.length) zustand.seitenIndex = zustand.dok.seiten.length - 1;
+  const seite = aktuelleSeite();
+  // Auswahl bereinigen (entfernte Objekte)
+  if (zustand.auswahl.size) {
+    const da = new Set(seite.objekte.map((o) => o.id));
+    let geaendert = false;
+    for (const id of Array.from(zustand.auswahl)) if (!da.has(id)) { zustand.auswahl.delete(id); geaendert = true; }
+    if (geaendert) melde('auswahl');
+  }
+  melde('operation', { op, umkehr, quelle });
+  for (const s of b.seiten) melde('objekte', { seite: s });
+  if (b.struktur || b.dok) melde('seiten');
+  if (b.struktur) melde('seite');
+}
+
+/// führt eine Operation aus (mit Verlauf) – der einzige Weg, das Dokument zu ändern
+export function fuehreAus(op) {
+  const umkehr = zustand.verlauf.ausfuehren(op);
+  nachOperation(op, umkehr, 'lokal');
+  return umkehr;
+}
+
+/// Änderung eines anderen Geräts: ausführen, ohne den eigenen Verlauf zu berühren
+export function fuehreFernAus(op) {
+  const umkehr = zustand.verlauf.ausfuehrenOhneVerlauf(op);
+  nachOperation(op, umkehr, 'fern');
+}
+
+export function rueckgaengig() {
+  const op = zustand.verlauf.rueckgaengig(aktuelleSeite().id);
+  if (op) nachOperation(op, null, 'rueck');
+  return !!op;
+}
+
+export function wiederholen() {
+  const op = zustand.verlauf.wiederholen(aktuelleSeite().id);
+  if (op) nachOperation(op, null, 'vor');
+  return !!op;
+}
+
+export function kannRueck() { return zustand.verlauf.kannRueck(aktuelleSeite().id); }
+export function kannVor() { return zustand.verlauf.kannVor(aktuelleSeite().id); }
+
+export function geheZuSeite(index) {
+  const i = Math.max(0, Math.min(zustand.dok.seiten.length - 1, index));
+  if (i === zustand.seitenIndex) return;
+  zustand.seitenIndex = i;
+  zustand.auswahl.clear();
+  melde('seite');
+  melde('auswahl');
+}
+
+export function geheZuSeiteId(id) {
+  const i = zustand.dok.seiten.findIndex((s) => s.id === id);
+  if (i >= 0) geheZuSeite(i);
+}
+
+export function setzeWerkzeug(id) {
+  if (zustand.werkzeug === id) return;
+  const alt = zustand.werkzeug;
+  zustand.werkzeug = id;
+  melde('werkzeug', { alt, neu: id });
+}
+
+/// Stil des Werkzeugs (Farbe, Stärke, Strichart …); fehlt einer, gilt der Standard des Werkzeugs
+export function stilVon(werkzeugId, standard = {}) {
+  return { ...standard, ...(zustand.stile[werkzeugId] || {}) };
+}
+
+export function setzeStil(werkzeugId, felder) {
+  zustand.stile[werkzeugId] = { ...(zustand.stile[werkzeugId] || {}), ...felder };
+  sichereEinstellungen();
+  melde('stil', { werkzeug: werkzeugId });
+}
+
+export function setzeAuswahl(ids) {
+  zustand.auswahl = new Set(ids);
+  melde('auswahl');
+}
+
+export { findeSeite };

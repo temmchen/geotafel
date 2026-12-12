@@ -8,14 +8,17 @@
   <meta name="application-name" content="Geotafel">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="css/themen.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/werkzeugleiste.css">
+  <link rel="stylesheet" href="css/panels.css">
+  <link rel="stylesheet" href="css/seiten.css">
+  <link rel="stylesheet" href="css/tafeln.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <main id="tafel" aria-label="Tafel">
-    <h1>Geotafel</h1>
-    <p id="untertitel">Digitale Tafel für Mathematik und Elektrotechnik – im Aufbau.</p>
-    <p id="fuss">Version <span id="version"></span> · Tom Bleyer</p>
-  </main>
+  <div id="app">
+    <div id="flaeche" role="application" aria-label="Tafel"></div>
+  </div>
 </body>
 </html>

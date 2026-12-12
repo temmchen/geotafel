@@ -1,0 +1,87 @@
+// objekte.js – Verzeichnis der Objekttypen und gemeinsame Helfer (ohne DOM, testbar mit JavaScriptCore).
+// Jeder Typ meldet sich mit reinen Funktionen an:
+//   grenzen(o)            → [x0, y0, x1, y1] in mm (ohne Strichstärke)
+//   treffer(o, x, y, tol) → true, wenn der Punkt (x|y) das Objekt innerhalb tol (mm) trifft
+//   verschoben(o, dx, dy) → Felder für eine Operation „aendern“, die das Objekt verschiebt
+
+const typen = new Map();
+
+const UNBEKANNT = {
+  grenzen: () => [0, 0, 0, 0],
+  treffer: () => false,
+  verschoben: () => ({}),
+};
+
+export function registriereTyp(name, def) {
+  typen.set(name, { ...UNBEKANNT, ...def });
+}
+
+export function typDef(o) {
+  return typen.get(o && o.typ) || UNBEKANNT;
+}
+
+export function bekannteTypen() {
+  return Array.from(typen.keys());
+}
+
+/// Standardstil neuer Objekte: Farbe als Palettenname, Stärke in mm, Strichart
+export const STANDARD_STIL = { farbe: 'tinte', staerke: 0.5, art: 'voll' };
+
+/// tiefe Kopie (alle Modell-Daten sind reines JSON)
+export function klon(v) {
+  return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+}
+
+const ZEICHEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/// zufällige, eindeutige Kennung (10 Zeichen)
+export function neueId() {
+  let s = '';
+  const c = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto : null;
+  if (c) {
+    const b = new Uint8Array(10);
+    c.getRandomValues(b);
+    for (const x of b) s += ZEICHEN[x % 36];
+  } else {
+    for (let i = 0; i < 10; i++) s += ZEICHEN[Math.floor(Math.random() * 36)];
+  }
+  return s;
+}
+
+/// Grenzen einschließlich halber Strichstärke
+export function grenzen(o) {
+  const g = typDef(o).grenzen(o);
+  const r = ((o.stil && o.stil.staerke) || 0) / 2;
+  return [g[0] - r, g[1] - r, g[2] + r, g[3] + r];
+}
+
+export function treffer(o, x, y, tol) {
+  const g = grenzen(o);
+  if (x < g[0] - tol || y < g[1] - tol || x > g[2] + tol || y > g[3] + tol) return false;
+  return typDef(o).treffer(o, x, y, tol + ((o.stil && o.stil.staerke) || 0) / 2);
+}
+
+export function verschoben(o, dx, dy) {
+  return typDef(o).verschoben(o, dx, dy);
+}
+
+/// gemeinsame Grenzen mehrerer Objekte; null, wenn die Liste leer ist
+export function gesamtGrenzen(objekte) {
+  let g = null;
+  for (const o of objekte) {
+    if (o.versteckt) continue;
+    const b = grenzen(o);
+    if (!g) g = b.slice();
+    else {
+      if (b[0] < g[0]) g[0] = b[0];
+      if (b[1] < g[1]) g[1] = b[1];
+      if (b[2] > g[2]) g[2] = b[2];
+      if (b[3] > g[3]) g[3] = b[3];
+    }
+  }
+  return g;
+}
+
+export function schneiden(a, b) {
+  return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+}

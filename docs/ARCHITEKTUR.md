@@ -1,0 +1,112 @@
+# Architektur der Geotafel
+
+Reine ES-Module, kein Build-Schritt, kein Framework, keine fremden Dienste. Kommentare und Bezeichner auf Deutsch.
+
+## Schichten
+
+| Schicht | Ordner | Regel |
+| --- | --- | --- |
+| Rechenkern | `js/kern/` | reine Funktionen ohne DOM, mit JavaScriptCore testbar |
+| Dokumentmodell | `js/modell/` | reines JSON; Änderungen nur über Operationen |
+| Zustand | `js/zustand.js` | gemeinsamer Zustand, Ereignisse `an` / `melde`, `fuehreAus(op)` |
+| Darstellung | `js/ansicht/` | drei Canvas-Ebenen: Grund, Inhalt, Aktiv |
+| Eingabe | `js/eingabe/` | Pointer Events, Gesten, Tastatur |
+| Werkzeuge | `js/werkzeuge/`, `js/instrumente/` | melden sich in `werkzeuge/register.js` an |
+| Oberfläche | `js/oberflaeche/`, `js/panels/` | Leisten, Fenster, Dialoge (DOM) |
+| Speicher | `js/speicher/` | IndexedDB, Export, Import |
+
+## Koordinaten
+
+Welt in Millimetern, y nach unten. `Kamera` (`js/ansicht/kamera.js`): `x`, `y` = Weltpunkt links oben, `z` = Zoom
+(1 = 100 % = Echtgröße), `massstab` = Bildschirmpixel je mm, `zuWelt(sx, sy)`, `zuSchirm(wx, wy)`, `zoome(f, sx, sy)`,
+`verschiebe(dsx, dsy)`, `einpassen(grenzen, breite, hoehe)`. Fangradien und Griffgrößen immer in Bildschirmpixeln
+(`px / kamera.massstab` = mm).
+
+## Dokument
+
+```
+Dokument { format: 1, app: 'geotafel', version, id, titel, seiten: [Seite], massstaebe: {}, papierkorb: [] }
+Seite    { id, papier, tafel, objekte: [Objekt], name?, lineatur?, ansicht?: { x, y, z } }
+Objekt   { id, typ, stil: { farbe, staerke (mm), art, deckkraft?, fuellung? }, gesperrt?, versteckt?, … }
+```
+
+Farben sind Palettennamen (`tinte`, `rot`, `blau`, `gruen`, `orange`, `violett`, `tuerkis`, `grau`, `gelb`, `rosa`)
+oder `#rrggbb`; `ansicht/stile.js` übersetzt sie je Tafelfarbe. Stricharten: `voll`, `strich`, `punkt`, `strichpunkt`.
+
+Grundtypen (`modell/typen-basis.js`): `strich { punkte: [x0, y0, x1, y1, …], druck?, marker? }`,
+`strecke { von: [x, y], bis: [x, y] }`, `text { x, y, text, groesse, fett?, kursiv? }`.
+
+Neuer Objekttyp = zwei Anmeldungen:
+
+- `registriereTyp(typ, { grenzen(o), treffer(o, x, y, tol), verschoben(o, dx, dy) })` in `js/modell/` (rein);
+- `registriereZeichner(typ, fn(ctx, o, u))` in `js/ansicht/` – `ctx` steht in Weltkoordinaten (mm); nur Pfad-, Text-
+  und Transformationsbefehle des Canvas benutzen. `u = { massstab, tafel, dunkel, farbe(name), sicht, export }`.
+
+## Operationen
+
+Jede Änderung ist eine Operation (`modell/operationen.js`): `hinzufuegen`, `entfernen`, `aendern` (Felder ersetzen,
+`null` entfernt ein Feld), `ordnen`, `seite_neu`, `seite_entfernen`, `seite_aendern`, `seite_verschieben`,
+`dok_aendern`, `gruppe`. `fuehreAus(op)` aus `zustand.js` wendet sie an, legt die Umkehrung in den Verlauf
+(je Seite ein Stapel, mindestens 200 Schritte) und meldet die Ereignisse. **Das Dokument nie direkt verändern.**
+Mehrere Änderungen, die ein Schritt sein sollen, als `gruppe` ausführen. Während des Ziehens nur in der aktiven Ebene
+zeichnen und am Ende eine Operation ausführen.
+
+## Ereignisse (`an(name, fn)`, `melde(name, daten)`)
+
+`dokument`, `operation { op, umkehr, quelle }`, `objekte { seite }`, `seiten`, `seite`, `werkzeug { alt, neu }`,
+`stil { werkzeug }`, `auswahl`, `einstellungen { name, wert }`, `kamera`, `kontextmenue (Eingabeereignis)`,
+`doppeltipp (Eingabeereignis)`, `sprache`.
+
+## Kontext `k`
+
+Jedes Modul der Oberfläche exportiert `einrichten(k)`; `app.js` ruft es beim Start auf. Werkzeuge bekommen `k` bei
+jedem Aufruf. Inhalt von `k`:
+
+`version`, `zustand`, `einstellungen`, `kamera`, `zeichner`, `app` (Element `#app`), `flaeche` (Element der Tafel),
+`seite()` (aktuelle Seite), `stil(werkzeugId, standard)`, `setzeStil(werkzeugId, felder)`, `setzeWerkzeug(id)`,
+`setzeEinstellung(name, wert)`, `setzeDokument(dok, tafelId)`, `setzeAuswahl(ids)`, `geheZuSeite(index)`,
+`fuehreAus(op)`, `rueckgaengig()`, `wiederholen()`, `kannRueck()`, `kannVor()`, `plane(ebene = 'aktiv')`,
+`an`, `melde`, `eingabe`, `t(schluessel, …)`,
+`ansicht: { einpassen(), hundert(), zoome(faktor), prozent() }`.
+
+Einstellungen stehen in `zustand.einstellungen` (Namen und Standardwerte in `zustand.js`), geändert wird nur mit
+`setzeEinstellung`.
+
+## Werkzeuge
+
+`registriereWerkzeug({ id, gruppe, taste?, einfach?, optionen?, farben?, stil?, zeiger?, beginn(e, k), zug(e, k),
+ende(e, k), abbruch(k), schweben(e, k), tipp(e, k), zeichneAktiv(ctx, u, k), aktiviert(k), deaktiviert(k) })`.
+`registriereAktion({ id, gruppe, taste?, einfach?, ausfuehren(k), aktiv?(k) })` für Knöpfe ohne Modus.
+Eingabeereignis `e = { id, art: 'stift' | 'finger' | 'maus', sx, sy, x, y, druck, t, umschalt, alt, strg, gross,
+punkte: [{ x, y, druck, t }] }` (x, y in mm). In `zeichneAktiv` steht `ctx` in CSS-Pixeln; `u.inWelt(ctx)` stellt
+auf Weltkoordinaten um. Vorrang vor dem Werkzeug (Instrumente): Funktion in `k.eingabe.vorrang` eintragen, die zu
+einem Ereignis einen Griff `{ zug(e), ende(e), abbruch(), geste?() }` oder `null` liefert.
+
+## Oberfläche
+
+- Symbole: `symbol(name)` aus `js/oberflaeche/symbole.js` liefert ein eigenes SVG (Zeichenkette, `currentColor`);
+  zu jeder Werkzeug- und Aktionskennung gibt es ein Symbol gleichen Namens.
+- Fenster: `fenster({ id, titel, inhalt, breite?, hoehe?, klasse? })` aus `js/oberflaeche/fenster.js` liefert
+  `{ el, inhalt, oeffnen(), schliessen(), umschalten(), offen }` – verschiebbar, einklappbar, andockbar; Lage und
+  Größe werden je `id` gemerkt. `titel` ist ein Sprachschlüssel.
+- Meldungen: `meldung(text, { dauer?, aktion?: { text, fn } })` und
+  `frage({ titel, text, ja, nein?, gefaehrlich? }) → Promise<boolean>` aus `js/oberflaeche/meldung.js`.
+- Farben der Oberfläche als CSS-Variablen aus `css/themen.css` (am `<html>` steht `data-thema="hell|dunkel"`,
+  `data-leiste`, `data-beamer`, `data-einfach`): `--flaeche`, `--flaeche-2`, `--schrift`, `--schrift-leise`, `--rand`,
+  `--akzent`, `--akzent-schrift`, `--gefahr`, `--schatten`, `--radius`, `--ziel` (Mindestgröße der Bedienelemente:
+  48 px, im Beamer-Modus 64 px). Jedes Modul hat seine eigene CSS-Datei und verwendet nur diese Variablen.
+- Bedienelemente sind `<button>` mit `aria-label`, Symbol **und** kurzer Beschriftung, sichtbarem Fokus; kein Hover
+  nötig; `prefers-reduced-motion` beachten.
+
+## Sprachen
+
+`t('schluessel', …werte)` aus `js/i18n.js`. Je Bereich eine Datei `js/sprachen/<bereich>.js` mit
+`export default { de: {…}, fr: {…}, en: {…} }` – jeder Schlüssel in allen drei Sprachen. Schlüssel beginnen mit dem
+Bereich (`seiten.neu`). Werkzeuge: `werkzeug.<id>` (Name) und `werkzeug.<id>.hilfe` (Kurzanleitung, ein bis zwei
+Sätze). Zahlen für die Anzeige immer über `js/kern/zahlformat.js` (`zahl`, `mitEinheit`, `laengeCm`, `winkelGrad`).
+
+## Tests
+
+Einheitentests in `tests/*.test.mjs` mit `tests/harness.mjs` (`run`, `check`, `near`), Start:
+`/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/run.mjs`.
+Nur Module ohne DOM testen (`js/kern/`, `js/modell/`, `js/ansicht/kamera.js`, `js/i18n.js`).

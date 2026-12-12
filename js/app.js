@@ -1,5 +1,154 @@
-// app.js – Start der App (Grundgerüst).
+// app.js – Start der App: Zustand, Darstellung, Eingabe und Werkzeuge verdrahten, URL-Parameter auswerten.
 import { VERSION } from './version.js';
+import {
+  zustand, an, melde, aktuelleSeite, fuehreAus, rueckgaengig, wiederholen, stilVon, setzeStil, setzeWerkzeug,
+  setzeEinstellung, ladeEinstellungen, setzeDokument, geheZuSeite, setzeAuswahl,
+} from './zustand.js';
+import './modell/typen-basis.js';
+import './ansicht/zeichner-basis.js';
+import { Kamera, PX_PRO_MM } from './ansicht/kamera.js';
+import { Zeichner } from './ansicht/zeichner.js';
+import { Eingabe } from './eingabe/zeiger-ereignisse.js';
+import { werkzeug } from './werkzeuge/register.js';
+import { t, setzeSprache, waehleSprache, beiSprachwechsel } from './i18n.js';
+import { gesamtGrenzen } from './modell/objekte.js';
+import { kannRueck, kannVor } from './zustand.js';
+import './werkzeuge/stift.js';
+import './werkzeuge/hand.js';
+
+ladeEinstellungen();
+
+// MARK: URL-Parameter (gelten für diesen Aufruf, ohne die gespeicherten Einstellungen zu ändern)
+
+const url = new URLSearchParams(location.search);
+{
+  const e = zustand.einstellungen;
+  if (url.get('beamer') === '1') e.beamer = true;
+  if (url.get('einfach') === '1') e.einfach = true;
+  if (['hell', 'dunkel', 'system'].includes(url.get('thema'))) e.thema = url.get('thema');
+  if (url.get('tafel')) { e.tafel = url.get('tafel'); aktuelleSeite().tafel = e.tafel; }
+  else aktuelleSeite().tafel = e.tafel;
+  if (url.get('papier')) { e.papier = url.get('papier'); aktuelleSeite().papier = e.papier; }
+  else aktuelleSeite().papier = e.papier;
+}
+setzeSprache(waehleSprache(url.get('lang'), zustand.einstellungen.sprache, navigator.language));
+beiSprachwechsel(() => melde('sprache'));
+
+const flaeche = document.getElementById('flaeche');
+const kamera = new Kamera();
+kamera.pxProMm = zustand.einstellungen.pxProMm || PX_PRO_MM;
+
+const zeichner = new Zeichner(flaeche, {
+  kamera,
+  seite: aktuelleSeite,
+  palette: () => zustand.einstellungen.palette,
+});
+
+/// Kontext für Werkzeuge, Instrumente und Fenster
+export const k = {
+  version: VERSION,
+  zustand,
+  get einstellungen() { return zustand.einstellungen; },
+  kamera,
+  zeichner,
+  app: document.getElementById('app'),
+  flaeche,
+  url,
+  t,
+  seite: aktuelleSeite,
+  stil: stilVon,
+  setzeStil,
+  setzeWerkzeug,
+  setzeEinstellung,
+  setzeDokument,
+  setzeAuswahl,
+  geheZuSeite,
+  fuehreAus,
+  rueckgaengig,
+  wiederholen,
+  kannRueck,
+  kannVor,
+  ansicht: {
+    einpassen() {
+      const g = gesamtGrenzen(aktuelleSeite().objekte);
+      if (g) kamera.einpassen(g, zeichner.breite, zeichner.hoehe, 48);
+      else kamera.setze({ x: -12, y: -12, z: 1 });
+    },
+    hundert() { kamera.zoomeAuf(1, zeichner.breite / 2, zeichner.hoehe / 2); },
+    zoome(faktor) { kamera.zoome(faktor, zeichner.breite / 2, zeichner.hoehe / 2); },
+    prozent() { return Math.round(kamera.z * 100); },
+  },
+  plane: (was = 'aktiv') => zeichner.plane(was),
+  an,
+  melde,
+  eingabe: null,
+};
+
+const eingabe = new Eingabe(flaeche, {
+  kamera,
+  zeichner,
+  get einstellungen() { return zustand.einstellungen; },
+  werkzeug: () => werkzeug(zustand.werkzeug),
+  kontext: k,
+  melde,
+});
+k.eingabe = eingabe;
+
+// aktive Ebene: das Werkzeug zeichnet seinen entstehenden Zustand
+zeichner.aktiv.push((ctx, u) => {
+  const w = werkzeug(zustand.werkzeug);
+  if (w && w.zeichneAktiv) w.zeichneAktiv(ctx, u, k);
+});
+
+// MARK: Ausschnitt je Seite
+
+function ladeAusschnitt() {
+  const a = aktuelleSeite().ansicht;
+  kamera.beiAenderung = null;
+  if (a) kamera.setze(a);
+  else kamera.setze({ x: -12, y: -12, z: 1 });
+  kamera.beiAenderung = kameraBewegt;
+  zeichner.plane('alles');
+  melde('kamera');
+}
+
+function kameraBewegt() {
+  aktuelleSeite().ansicht = kamera.zustand();
+  zeichner.kameraBewegt();
+  melde('kamera');
+}
+
+// MARK: Ereignisse → Darstellung
+
+let ergaenzt = false;
+an('operation', ({ op, quelle }) => {
+  if (quelle === 'lokal' && op.art === 'hinzufuegen' && typeof op.index !== 'number' && op.seite === aktuelleSeite().id) {
+    const o = aktuelleSeite().objekte[aktuelleSeite().objekte.length - 1];
+    zeichner.ergaenze(o);
+    ergaenzt = true;
+  }
+});
+an('objekte', ({ seite }) => {
+  if (ergaenzt) { ergaenzt = false; return; }
+  if (seite === aktuelleSeite().id) zeichner.plane('inhalt');
+});
+an('seite', ladeAusschnitt);
+an('seiten', () => zeichner.plane('alles'));
+an('auswahl', () => zeichner.plane('aktiv'));
+an('werkzeug', ({ alt, neu }) => {
+  const a = werkzeug(alt), n = werkzeug(neu);
+  if (a && a.deaktiviert) a.deaktiviert(k);
+  if (n && n.aktiviert) n.aktiviert(k);
+  flaeche.style.cursor = (n && n.zeiger) || 'default';
+  zeichner.plane('aktiv');
+});
+an('einstellungen', ({ name, wert }) => {
+  if (name === 'pxProMm') { kamera.pxProMm = wert || PX_PRO_MM; kameraBewegt(); }
+  if (name === 'palette') zeichner.plane('alles');
+});
+
+flaeche.style.cursor = (werkzeug(zustand.werkzeug) || {}).zeiger || 'default';
+ladeAusschnitt();
 
 const el = document.getElementById('version');
 if (el) el.textContent = VERSION;
