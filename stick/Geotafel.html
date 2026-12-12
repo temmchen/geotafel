@@ -24956,6 +24956,17 @@ function einrichten(k) {
       if (!NUR_ZEIGEN.has(zustand.werkzeug)) beende();
     }, true);
   }
+  // Dasselbe für die Tastatur (Alles auswählen, Entf, Einfügen, Werkzeugtasten …): jede Taste außerhalb des Fensters
+  // und jeder Befehl mit Strg/⌘ beendet den Modus, bevor er wirkt. Frei bleiben die Tasten der Zeigewerkzeuge.
+  const FREIE_TASTEN = new Set(['x', 'h', 's', 'Shift', 'Control', 'Meta', 'Alt', 'Tab']);
+  window.addEventListener('keydown', (e) => {
+    if (!ablaufStand() && !takt) return;
+    const befehl = e.ctrlKey || e.metaKey;
+    const imFenster = fen.el.contains(e.target);
+    if (!befehl && (imFenster || FREIE_TASTEN.has(e.key))) return;
+    if (befehl && ['Control', 'Meta', 'Shift', 'Alt'].includes(e.key)) return;
+    beende();
+  }, true);
   registriereAktion({
     id: 'ablauf', gruppe: 'konstruieren', symbol: 'ablauf', einfach: false,
     ausfuehren: () => {

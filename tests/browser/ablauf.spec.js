@@ -138,3 +138,28 @@ test('Ablauf abspielen: Auswahl und Radierer treffen nichts Unsichtbares – Auf
   await expect(f.locator('.ablauf-stand')).toHaveText('Schritt 4 von 4');
   expect(await objekte(page)).toHaveLength(5);  expect(fehler).toEqual([]);
 });
+
+test('Ablauf abspielen: Tastenbefehle (Alles auswählen, Entf) beenden den Modus, bevor sie wirken', async ({ page }) => {
+  await oeffne(page, '?lang=de');
+  await lege(page);
+  await oeffneAblauf(page);
+  const f = page.locator('.fenster-ablauf');
+  await f.locator('[data-name="anfang"]').click();
+  await f.locator('[data-name="vor"]').click();
+  expect((await stand(page)).sichtbar).toBe(1);
+  // Pfeiltaste im Fenster (Regler) lässt den Modus bestehen
+  await f.locator('[data-name="regler"]').focus();
+  await page.keyboard.press('ArrowRight');
+  expect((await stand(page)).sichtbar).toBe(2);
+  // Strg/⌘ A auch mit Fokus im Fenster: zuerst ist alles wieder zu sehen
+  await page.keyboard.press('ControlOrMeta+a');
+  expect((await stand(page)).sichtbar).toBe(null);
+  // erneut, Fokus außerhalb: Entf beendet den Modus
+  await f.locator('[data-name="anfang"]').click();
+  expect((await stand(page)).sichtbar).toBe(0);
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('x');
+  expect((await stand(page)).sichtbar).toBe(0);
+  await page.keyboard.press('Delete');
+  expect((await stand(page)).sichtbar).toBe(null);
+});
