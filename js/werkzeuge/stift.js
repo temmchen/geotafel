@@ -5,6 +5,11 @@ import { Glaetter, vereinfache, runde } from '../kern/glaetten.js';
 import { zeichneStrich } from '../ansicht/zeichner-basis.js';
 import { MARKER_FARBEN, STIFT_FARBEN } from '../ansicht/stile.js';
 import { laengeCm } from '../kern/zahlformat.js';
+import { erkenneForm } from '../kern/formerkennung.js';
+import { standardSpitzen } from '../modell/typen-pfeil.js';
+
+export const HALTE_MS = 450;      // so lange am Ende ruhig halten → Formerkennung
+const RUHE_PX = 4;                // Bewegung unterhalb dieser Strecke gilt als Halten
 
 function freihand(id, def) {
   let strich = null;      // entstehender Strich { punkte, druck, stil, marker }
@@ -12,6 +17,11 @@ function freihand(id, def) {
   let mitDruck = false;
   let kante = null;       // Kante eines Instruments, an der entlang gezeichnet wird
   let linie = null;       // { von, bis } der Linie an der Kante
+  let ruhe = null;        // { sx, sy, t } letzter Ort mit echter Bewegung (für „kurz halten“)
+
+  function merkeBewegung(e) {
+    if (!ruhe || Math.hypot(e.sx - ruhe.sx, e.sy - ruhe.sy) > RUHE_PX) ruhe = { sx: e.sx, sy: e.sy, t: performance.now() };
+  }
 
   function nimm(e, k) {
     for (const q of e.punkte) {
@@ -46,6 +56,8 @@ function freihand(id, def) {
       glaetter = new Glaetter(def.marker ? 0.3 : k.einstellungen.glaettung);
       strich = { typ: 'strich', punkte: [], druck: [], stil: { farbe: st.farbe, staerke: st.staerke, art: st.art || 'voll' } };
       if (def.marker) strich.marker = true;
+      ruhe = null;
+      merkeBewegung(e);
       nimm(e, k);
       k.plane();
     },
@@ -60,6 +72,7 @@ function freihand(id, def) {
       }
       if (!strich) return;
       if (e.art === 'stift' && e.druck > 0 && e.druck !== 0.5 && !def.marker) mitDruck = true;
+      merkeBewegung(e);
       nimm(e, k);
       k.plane();
     },
@@ -88,8 +101,19 @@ function freihand(id, def) {
       const o = { id: neueId(), typ: 'strich', punkte: runde(v.punkte), stil: strich.stil };
       if (v.druck) o.druck = v.druck.map((x) => Math.round(x * 100) / 100);
       if (def.marker) o.marker = true;
+      // Formerkennung (zuschaltbar): am Ende kurz ruhig gehalten → saubere Form statt Freihand
+      const gehalten = !!ruhe && performance.now() - ruhe.t >= HALTE_MS;
+      let neu = o;
+      if (!def.marker && k.einstellungen.formerkennung && gehalten) {
+        const form = erkenneForm(strich.punkte);
+        if (form) {
+          neu = { id: o.id, ...form, stil: strich.stil };
+          if (form.typ === 'pfeil') { neu.art = 'einfach'; neu.spitzen = standardSpitzen('einfach'); }
+        }
+      }
       strich = null;
-      k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: o });
+      ruhe = null;
+      k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: neu });
       k.plane();
     },
 
@@ -119,6 +143,13 @@ export const stift = freihand('stift', {
   optionen: ['farbe', 'staerke', 'art'],
   farben: STIFT_FARBEN,
   stil: { farbe: 'tinte', staerke: 0.7, art: 'voll' },
+  eigeneOptionen() {
+    return [{
+      art: 'schalter', id: 'formerkennung', text: 'zeichnen.formerkennung',
+      lies: (kk) => !!kk.einstellungen.formerkennung,
+      setze: (kk, w) => kk.setzeEinstellung('formerkennung', !!w),
+    }];
+  },
 });
 
 export const marker = freihand('marker', {

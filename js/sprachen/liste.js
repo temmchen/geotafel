@@ -24,5 +24,6 @@ import pdfimportTexte from './pdfimport.js';
 import einfuehrungTexte from './einfuehrung.js';
 import schaltungTexte from './schaltung.js';
 import kopplungTexte from './kopplung.js';
+import meineAppsTexte from './meine-apps.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte];

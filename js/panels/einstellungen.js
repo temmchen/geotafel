@@ -184,6 +184,7 @@ export function einrichten(k) {
     zeile(s, 'einst.nurStift', schalter('nurStift'), 'einst.nurStift.hinweis');
     zeile(s, 'einst.handballen', schalter('handballen'));
     zeile(s, 'einst.glaettung', regler('glaettung', 0, 1, 0.05, (v) => zahl(v, 2)));
+    zeile(s, 'zeichnen.formerkennung', schalter('formerkennung'), 'zeichnen.formerkennung.hinweis');
     zeile(s, 'einst.fangRadius', regler('fangRadius', 6, 30, 1, (v) => zahl(v, 0) + ' px'));
     zeile(s, 'einst.rasterFang', schalter('rasterFang'));
     zeile(s, 'einst.winkelFang', schalter('winkelFang'));

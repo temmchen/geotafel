@@ -9,6 +9,7 @@ const files = [
   './modell.test.mjs',     // Operationen, Verlauf, Grundtypen
   './kamera.test.mjs',     // Ausschnitt und Zoom
   './glaetten.test.mjs',   // Freihand glätten und vereinfachen
+  './formerkennung.test.mjs', // Freihand → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   './radieren.test.mjs',   // Teilradierer
   './zahlformat.test.mjs', // Zahlen und Einheiten
   './raster.test.mjs',     // Papierarten

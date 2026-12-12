@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.1.0 – 12.12.2026
+
+- Meine Apps: Fenster mit Kacheln für die eigenen Web-Apps (Liste in `js/meine-apps.json`), App im Fenster oder
+  in neuem Tab, Laser über der App; der Rechner öffnet den fx-991-Trainer im Fenster.
+- Formerkennung (Schalter beim Stift und in den Einstellungen): am Ende des Strichs kurz ruhig halten → Strecke,
+  Kreis, Ellipse, Rechteck, Dreieck oder Pfeil; ohne Halten bleibt es Freihand.
+
 ## 1.0.1 – 12.12.2026
 
 - „Seite leeren“ steht zusätzlich im Menü und in der Seitenübersicht (bisher nur beim Radierer).

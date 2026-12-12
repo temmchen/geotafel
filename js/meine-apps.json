@@ -1,0 +1,17 @@
+{
+  "hinweis": "Nur eigene, öffentlich erreichbare Apps unter https://temmchen.github.io/. Neue Zeile anhängen genügt; danach node tests/sw-liste.mjs --schreiben.",
+  "apps": [
+    { "id": "fx991", "kurz": "fx", "name": "fx-991DE X Trainer", "url": "https://temmchen.github.io/fx991/",
+      "text": { "de": "Übungsrechner mit Plotter, Kurvendiskussion und Gleichungslöser", "fr": "Calculatrice d’entraînement avec traceur et solveur", "en": "Practice calculator with plotter and solver" } },
+    { "id": "rpn42", "kurz": "42", "name": "RPN42", "url": "https://temmchen.github.io/rpn42/",
+      "text": { "de": "HP-42S-Rechner (RPN) mit Plotter und Solver", "fr": "Calculatrice HP-42S (RPN) avec traceur et solveur", "en": "HP-42S calculator (RPN) with plotter and solver" } },
+    { "id": "oscilloscope-virtuel", "kurz": "Osc", "name": "Oscilloscope virtuel", "url": "https://temmchen.github.io/oscilloscope-virtuel/",
+      "text": { "de": "Virtuelles Oszilloskop mit 4 Kanälen", "fr": "Oscilloscope virtuel à 4 voies", "en": "Virtual oscilloscope with 4 channels" } },
+    { "id": "dephasage", "kurz": "φ", "name": "Le déphasage", "url": "https://temmchen.github.io/dephasage/",
+      "text": { "de": "Phasenverschiebung am Oszilloskop ablesen", "fr": "Lire le déphasage à l’oscilloscope", "en": "Reading phase shift on the oscilloscope" } },
+    { "id": "diagramme-potentiel", "kurz": "V", "name": "Diagramme de potentiel", "url": "https://temmchen.github.io/diagramme-potentiel/",
+      "text": { "de": "Potentiale einer Masche Schritt für Schritt", "fr": "Potentiels d’une maille, pas à pas", "en": "Potentials of a loop, step by step" } },
+    { "id": "digitaltechnik", "kurz": "01", "name": "Digitaltechnik", "url": "https://temmchen.github.io/digitaltechnik/",
+      "text": { "de": "Kompendium: Zahlensysteme, Gatter, Schaltfunktionen", "fr": "Abrégé : systèmes de numération, portes, fonctions logiques", "en": "Compendium: number systems, gates, logic functions" } }
+  ]
+}

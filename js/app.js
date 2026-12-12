@@ -57,6 +57,7 @@ import { einrichten as koppelnEinrichten } from './panels/koppeln.js';
 import { einrichten as tafelnEinrichten } from './panels/tafeln.js';
 import { einrichten as dateiEinrichten } from './panels/datei.js';
 import { einrichten as exportEinrichten } from './panels/export.js';
+import { einrichten as meineAppsEinrichten } from './panels/meine-apps.js';
 import './werkzeuge/vektor.js';
 import { einrichten as vektorEinrichten } from './panels/vektor.js';
 import { ergaenzeVerknuepfung } from './kern/verknuepfung.js';
@@ -302,6 +303,7 @@ try {
 tafelnEinrichten(k);
 dateiEinrichten(k);
 exportEinrichten(k);
+meineAppsEinrichten(k);
 vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);

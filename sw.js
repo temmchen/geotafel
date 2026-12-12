@@ -6,7 +6,7 @@
 // Auf temmchen.github.io teilen sich mehrere Apps den Ursprung: nur Zwischenspeicher mit „geotafel-“ anfassen
 // und nur Anfragen innerhalb des eigenen Bereichs (scope) beantworten.
 // Die Dateiliste pflegt `node tests/sw-liste.mjs --schreiben`.
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const PREFIX = 'geotafel-';
 const CACHE = PREFIX + VERSION;
 
@@ -28,6 +28,7 @@ const FILES = [
   'css/graph.css',
   'css/koerper.css',
   'css/kopplung.css',
+  'css/meine-apps.css',
   'css/panels.css',
   'css/pdfimport.css',
   'css/praesentieren.css',
@@ -89,6 +90,7 @@ const FILES = [
   'js/kern/diagramm.js',
   'js/kern/fang.js',
   'js/kern/formelsatz.js',
+  'js/kern/formerkennung.js',
   'js/kern/geometrie.js',
   'js/kern/glaetten.js',
   'js/kern/graph.js',
@@ -139,6 +141,7 @@ const FILES = [
   'js/kopplung/sync.js',
   'js/kopplung/tafel-ui.js',
   'js/kopplung/transport.js',
+  'js/meine-apps.json',
   'js/modell/dokument.js',
   'js/modell/format.js',
   'js/modell/objekte.js',
@@ -187,6 +190,7 @@ const FILES = [
   'js/panels/hilfe.js',
   'js/panels/koerper.js',
   'js/panels/koppeln.js',
+  'js/panels/meine-apps.js',
   'js/panels/rechner.js',
   'js/panels/rotation.js',
   'js/panels/schaltung-einfuegen.js',
@@ -219,6 +223,7 @@ const FILES = [
   'js/sprachen/kopplung.js',
   'js/sprachen/liste.js',
   'js/sprachen/masse.js',
+  'js/sprachen/meine-apps.js',
   'js/sprachen/oberflaeche.js',
   'js/sprachen/panels.js',
   'js/sprachen/pdfimport.js',

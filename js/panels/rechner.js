@@ -14,7 +14,7 @@
 // Zustand (Winkelmaß, Form, Bruch, Stellen, Verlauf, Ans) bleibt im localStorage 'geotafel.rechner'.
 //   einrichten(k) legt Fenster und Aktion an; rechnerFenster() liefert das Fenster (für Tests).
 import { fenster } from '../oberflaeche/fenster.js';
-import { registriereAktion } from '../werkzeuge/register.js';
+import { registriereAktion, aktion } from '../werkzeuge/register.js';
 import { registriereSymbol, hatSymbol, symbol } from '../oberflaeche/symbole.js';
 import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import { meldung } from '../oberflaeche/meldung.js';
@@ -651,7 +651,9 @@ export function einrichten(k) {
   }
 
   function oeffneTrainer() {
-    window.open(TRAINER_URL, '_blank', 'noopener,noreferrer');
+    // im Fenster „Meine Apps“ über der Tafel (F18); in der Stick-Fassung in einem neuen Tab
+    if (aktion('meineApps')) k.melde('meine-apps', { id: 'fx991' });
+    else window.open(TRAINER_URL, '_blank', 'noopener,noreferrer');
   }
 
   // MARK: Auf die Tafel

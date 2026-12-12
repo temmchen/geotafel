@@ -40,6 +40,7 @@ export const STANDARD_EINSTELLUNGEN = {
   nurStift: false,          // nur der Stift zeichnet, der Finger verschiebt
   handballen: true,         // große Kontaktflächen ignorieren
   glaettung: 0.5,           // 0 … 1
+  formerkennung: false,     // Stift: am Ende kurz halten → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   rasterFang: true,
   winkelFang: true,
   fangRadius: 14,           // Bildschirmpixel
