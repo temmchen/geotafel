@@ -141,6 +141,7 @@ test('Schaltung eingeben: R1 + (L1 || C1) → Diagramme und Rechenweg, ein Rück
   await expect(erg).toContainText('36,87');        // φ
   await foto(page, 'eingabe-hell', info);
   await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
+  await page.waitForTimeout(150);   // die Ansicht rückt das Eingefügte nach zwei Bildern in den freien Bereich
   await expect(page.locator('.fenster-schaltung')).toBeHidden();
   const o = await objekte(page);
   const z = o.filter((x) => x.typ === 'zeiger');
@@ -187,6 +188,7 @@ test('Schaltung eingeben: Doppeltipp auf den Rechenweg → Werte ändern → Üb
   await kachel(page, 'schaltung').click();
   await tippeSchaltung(page, 'R1 + L1 + C1', { R1: ['100', 'Ω'], L1: ['150', 'Ω'], C1: ['50', 'Ω'] });
   await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
+  await page.waitForTimeout(150);   // die Ansicht rückt das Eingefügte nach zwei Bildern in den freien Bereich
   await expect(page.locator('.fenster-schaltung[data-fenster="schaltung"]')).toBeHidden();
   const vorher = await objekte(page);
   const kennung = vorher[0].satz;
@@ -336,6 +338,7 @@ test('Schaltung eingeben: schmaler Bildschirm (Blatt von unten), Tafel danach', 
   expect(box.width).toBeLessThanOrEqual(391);
   await foto(page, 'eingabe-schmal', info);
   await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
+  await page.waitForTimeout(150);   // die Ansicht rückt das Eingefügte nach zwei Bildern in den freien Bereich
   await page.waitForTimeout(300);
   await foto(page, 'tafel-schmal', info);
   expect(farbenGueltig(await objekte(page))).toBe(true);
@@ -351,6 +354,7 @@ test('Schaltung eingeben: von Hand getippte neue Bauteile bekommen ein Wertefeld
   await tippeSchaltung(page, '(R1 + R2) || L2', { R1: ['10', 'Ω'], R2: ['20', 'Ω'], L2: ['30', 'Ω'] });
   await expect(page.locator('.fenster-schaltung input[name="wert-R2"]')).toHaveValue('20');
   await page.getByRole('button', { name: 'Einfügen', exact: true }).click();
+  await page.waitForTimeout(150);   // die Ansicht rückt das Eingefügte nach zwei Bildern in den freien Bereich
   // Einfügen ist asynchron (Formelsatz des Rechenwegs): auf die Zeiger warten
   await expect.poll(async () => (await objekte(page)).filter((x) => x.typ === 'zeiger').length).toBeGreaterThan(0);
   const o = await objekte(page);

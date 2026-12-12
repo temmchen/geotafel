@@ -31,5 +31,9 @@ ankreuzen; bei „nein“ kurz notieren, was zu sehen war (am besten mit Foto).
 - Passkeys gelten nur für die Adresse `temmchen.github.io`; in der Stick-Fassung gibt es keine Kopplung.
 - Ein Update der Seite wird erst aktiv, wenn kein Fenster der Tafel mehr offen ist (eine laufende Stunde wird nie
   neu geladen).
+- Im laufenden Fenster „Rotierender Zeiger“ bewegen sich Zeiger und Projektionslinien; bei mehr als vier Zeigern
+  können Scheitelwert-Texte dort kurz von einer Linie gekreuzt werden. Das Standbild auf der Tafel ist davon frei.
+- Achsenzahlen einer Achse in der Flächenmitte tragen einen Lichthof; Kurven laufen darunter hindurch. Texte, für
+  die am Maßpfeil kein freier Platz ist, stehen an der nächsten freien Stelle.
 
 Datum, Display-Modell, Browser und Version (*Hilfe*, unten) bitte oben notieren.

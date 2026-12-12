@@ -10,6 +10,8 @@
 - Spotlight liegt auf der Taste S.
 - Kein Text auf Zeigern: Namen sehr kurzer Zeiger weichen aus, im Fenster „Rotierender Zeiger“ liegen die Namen
   frei neben den Spitzen; im Standbild stehen φ/Δt und die Beschriftung der Zeitachse frei von Achsenwerten.
+- Diagramme: Maßpfeile liegen im sichtbaren Bereich; Maßtexte, Markierungen, Effektivwert-Namen und die Legende
+  suchen eine Stelle frei von Kurven, Linien, Achsenwerten und anderen Texten (Legende notfalls als Zeile oben).
 - Eingefügte Vorlagen und Standbilder rücken ganz in den freien Bereich (nicht unter Leisten oder das Fenster);
   Fenster öffnen beim ersten Mal zwischen den Leisten.
 - README in drei Sprachen mit QR-Code und Bildschirmfotos, Abläufe für Lehrkräfte, Checkliste `docs/ABNAHME.md`.

@@ -255,7 +255,9 @@ function zeichneGrund(ctx, g) {
       const dt = zeitDifferenz(Math.abs(dphi), zustand.f || 50) * 1000;
       // kurzer Pfeil: Text rechts daneben, sonst darunter
       const kurzP = px1 - px0 < 70;
-      const tx = kurzP ? px1 + 6 : (px0 + px1) / 2, ausr = kurzP ? 'links' : 'mitte', ty0 = kurzP ? y : y + 12;
+      // am rechten Rand ist daneben kein Platz: dann links vom Pfeil
+      const eng = kurzP && px1 + 6 + 100 > g.b;
+      const tx = kurzP ? (eng ? px0 - 6 : px1 + 6) : (px0 + px1) / 2, ausr = kurzP ? (eng ? 'rechts' : 'links') : 'mitte', ty0 = kurzP ? y : y + 12;
       zeichneLaeufe(ctx, [{ text: 'φ', kursiv: true, lage: 'normal' }, { text: ' = ' + zahl(Math.abs(dphi) / GRAD, 1, { kuerzen: true }) + '°', kursiv: false, lage: 'normal' }], tx, ty0, 11, ausr);
       zeichneLaeufe(ctx, [{ text: 'Δ', kursiv: false, lage: 'normal' }, { text: 't', kursiv: true, lage: 'normal' }, { text: ' = ' + kurz(dt, 'ms'), kursiv: false, lage: 'normal' }], tx, ty0 + 14, 11, ausr);
     }
