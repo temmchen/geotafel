@@ -38,6 +38,12 @@ const files = [
   './diagramm.test.mjs',   // Diagramme, Regression, CSV
   './rotation.test.mjs',   // rotierender Zeiger
   './nativ.test.mjs',      // Brücke zur App: Abgleich der Tafeln
+  './graph.test.mjs',
+  './rechner.test.mjs',
+  './koerper.test.mjs',
+  './praesentieren.test.mjs',
+  './pdfimport.test.mjs',
+  './einfuehrung.test.mjs',
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

@@ -1775,6 +1775,24 @@ button.tafeln-oeffnen { cursor: pointer; }
 .gt-rot-farbe:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .gt-rot-anzeigen { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
   </style>
+  <style>/* css/graph.css */
+/* graph.css – Stil des Pakets Funktionsgraph (F10) (nur Variablen aus css/themen.css) */
+  </style>
+  <style>/* css/rechner.css */
+/* rechner.css – Stil des Pakets Rechner (F11) (nur Variablen aus css/themen.css) */
+  </style>
+  <style>/* css/koerper.css */
+/* koerper.css – Stil des Pakets Körper (F12) (nur Variablen aus css/themen.css) */
+  </style>
+  <style>/* css/praesentieren.css */
+/* praesentieren.css – Stil des Pakets Präsentieren (F15) (nur Variablen aus css/themen.css) */
+  </style>
+  <style>/* css/pdfimport.css */
+/* pdfimport.css – Stil des Pakets PDF-Import (F16) (nur Variablen aus css/themen.css) */
+  </style>
+  <style>/* css/einfuehrung.css */
+/* einfuehrung.css – Stil des Pakets Einfache Ansicht, Hilfe mit Animation, Tour (Abschnitt 5) (nur Variablen aus css/themen.css) */
+  </style>
 </head>
 <body>
   <div id="app">
@@ -28273,6 +28291,60 @@ async function anschliessen(k, ersatz) {
 }
 };
 
+// ── js/pakete/graph.js ──
+__def["js/pakete/graph.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// graph.js – Einstieg des Pakets Funktionsgraph (F10): meldet Typen, Zeichner, Werkzeuge und Fenster an.
+// Wird in js/app.js importiert; einrichten(k) läuft beim Start nach allen Grundmodulen.
+function einrichten(k) {}
+};
+
+// ── js/pakete/rechner.js ──
+__def["js/pakete/rechner.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// rechner.js – Einstieg des Pakets Rechner (F11): meldet Typen, Zeichner, Werkzeuge und Fenster an.
+// Wird in js/app.js importiert; einrichten(k) läuft beim Start nach allen Grundmodulen.
+function einrichten(k) {}
+};
+
+// ── js/pakete/koerper.js ──
+__def["js/pakete/koerper.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// koerper.js – Einstieg des Pakets Körper (F12): meldet Typen, Zeichner, Werkzeuge und Fenster an.
+// Wird in js/app.js importiert; einrichten(k) läuft beim Start nach allen Grundmodulen.
+function einrichten(k) {}
+};
+
+// ── js/pakete/praesentieren.js ──
+__def["js/pakete/praesentieren.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// praesentieren.js – Einstieg des Pakets Präsentieren (F15): meldet Typen, Zeichner, Werkzeuge und Fenster an.
+// Wird in js/app.js importiert; einrichten(k) läuft beim Start nach allen Grundmodulen.
+function einrichten(k) {}
+};
+
+// ── js/pakete/pdfimport.js ──
+__def["js/pakete/pdfimport.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// pdfimport.js – Einstieg des Pakets PDF-Import (F16): meldet Typen, Zeichner, Werkzeuge und Fenster an.
+// Wird in js/app.js importiert; einrichten(k) läuft beim Start nach allen Grundmodulen.
+function einrichten(k) {}
+};
+
+// ── js/pakete/einfuehrung.js ──
+__def["js/pakete/einfuehrung.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// einfuehrung.js – Einstieg des Pakets Einfache Ansicht, Hilfe mit Animation, Tour (Abschnitt 5): meldet Typen, Zeichner, Werkzeuge und Fenster an.
+// Wird in js/app.js importiert; einrichten(k) läuft beim Start nach allen Grundmodulen.
+function einrichten(k) {}
+};
+
 // ── js/oberflaeche/aktualisierung.js ──
 __def["js/oberflaeche/aktualisierung.js"] = function (__ns, __hole) {
 'use strict';
@@ -35190,6 +35262,54 @@ const __standard = {
 };
 };
 
+// ── js/sprachen/graph.js ──
+__def["js/sprachen/graph.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// graph.js – Texte des Pakets Funktionsgraph (F10).
+const __standard = { de: {}, fr: {}, en: {} };
+};
+
+// ── js/sprachen/rechner.js ──
+__def["js/sprachen/rechner.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// rechner.js – Texte des Pakets Rechner (F11).
+const __standard = { de: {}, fr: {}, en: {} };
+};
+
+// ── js/sprachen/koerper.js ──
+__def["js/sprachen/koerper.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// koerper.js – Texte des Pakets Körper (F12).
+const __standard = { de: {}, fr: {}, en: {} };
+};
+
+// ── js/sprachen/praesentieren.js ──
+__def["js/sprachen/praesentieren.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// praesentieren.js – Texte des Pakets Präsentieren (F15).
+const __standard = { de: {}, fr: {}, en: {} };
+};
+
+// ── js/sprachen/pdfimport.js ──
+__def["js/sprachen/pdfimport.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// pdfimport.js – Texte des Pakets PDF-Import (F16).
+const __standard = { de: {}, fr: {}, en: {} };
+};
+
+// ── js/sprachen/einfuehrung.js ──
+__def["js/sprachen/einfuehrung.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// einfuehrung.js – Texte des Pakets Einfache Ansicht, Hilfe mit Animation, Tour (Abschnitt 5).
+const __standard = { de: {}, fr: {}, en: {} };
+};
+
 // ── js/sprachen/liste.js ──
 __def["js/sprachen/liste.js"] = function (__ns, __hole) {
 'use strict';
@@ -35212,8 +35332,14 @@ const exportTexte = __hole('js/sprachen/export.js').default;
 const vektor = __hole('js/sprachen/vektor.js').default;
 const zeiger = __hole('js/sprachen/zeiger.js').default;
 const diagramm = __hole('js/sprachen/diagramm.js').default;
+const graphTexte = __hole('js/sprachen/graph.js').default;
+const rechnerTexte = __hole('js/sprachen/rechner.js').default;
+const koerperTexte = __hole('js/sprachen/koerper.js').default;
+const praesentierenTexte = __hole('js/sprachen/praesentieren.js').default;
+const pdfimportTexte = __hole('js/sprachen/pdfimport.js').default;
+const einfuehrungTexte = __hole('js/sprachen/einfuehrung.js').default;
 
-const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm];
+const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte];
 };
 
 // ── js/sprachen/alle.js ──
@@ -35997,6 +36123,12 @@ __hole('js/modell/typen-diagramm.js');
 __hole('js/ansicht/zeichner-diagramm.js');
 const { einrichten: diagrammEinrichten } = __hole('js/werkzeuge/diagramm.js');
 const { einrichten: nativEinrichten } = __hole('js/speicher/nativ.js');
+const { einrichten: graphEinrichten } = __hole('js/pakete/graph.js');
+const { einrichten: rechnerEinrichten } = __hole('js/pakete/rechner.js');
+const { einrichten: koerperEinrichten } = __hole('js/pakete/koerper.js');
+const { einrichten: praesentierenEinrichten } = __hole('js/pakete/praesentieren.js');
+const { einrichten: pdfimportEinrichten } = __hole('js/pakete/pdfimport.js');
+const { einrichten: einfuehrungEinrichten } = __hole('js/pakete/einfuehrung.js');
 const { einrichten: speichernEinrichten } = __hole('js/speicher/autospeichern.js');
 const { einrichten: aktualisierungEinrichten } = __hole('js/oberflaeche/aktualisierung.js');
 
@@ -36202,6 +36334,12 @@ exportEinrichten(k);
 vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);
+graphEinrichten(k);
+rechnerEinrichten(k);
+koerperEinrichten(k);
+praesentierenEinrichten(k);
+pdfimportEinrichten(k);
+einfuehrungEinrichten(k);
 // in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);

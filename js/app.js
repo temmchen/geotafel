@@ -67,6 +67,12 @@ import './modell/typen-diagramm.js';
 import './ansicht/zeichner-diagramm.js';
 import { einrichten as diagrammEinrichten } from './werkzeuge/diagramm.js';
 import { einrichten as nativEinrichten } from './speicher/nativ.js';
+import { einrichten as graphEinrichten } from './pakete/graph.js';
+import { einrichten as rechnerEinrichten } from './pakete/rechner.js';
+import { einrichten as koerperEinrichten } from './pakete/koerper.js';
+import { einrichten as praesentierenEinrichten } from './pakete/praesentieren.js';
+import { einrichten as pdfimportEinrichten } from './pakete/pdfimport.js';
+import { einrichten as einfuehrungEinrichten } from './pakete/einfuehrung.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
@@ -272,6 +278,12 @@ exportEinrichten(k);
 vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);
+graphEinrichten(k);
+rechnerEinrichten(k);
+koerperEinrichten(k);
+praesentierenEinrichten(k);
+pdfimportEinrichten(k);
+einfuehrungEinrichten(k);
 // in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
 aktualisierungEinrichten(k);
