@@ -96,7 +96,7 @@ function zeichneGitter(ctx, ab, o, u) {
 }
 
 /// Achse mit Pfeil, Teilung und Beschriftung; seite: 'x' | 'y' | 'y2'
-function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
+function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull, meiden = null) {
   const sp = sprache();
   const a = seite === 'x' ? o.achsen.x : seite === 'y2' ? o.achsen.y2 : o.achsen.y;
   const texte = teilungsTexte(a, sp);
@@ -121,7 +121,13 @@ function zeichneAchse(ctx, ab, o, u, seite, rand, mitNull) {
     letzte = letzte.slice(-2);
     // Formelzeichen (und „in V“) über dem Pfeil, rechtsbündig an der Spitze
     // mit rechter Achse links von ihr (sonst läge der Text auf der Achse und ihren Werten)
-    zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
+    // und liegt die x-Achse mitten in der Fläche, unter die Fläche (dort kreuzt keine Kurve, keine Legende)
+    const titel = zwischen ? at.symbol : at.ganz;
+    const tb = laeufeBreite(titel, TITEL), tx = o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, ty = y - TITEL * 0.85;
+    const tk = [tx - tb - 0.5, ty - TITEL * 0.6, tx + 0.5, ty + TITEL * 0.6];
+    const gestoert = meiden && y < ab.y1 - TITEL * 2 && (meiden.kaesten.some((q) => schneidet(tk, q)) || meiden.punkte.some((p) => p[0] > tk[0] && p[0] < tk[2] && p[1] > tk[1] && p[1] < tk[3]));
+    if ((gestoert || o.achsen.y2) && y < ab.y1 - TITEL * 2) zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, ab.x1 - 1, ab.y1 + TITEL * 0.95, TITEL, 'rechts', rand);
+    else zeichneLaeufe(ctx, zwischen ? at.symbol : at.ganz, o.achsen.y2 ? ab.x1 - 2 : ab.x1 + PFEIL, y - TITEL * 0.85, TITEL, 'rechts', rand);
     if (zwischen && letzte.length === 2) text(ctx, at.einheit, (letzte[0] + letzte[1]) / 2, unten, SCHRIFT, 'mitte', rand);
     return;
   }
@@ -255,15 +261,62 @@ function zeichneBezugsLinien(ctx, ab, o, u, rand) {
   }
 }
 
-function zeichneMasse(ctx, ab, o, u, rand) {
+function zeichneMasse(ctx, ab, o, u, rand, belegt = []) {
+  // Texte der Maße: freie Stelle suchen (keine Kurve, keine Achsenwerte, keine Legende, kein anderer Maßtext)
+  const hinder = gleichungsHindernisse(ab, o);
+  const komma = { komma: sprache() !== 'en' };
+  const zeilenH = SCHRIFT * 1.15;
+  const achsenWerte = [
+    [ab.x0 - 1, ab.xAchseY + SCHRIFT * 0.3, ab.x1 + PFEIL, ab.xAchseY + SCHRIFT * 1.6],          // Zahlen unter der x-Achse
+    [ab.yAchseX - 12, ab.y0, ab.yAchseX + 0.6, ab.y1 + 2],                                          // Zahlen links der y-Achse
+  ];
+  if (o.achsen.y2) achsenWerte.push([ab.x1 - 0.6, ab.y0, ab.x1 + 12, ab.y1 + 2]);
+  const setze = (zeilen, kandidaten, linien = []) => {
+    const b = Math.max(...zeilen.map((s) => formelBreite(zerlegeFormel(s, komma), SCHRIFT)));
+    const h = zeilen.length * zeilenH;
+    let best = null;
+    const pruefe = (x0, y, grund) => {
+      const k = [x0 - 0.5, y - zeilenH / 2 - 0.2, x0 + b + 0.5, y - zeilenH / 2 + h + 0.2];
+      let wert = grund;
+      for (const p of hinder) if (p[0] > k[0] && p[0] < k[2] && p[1] > k[1] && p[1] < k[3]) wert += 3;
+      for (const q of belegt.concat(achsenWerte)) if (schneidet(k, q)) wert += 40;
+      for (const [lx0, ly0, lx1, ly1] of linien) if (schneidet(k, [Math.min(lx0, lx1) - 0.3, Math.min(ly0, ly1) - 0.3, Math.max(lx0, lx1) + 0.3, Math.max(ly0, ly1) + 0.3])) wert += 40;
+      if (k[0] < ab.x0 - 14 || k[2] > ab.x1 + 14 || k[1] < ab.y0 - 8 || k[3] > ab.y1 + 9) wert += 200;
+      if (!best || wert < best.wert) best = { wert, x0, y, k };
+    };
+    kandidaten.forEach(([x, y, ausr], i) => pruefe(ausr === 'mitte' ? x - b / 2 : ausr === 'rechts' ? x - b : x, y, i * 0.01));
+    // keine freie Stelle am Pfeil: die nächste freie Stelle in der Fläche (zwischen den Kurven) suchen
+    if (best.wert >= 3) {
+      const [ax0, ay0, a0] = kandidaten[0];
+      const cx = a0 === 'mitte' ? ax0 - b / 2 : a0 === 'rechts' ? ax0 - b : ax0;
+      for (let y = ab.y0 + zeilenH; y <= ab.y1 - h + zeilenH / 2; y += 1.2) {
+        for (let x = ab.x0 + 1.5; x <= ab.x1 - b - 1.5; x += 1.5) pruefe(x, y, 1 + Math.hypot(x - cx, y - ay0) * 0.03);
+      }
+    }
+    belegt.push(best.k);
+    zeilen.forEach((s, i) => formelLinks(ctx, s, best.x0, best.y + i * zeilenH, SCHRIFT, rand));
+  };
   const farbe = u.farbe((o.stil && o.stil.farbe) || 'tinte');
-  for (const m of massPfeile(o, sprache())) {
+  // φ/Δt: unter der Zeile der Achsenwerte zwischen den Nulldurchgängen (nicht auf den Zahlen)
+  const lageVon = (m) => {
     let [x0, y0] = ab.zuMm(m.von[0], m.von[1], m.achse);
     let [x1, y1] = ab.zuMm(m.bis[0], m.bis[1], m.achse);
+    if (m.art === 'phi') { const ab2 = SCHRIFT * 1.75 + 1.2; y0 += ab2; y1 += ab2; }
+    return [x0, y0, x1, y1];
+  };
+  const pfeile = massPfeile(o, sprache());
+  // alle Maßlinien samt Hilfslinien sind Hindernisse für jeden Maßtext
+  const alleLinien = [];
+  for (const m of pfeile) {
+    const [x0, y0, x1, y1] = lageVon(m);
     if (Math.hypot(x1 - x0, y1 - y0) < 0.5) continue;
-    // φ/Δt: unter der Zeile der Achsenwerte zwischen den Nulldurchgängen (nicht auf den Zahlen)
+    alleLinien.push([x0, y0, x1, y1]);
+    if (Math.abs(y1 - y0) < 0.01) alleLinien.push([x0, y0, x0, ab.xAchseY], [x1, y1, x1, ab.xAchseY]);
+  }
+  for (const m of pfeile) {
+    const [x0, y0, x1, y1] = lageVon(m);
+    if (Math.hypot(x1 - x0, y1 - y0) < 0.5) continue;
     const unter = m.art === 'phi';
-    if (unter) { const ab2 = SCHRIFT * 1.75 + 1.2; y0 += ab2; y1 += ab2; }
     ctx.save();
     ctx.strokeStyle = farbe;
     ctx.fillStyle = farbe;
@@ -277,19 +330,34 @@ function zeichneMasse(ctx, ab, o, u, rand) {
     if (Math.abs(y1 - y0) < 0.01) {
       ctx.lineWidth = 0.2;
       ctx.setLineDash([0.8, 0.8]);
-      linie(ctx, x0, y0 - 1.5, x0, ab.xAchseY);
-      linie(ctx, x1, y1 - 1.5, x1, ab.xAchseY);
+      // unter der Achse: die Zeile der Achsenwerte aussparen (die Hilfslinie liefe sonst durch eine Zahl)
+      for (const [hx, hy] of [[x0, y0], [x1, y1]]) {
+        const oben = ab.xAchseY + SCHRIFT * 0.35, unten = ab.xAchseY + SCHRIFT * 1.6;
+        if (hy - 1.5 > unten) { linie(ctx, hx, hy - 1.5, hx, unten); linie(ctx, hx, oben, hx, ab.xAchseY); }
+        else linie(ctx, hx, hy - 1.5, hx, ab.xAchseY);
+      }
     }
     ctx.restore();
     ctx.fillStyle = farbe;
     const senkrecht = Math.abs(x1 - x0) < 0.01;
     const kurz = Math.abs(x1 - x0) < 16;
-    m.text.forEach((zeile, i) => {
-      if (unter && kurz) formelLinks(ctx, zeile, Math.max(x0, x1) + 1.8, y0 + (i + 0.2) * SCHRIFT * 1.15, SCHRIFT, rand);
-      else if (unter) zeichneFormel(ctx, zeile, (x0 + x1) / 2, y0 + 2.6 + i * SCHRIFT * 1.15, SCHRIFT, { rand });
-      else if (senkrecht) formelLinks(ctx, zeile, x0 + 1.5, (y0 + y1) / 2 + (i - (m.text.length - 1) / 2) * SCHRIFT * 1.2, SCHRIFT, rand);
-      else zeichneFormel(ctx, zeile, (x0 + x1) / 2, y0 - 2.4 - (m.text.length - 1 - i) * SCHRIFT * 1.15, SCHRIFT, { rand });
-    });
+    const n = m.text.length, xl = Math.min(x0, x1), xr = Math.max(x0, x1), xm = (x0 + x1) / 2;
+    const eigen = alleLinien;
+    if (senkrecht) {
+      const ym = (y0 + y1) / 2 - (n - 1) * zeilenH / 2;
+      setze(m.text, [[x0 + 1.8, ym, 'links'], [x0 - 1.8, ym, 'rechts'], [x0 + 1.5, ym - 8, 'links'], [x0 + 1.5, ym + 8, 'links'], [x0 - 1.5, ym - 8, 'rechts'], [x0 - 1.5, ym + 8, 'rechts']], eigen);
+    } else {
+      // über und unter der Maßlinie, an mehreren Stellen entlang; bei kurzen Pfeilen auch daneben
+      const ueber = y0 - 3 - (n - 1) * zeilenH, drunter = y0 + 3;
+      const k = [];
+      const reihen = unter ? [drunter, drunter + zeilenH, ueber] : [ueber, drunter, ueber - zeilenH, drunter + zeilenH];
+      if (unter && kurz) k.push([xr + 1.8, y0 + 3, 'links'], [xl - 1.8, y0 + 3, 'rechts']);
+      for (const yy of reihen) {
+        for (const t of [0.5, 0.3, 0.7, 0.15, 0.85]) k.push([xl + (xr - xl) * t, yy, 'mitte']);
+        k.push([xr + 1.8, yy, 'links'], [xl - 1.8, yy, 'rechts'], [xl, yy, 'links'], [xr, yy, 'rechts']);
+      }
+      setze(m.text, k, eigen);
+    }
   }
 }
 
@@ -606,14 +674,14 @@ export function zeichneDiagramm(ctx, o, u) {
   ctx.lineWidth = 0.35;
   const enthaeltNull = (a) => !a.log && Math.min(a.von, a.bis) <= 0 && Math.max(a.von, a.bis) >= 0;
   const vier = enthaeltNull(o.achsen.x) && enthaeltNull(o.achsen.y) && (ab.yAchseX > ab.x0 + 0.01 || ab.xAchseY < ab.y1 - 0.01);
-  zeichneAchse(ctx, ab, o, u, 'x', rand, !vier);
+  zeichneAchse(ctx, ab, o, u, 'x', rand, !vier, { punkte: gleichungsHindernisse(ab, o), kaesten: (o.legende || 'aus') === 'kasten' && legende.length ? [legendenKasten(ab, legende)] : [] });
   ctx.strokeStyle = tinte;
   ctx.fillStyle = tinte;
   zeichneAchse(ctx, ab, o, u, 'y', rand, !vier);
   if (vier) text(ctx, '0', ab.yAchseX - STRICH, ab.xAchseY + SCHRIFT * 0.95, SCHRIFT, 'rechts', rand);
   if (o.achsen.y2) { ctx.strokeStyle = tinte; ctx.fillStyle = tinte; zeichneAchse(ctx, ab, o, u, 'y2', rand, true); }
 
-  zeichneMasse(ctx, ab, o, u, rand);
+  zeichneMasse(ctx, ab, o, u, rand, (o.legende || 'aus') === 'kasten' && legende.length ? [legendenKasten(ab, legende)] : []);
   zeichneMarken(ctx, ab, o, u, rand);
 
   // Gleichungen der Ausgleichskurven: freie Ecke der Fläche (keine Messpunkte, Kurven, Legende), sonst unter dem Diagramm

@@ -15,7 +15,7 @@ import { berechne, vorlageObjekte, VORLAGEN, standardWerte, vorlage } from '../j
 import { spitzeVon, STANDARD_FARBE } from '../js/kern/zeiger.js';
 import { anwenden } from '../js/modell/operationen.js';
 import { standbild } from '../js/kern/rotation.js';
-import { mitMassstaeben, textKaesten, linienVon, kaestenUeberlappen } from '../js/modell/typen-zeiger.js';
+import { mitMassstaeben, textKaesten, linienVon, kaestenUeberlappen, spitzenLaenge } from '../js/modell/typen-zeiger.js';
 import '../js/modell/typen-formel.js';
 import { BEREICHE } from '../js/sprachen/liste.js';
 import { vorbereiteLatex, katexOptionen, ladeKatex } from '../js/kern/formelsatz.js';
@@ -579,6 +579,14 @@ function kollisionen(objekte, ms) {
     for (let j = i + 1; j < kaesten.length; j++) if (kaestenUeberlappen(kaesten[i].k, kaesten[j].k)) fehler.push(`Text ${kaesten[i].id}/${kaesten[j].id}`);
     for (const [a, b, id] of linien) if (id !== kaesten[i].id && streckeTrifft(a, b, kaesten[i].k)) fehler.push(`Text ${kaesten[i].id} auf Linie ${id}`);
     for (const s of spitzen) if (s.id !== kaesten[i].id && kaestenUeberlappen(s.k, kaesten[i].k)) fehler.push(`Text ${kaesten[i].id} auf Spitze ${s.id}`);
+    // ganzer Pfeilkopf (auch der eigene)
+    for (const o of objekte) {
+      if (o.typ !== 'zeiger') continue;
+      const s = spitzeVon(o, ms), l = Math.hypot(s[0] - o.ursprung[0], s[1] - o.ursprung[1]), L = spitzenLaenge(o);
+      if (l < 1e-6) continue;
+      const hx = s[0] - (s[0] - o.ursprung[0]) / l * L * 0.6, hy = s[1] - (s[1] - o.ursprung[1]) / l * L * 0.6, r = L * 0.45;
+      if (kaestenUeberlappen([hx - r, hy - r, hx + r, hy + r], kaesten[i].k)) fehler.push(`Text ${kaesten[i].id} auf Pfeilkopf ${o.id}`);
+    }
   }
   return fehler;
 }

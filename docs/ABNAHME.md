@@ -18,7 +18,7 @@ ankreuzen; bei „nein“ kurz notieren, was zu sehen war (am besten mit Foto).
 | 10 | **Handy koppeln** `Q`: mit dem iPhone scannen, Vergleichszahl vergleichen, am Handy zeichnen, Foto einfügen, Laser vom Handy. *(Nur wenn der Server eingerichtet ist.)* | Gleiche Zahl auf beiden Geräten; Strich erscheint ohne spürbare Verzögerung; Foto auf der Tafel; roter Laserpunkt. | ☐ | ☐ |
 | 11 | Mit Passkey (Face ID) anmelden, Tafel freigeben, abmelden. *(Nur mit Server.)* | Nach dem Abmelden bleibt am Display kein Konto und keine Sitzung zurück. | ☐ | ☐ |
 | 12 | WLAN am Display ausschalten, Seite neu laden. | Tafel startet und funktioniert weiter (nur „Handy koppeln“ meldet, dass kein Netz da ist). | ☐ | ☐ |
-| 13 | *Menü › Exportieren …*, Art **PDF**, Umfang **Alle Seiten**, Datei öffnen. | Alle Seiten scharf (Vektor), Instrumente, Laser und Abdeckungen sind nicht im PDF. | ☐ | ☐ |
+| 13 | *Menü › Exportieren …*, Art **PDF**, Seiten **Alle**, **PDF sichern**, Datei öffnen. | Alle Seiten scharf (Vektor), Instrumente, Laser und Abdeckungen sind nicht im PDF. | ☐ | ☐ |
 | 14 | Einen Arbeitsblatt-PDF importieren und darauf schreiben. | Jede PDF-Seite wird eine Tafelseite; der Stift schreibt darüber, das Blatt bleibt fest. | ☐ | ☐ |
 | 15 | Mit Stift schreiben und dabei die Hand auf das Display legen. | Nur der Stift zeichnet; der Handballen hinterlässt keinen Strich. | ☐ | ☐ |
 | 16 | Zwei Finger: verschieben und zoomen; dabei nichts gewählt. | Tafel folgt flüssig, ohne Ruckeln, ohne ungewollte Striche. | ☐ | ☐ |

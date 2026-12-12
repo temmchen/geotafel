@@ -683,7 +683,10 @@ export function massPfeile(o, sprache = 'de') {
     const q = o.quellen[e.quelle];
     if (e.art === 'T' && q && q.art === 'sinus') {
       const T = periode(q, ax);
-      const x0 = steigenderNulldurchgang(q, ax, ax.von);
+      // ganz im sichtbaren Bereich: ab dem ersten steigenden Nulldurchgang, sonst ab dem linken Rand
+      const lo = Math.min(ax.von, ax.bis), hi = Math.max(ax.von, ax.bis);
+      let x0 = steigenderNulldurchgang(q, ax, lo);
+      if (x0 + T > hi + 1e-9 * T) x0 = lo;
       const y = Math.max(Math.min(ay.von, ay.bis), (q.gleich || 0) - Math.abs(q.scheitel) * 1.12);
       const zeile = 'T = ' + zeitText(1 / frequenz(q));
       aus.push({ art: 'T', von: [x0, y], bis: [x0 + T, y], text: [zeile], achse: q.achse || 'y' });
@@ -691,6 +694,14 @@ export function massPfeile(o, sprache = 'de') {
       const q2 = o.quellen[e.quelle2];
       if (!q2 || q2.art !== 'sinus') continue;
       const p = phasenVersatz(q, q2, ax);
+      // beide Nulldurchgänge in den sichtbaren Bereich schieben (um ganze, notfalls halbe Perioden)
+      {
+        const T = periode(q, ax), lo = Math.min(ax.von, ax.bis), hi = Math.max(ax.von, ax.bis);
+        const a0 = Math.min(p.x1, p.x2), d = Math.abs(p.dx);
+        let a = a0 - Math.floor((a0 - lo) / T + 1e-9) * T;
+        if (a + d > hi + 1e-9 * T && a - T / 2 >= lo - 1e-9 * T) a -= T / 2;
+        p.x1 += a - a0; p.x2 += a - a0;
+      }
       const y = q.gleich || 0;     // auf der Nulllinie; der Zeichner legt den Pfeil knapp darunter
       const gr = Math.abs(p.phi * 180 / Math.PI);
       aus.push({ art: 'phi', von: [p.x1, y], bis: [p.x2, y], text: ['φ = ' + gueltig(gr, 3, sprache) + '°', 'Δt = ' + zeitText(Math.abs(p.dt))], achse: q.achse || 'y' });

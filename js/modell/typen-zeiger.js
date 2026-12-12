@@ -230,8 +230,17 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
   const fest = opt.fest || [];
   const linien = linienVon(objekte.concat(fest), ms);
   const belegt = textKaesten(fest, ms).map((t) => t.k);
+  const koepfe = [];
   // Pfeilspitzen sind Hindernisse wie die Schäfte (Kasten um die Spitze)
-  const spitzen = objekte.concat(fest).filter((o) => o.typ === 'zeiger').map((o) => { const s = spitzeVon(o, ms); return [o.id, [s[0] - 1.6, s[1] - 1.6, s[0] + 1.6, s[1] + 1.6]]; });
+  const spitzen = [];
+  for (const o of objekte.concat(fest)) {
+    if (o.typ !== 'zeiger') continue;
+    const s = spitzeVon(o, ms);
+    spitzen.push([o.id, [s[0] - 1.6, s[1] - 1.6, s[0] + 1.6, s[1] + 1.6]]);
+    // der ganze Pfeilkopf (hinter der Spitze), auch für den eigenen Namen
+    const l = Math.hypot(s[0] - o.ursprung[0], s[1] - o.ursprung[1]), L = spitzenLaenge(o);
+    if (l > 1e-6) { const hx = s[0] - (s[0] - o.ursprung[0]) / l * L * 0.6, hy = s[1] - (s[1] - o.ursprung[1]) / l * L * 0.6, r = L * 0.55; koepfe.push([hx - r, hy - r, hx + r, hy + r]); }
+  }
   // Schwerpunkt aller Endpunkte
   let cx = 0, cy = 0, n = 0;
   for (const o of zeiger) { const s = spitzeVon(o, ms); cx += o.ursprung[0] + s[0]; cy += o.ursprung[1] + s[1]; n += 2; }
@@ -244,6 +253,7 @@ export function ordneBeschriftungen(objekte, ms = massstaebe(), opt = {}) {
       if (streckeImKasten(a, b, [k[0] - r, k[1] - r, k[2] + r, k[3] + r])) z += id === eigen ? 3 : 4;
     }
     for (const [id, s] of spitzen) if (id !== eigen && kaestenUeberlappen(k, s)) z += 4;
+    for (const s of koepfe) if (kaestenUeberlappen(k, s)) z += 3;
     return z;
   };
   for (const o of zeiger) {
