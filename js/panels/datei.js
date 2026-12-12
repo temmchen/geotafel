@@ -44,8 +44,8 @@ registriereSymbol('dateiOeffnen',
   '<path d="M3.5 18.5V6A1.5 1.5 0 0 1 5 4.5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v2"/>' +
   '<path d="M3.5 18.5l2.6-6.6a1.5 1.5 0 0 1 1.4-.9h13a1 1 0 0 1 .9 1.4l-2.3 5.6a1.5 1.5 0 0 1-1.4 1H5a1.5 1.5 0 0 1-1.5-1.5z"/>');
 
-registriereAktion({ id: 'dateiSichern', gruppe: 'einfuegen', einfach: true, ausfuehren: (kk) => { k = k || kk; sichern(); } });
-registriereAktion({ id: 'dateiOeffnen', gruppe: 'einfuegen', einfach: true, ausfuehren: (kk) => { k = k || kk; oeffnen(); } });
+registriereAktion({ id: 'dateiSichern', leiste: false, gruppe: 'einfuegen', einfach: true, ausfuehren: (kk) => { k = k || kk; sichern(); } });
+registriereAktion({ id: 'dateiOeffnen', leiste: false, gruppe: 'einfuegen', einfach: true, ausfuehren: (kk) => { k = k || kk; oeffnen(); } });
 
 // MARK: Hilfen
 

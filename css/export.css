@@ -1,0 +1,78 @@
+/* export.css – Fenster „Exportieren“ und die Bildleiste (Zuschneiden, Drehen, Hintergrund). Nur Variablen aus
+   css/themen.css; Bedienelemente mindestens var(--ziel) groß. */
+
+.fenster-export .export-hinweis { margin: 4px 0 0; color: var(--schrift-leise); font-size: 0.85rem; }
+.fenster-export .export-seitenfeld {
+  min-height: var(--ziel);
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--flaeche-2);
+  color: var(--schrift);
+  font: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fenster-export .export-seitenfeld:focus-visible { outline: 3px solid var(--akzent); outline-offset: 1px; }
+.fenster-export .export-vorschau {
+  display: block;
+  margin: 6px auto 0;
+  max-width: 100%;
+  border-radius: var(--radius);
+  background: var(--flaeche-2);
+  border: 1px solid var(--rand);
+}
+.fenster-export .export-masse { text-align: center; margin: 4px 0 0; }
+.fenster-export .export-fuss {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0 4px;
+  background: var(--flaeche);
+}
+.fenster-export .export-los { width: 100%; min-height: var(--ziel); }
+.fenster-export .export-stand { margin: 0; min-height: 1.2em; font-size: 0.85rem; color: var(--schrift-leise); text-align: center; }
+.fenster-export .segment-knopf[disabled] { opacity: 0.4; }
+.fenster-export [hidden] { display: none !important; }
+
+/* Bildleiste neben einem gewählten Bild */
+.bild-leiste {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--flaeche);
+  color: var(--schrift);
+  border: 1px solid var(--rand);
+  box-shadow: var(--schatten);
+  touch-action: manipulation;
+}
+.bild-leiste[hidden] { display: none; }
+.bild-knopf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: var(--ziel);
+  min-height: var(--ziel);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: 600 0.7rem/1.1 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.bild-knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bild-knopf:active { background: var(--flaeche-2); }
+.bild-knopf:focus-visible { outline: 3px solid var(--akzent); outline-offset: 1px; }
+@media (max-width: 599px) {
+  .bild-knopf .bild-text { display: none; }
+}

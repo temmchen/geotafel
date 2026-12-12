@@ -14,6 +14,13 @@ test.beforeEach(({}, info) => {
 });
 
 /// öffnet die Stick-Fassung (jeder Test hat einen frischen Browserkontext, also leeren Speicher)
+/// Menüpunkt (Datei-Befehle stehen nur im Menü, nicht in der Werkzeugleiste)
+async function menuePunkt(page, name) {
+  const b = page.getByRole('button', { name, exact: true }).filter({ visible: true });
+  if (!(await b.count())) await page.getByRole('button', { name: 'Menü', exact: true }).filter({ visible: true }).first().click();
+  return page.getByRole('button', { name, exact: true }).filter({ visible: true }).first();
+}
+
 async function oeffneStick(page, suche = '?lang=de') {
   await page.goto(stickUrl(suche));
   await page.waitForFunction(() => window.geotafelBereit === true);
@@ -116,8 +123,10 @@ for (const [lang, sichern, oeffnen] of [
     const fehler = sammleFehler(page);
     await oeffneStick(page, '?lang=' + lang);
     expect(await page.evaluate(() => document.documentElement.lang)).toBe(lang);
-    await expect(page.getByRole('button', { name: sichern, exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: oeffnen, exact: true }).first()).toBeVisible();
+    // Datei-Befehle stehen im Menü (der Menüknopf heißt in fr und en „Menu“)
+    await page.getByRole('button', { name: 'Menu', exact: true }).filter({ visible: true }).first().click();
+    await expect(page.getByRole('button', { name: sichern, exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: oeffnen, exact: true }).filter({ visible: true }).first()).toBeVisible();
     expect(fehler).toEqual([]);
   });
 }
@@ -138,7 +147,7 @@ test('Stick: Sichern als Download liefert eine lesbare Datei mit demselben Inhal
   await strich(page, 40);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Tafel als Datei sichern …', exact: true }).first().click(),
+    (await menuePunkt(page, 'Tafel als Datei sichern …')).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.geotafel$/);
   const text = readFileSync(await download.path(), 'utf8');
@@ -160,7 +169,7 @@ test('Stick: Tafel-Datei über das Dateifeld öffnen', async ({ page }) => {
 
   const [wahl] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Tafel-Datei öffnen …', exact: true }).first().click(),
+    (await menuePunkt(page, 'Tafel-Datei öffnen …')).click(),
   ]);
   await wahl.setFiles({ name: 'Mitgebracht.geotafel', mimeType: 'application/octet-stream', buffer: Buffer.from(datei) });
   await page.waitForFunction(() => window.geotafelModule['js/zustand.js'].zustand.dok.titel === 'Mitgebracht');
@@ -175,7 +184,7 @@ test('Stick: mit Dateiauswahl wird jede Änderung in dieselbe Datei gesichert, F
   await mitDateiauswahl(page);
   await oeffneStick(page);
   await strich(page);
-  await page.getByRole('button', { name: 'Tafel als Datei sichern …', exact: true }).first().click();
+  await (await menuePunkt(page, 'Tafel als Datei sichern …')).click();
   const anzeige = page.locator('.datei-anzeige');
   await expect(anzeige).toHaveText(/^gesichert in Test\.geotafel · \d\d:\d\d$/);
   expect(await pruefeDatei(page, await page.evaluate(() => window.__datei.inhalt))).toBe(await seitenJson(page));
@@ -210,7 +219,7 @@ test('Internet: Sichern als Download und Öffnen über das Dateifeld', async ({ 
   await strich(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Tafel als Datei sichern …', exact: true }).first().click(),
+    (await menuePunkt(page, 'Tafel als Datei sichern …')).click(),
   ]);
   const text = readFileSync(await download.path(), 'utf8');
   const erwartet = await seitenJson(page);
@@ -218,7 +227,7 @@ test('Internet: Sichern als Download und Öffnen über das Dateifeld', async ({ 
 
   const [wahl] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Tafel-Datei öffnen …', exact: true }).first().click(),
+    (await menuePunkt(page, 'Tafel-Datei öffnen …')).click(),
   ]);
   await wahl.setFiles({ name: 'Zurueck.geotafel', mimeType: 'application/octet-stream', buffer: Buffer.from(text) });
   await expect.poll(() => imModul(page, 'js/zustand.js', (m) => m.zustand.dok.titel)).toBe('Zurueck');
@@ -238,7 +247,7 @@ test('Internet: mit Dateiauswahl geöffnete Datei wird weiter in dieselbe Datei 
     return m.alsDatei(z.zustand.dok);
   });
   await page.evaluate((t) => { window.__datei.inhalt = t; window.__datei.name = 'Vom Stick.geotafel'; }, datei);
-  await page.getByRole('button', { name: 'Tafel-Datei öffnen …', exact: true }).first().click();
+  await (await menuePunkt(page, 'Tafel-Datei öffnen …')).click();
   await expect.poll(() => imModul(page, 'js/zustand.js', (m) => m.zustand.dok.titel)).toBe('Vom Stick');
   await expect(page.locator('.datei-anzeige')).toHaveText('sichert in Vom Stick.geotafel');
   await strich(page, 40);

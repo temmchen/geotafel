@@ -1,0 +1,28 @@
+/* druck.css – Druckansicht (js/export/drucken.js): beim Drucken nur die Blätter in #gt-druck, keine Oberfläche.
+   Größe des Blatts und Ränder setzt drucken.js über @page. Ohne vorbereitete Druckansicht (Strg/⌘ + P direkt)
+   druckt der Browser die sichtbare Tafel ohne Leisten. */
+
+@media screen {
+  #gt-druck { display: none !important; }
+}
+
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  html.gt-drucken #app { display: none !important; }
+  #gt-druck { display: block; margin: 0; padding: 0; }
+  .druck-blatt {
+    display: block;
+    box-sizing: border-box;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+  }
+  .druck-blatt:last-child { break-after: auto; page-break-after: auto; }
+  .druck-blatt img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+  /* direkter Druck ohne Druckansicht: Leisten, Fenster und Meldungen ausblenden */
+  html:not(.gt-drucken) #app > :not(#flaeche) { display: none !important; }
+  html:not(.gt-drucken) .ebene-aktiv { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

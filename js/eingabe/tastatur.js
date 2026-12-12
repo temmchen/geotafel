@@ -1,15 +1,18 @@
 // tastatur.js – Tastenkürzel (Anhang A): Buchstaben wählen Werkzeuge bzw. führen Aktionen aus; Strg/⌘ für
-// Rückgängig, Zwischenablage, Duplizieren, Alles wählen; Pfeile verschieben die Auswahl; Seiten, Zoom, Esc.
+// Rückgängig, Zwischenablage, Duplizieren, Gruppieren (⇧ lösen), Alles wählen; Pfeile verschieben die Auswahl
+// (1 mm, mit Umschalt 10 mm – sie haben Vorrang vor den Instrumenten, solange etwas gewählt ist); Seiten, Zoom, Esc.
+// Strg/⌘+C, X, V lassen die Ereignisse 'copy', 'cut', 'paste' des Browsers zu (System-Zwischenablage).
 // Die Leertaste behandelt die Eingabe (zeiger-ereignisse.js). In Eingabefeldern und während eines Zuges ruht alles.
 import { istEingabefeld } from './zeiger-ereignisse.js';
 import { alleWerkzeuge, alleAktionen, werkzeug } from '../werkzeuge/register.js';
 import { neueId } from '../modell/objekte.js';
 import {
-  kopiere, schneideAus, fuegeEin, dupliziere, loescheAuswahl, waehleAlles, verschiebeAuswahl,
+  kopiere, schneideAus, einfuegenPerTaste, dupliziere, loescheAuswahl, waehleAlles, verschiebeAuswahl,
+  gruppiereAuswahl, loeseAuswahl,
 } from '../werkzeuge/auswahl.js';
 
 const PFEIL_MM = 1;
-const PFEIL_GROSS_MM = 5;
+const PFEIL_GROSS_MM = 10;
 const PFEIL_PAUSE_MS = 1000;   // längere Pause = neuer Rückgängig-Schritt
 const ZOOM_SCHRITT = 1.25;
 
@@ -64,12 +67,14 @@ export function einrichten(k) {
     if (strg && !ev.altKey) {
       if (klein === 'z') return tu(() => (ev.shiftKey ? k.wiederholen() : k.rueckgaengig()));
       if (klein === 'y' && ev.ctrlKey) return tu(() => k.wiederholen());
+      if (klein === 'g') { if (k.zustand.auswahl.size) tu(() => (ev.shiftKey ? loeseAuswahl(k) : gruppiereAuswahl(k))); return; }
       if (ev.shiftKey) return;
       if (klein === 'd') return tu(() => dupliziere(k));
       if (klein === 'a') return tu(() => waehleAlles(k));
-      if (klein === 'c') { if (k.zustand.auswahl.size) tu(() => kopiere(k)); return; }
-      if (klein === 'x') { if (k.zustand.auswahl.size) tu(() => schneideAus(k)); return; }
-      if (klein === 'v') return tu(() => fuegeEin(k));
+      // ohne preventDefault: der Browser schickt danach 'copy' / 'cut' / 'paste' (siehe werkzeuge/auswahl.js)
+      if (klein === 'c') { if (k.zustand.auswahl.size) kopiere(k); return; }
+      if (klein === 'x') { if (k.zustand.auswahl.size) schneideAus(k); return; }
+      if (klein === 'v') { einfuegenPerTaste(k); return; }
       return;
     }
     if (strg || ev.altKey) return;

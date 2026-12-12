@@ -42,6 +42,8 @@ export function zeichneObjekt(ctx, o, u) {
   ctx.save();
   if (o.stil && typeof o.stil.deckkraft === 'number') ctx.globalAlpha *= o.stil.deckkraft;
   fn(ctx, o, u);
+  // Zusätze, die an vielen Typen hängen können (Pfeilenden, Beschriftung am Objekt)
+  for (const n of ['pfeile', 'beschriftung']) if (o[n]) { const z = zeichner.get(n); if (z) z(ctx, o, u); }
   ctx.restore();
 }
 

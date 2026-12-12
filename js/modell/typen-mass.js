@@ -10,7 +10,8 @@
 // Nachschlagen: Typ-Funktionen bekommen nur das Objekt selbst. Die App meldet mit setzeNachschlag(fn) einen Dienst
 // an, der zu einer Kennung das Objekt der aktuellen Seite liefert; für Miniaturen und den Export anderer Seiten
 // setzt mitNachschlag(objekte, fn) für die Dauer von fn eine Liste als Quelle.
-import { registriereTyp } from './objekte.js';
+import { registriereTyp, zerlege } from './objekte.js';
+import { abbildeListe, mitStil, istAehnlich, richtungNach, abbildePunkt } from '../kern/transformation.js';
 import { punkteAusBezug, massLage, lageGrenzen, lageTreffer, punkteVerschoben, massText } from '../kern/mass.js';
 
 let dienst = null;          // fn(id) → Objekt oder null
@@ -104,5 +105,29 @@ registriereTyp('mass', {
     const felder = { punkte: punkteVerschoben(o.art, massPunkte(o), dx, dy) };
     if (o.an !== undefined && o.an !== null) Object.assign(felder, { an: null, an2: null, seite: null, seite2: null, richtung: null });
     return felder;
+  },
+  // mit Bezug: folgt seinem Objekt; frei: Punkte abbilden (Radius und Durchmesser nur bei Ähnlichkeit)
+  transformiert: (o, m) => {
+    if (hatBezug(o)) return {};
+    const p = massPunkte(o);
+    if (!p) return null;
+    const z = zerlege(m);
+    const felder = {};
+    if (o.art === 'radius' || o.art === 'durchmesser') {
+      if (!istAehnlich(m)) return null;
+      const [mx, my] = abbildePunkt(m, [p[0], p[1]]);
+      const w = Number.isFinite(o.winkel) ? o.winkel : Math.PI / 4;
+      felder.punkte = [mx, my, p[2] * z.faktor];
+      felder.winkel = richtungNach(m, Math.cos(w), -Math.sin(w));
+    } else if (o.art === 'winkel') {
+      const q = abbildeListe(m, p);
+      felder.punkte = z.spiegel ? [q[0], q[1], q[4], q[5], q[2], q[3]] : q;
+      if (Number.isFinite(o.versatz) && o.versatz > 0) felder.versatz = o.versatz * z.faktor;
+    } else {
+      felder.punkte = abbildeListe(m, p);
+      if (Number.isFinite(o.versatz)) felder.versatz = o.versatz * z.faktor * (z.spiegel ? -1 : 1);
+    }
+    if (o.an !== undefined && o.an !== null) Object.assign(felder, { an: null, an2: null, seite: null, seite2: null, richtung: null });
+    return mitStil(o, m, felder);
   },
 });

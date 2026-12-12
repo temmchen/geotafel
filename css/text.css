@@ -1,0 +1,22 @@
+/* text.css – Eingabefeld für Text, Beschriftungen und Hinweise direkt auf der Tafel (werkzeuge/text.js). */
+.gt-texteingabe {
+  position: absolute;
+  z-index: 15;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  outline: 2px dashed var(--akzent);
+  outline-offset: 5px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  min-width: 0.5em;
+  caret-color: currentColor;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+.gt-texteingabe:focus-visible { outline: 3px dashed var(--akzent); }

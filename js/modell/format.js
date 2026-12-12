@@ -3,6 +3,12 @@
 // `fehler.schluessel`, z. B. 'speicher.fehler.zuNeu').
 //
 // Neues Format = FORMAT erhöhen und in MIGRATIONEN eine Funktion vom Vorgänger aus ergänzen.
+//
+// Bilder: Objekte vom Typ 'bild' nennen ihre Daten nur über die Kennung `quelle`. In der Datei stehen die Daten
+// zusätzlich im Feld `bilder: { kennung: data:-URL }` (nur wenn es Bilder gibt). Das Feld ist eine Ergänzung des
+// Formats 1: ältere Fassungen überlesen es (die Bilder fehlen dort, der Rest bleibt). `alsDatei` holt die Daten über
+// die mit setzeBildQuelle(fn) angemeldete Quelle (js/speicher/bilder.js); `ausDatei` prüft das Feld, behält nur
+// Bilddaten, die auch benutzt werden, und lässt es am Dokument stehen – der Bildspeicher übernimmt es von dort.
 import { FORMAT, neueSeite } from './dokument.js';
 import { neueId, klon, STANDARD_STIL } from './objekte.js';
 import { VERSION } from '../version.js';
@@ -29,9 +35,51 @@ function fehler(schluessel) {
   return e;
 }
 
-/// Dokument → JSON-Text der Datei (lokale Felder wie seite.ansicht bleiben erhalten)
-export function alsDatei(dok) {
-  return JSON.stringify({ ...dok, format: FORMAT, app: 'geotafel', version: VERSION });
+// MARK: Bilder
+
+let bildQuelle = null;      // fn(kennung) → data:-URL oder null
+
+/// meldet die Quelle der Bilddaten an (js/speicher/bilder.js)
+export function setzeBildQuelle(fn) {
+  bildQuelle = typeof fn === 'function' ? fn : null;
+}
+
+const istBildDaten = (v) => typeof v === 'string' && /^data:image\/[a-z0-9.+-]+[;,]/i.test(v);
+
+/// alle Bild-Kennungen eines Dokuments (Seiten, Gruppen, Papierkorb), ohne Doppelte
+export function bildKennungen(dok) {
+  const menge = new Set();
+  const seite = (s) => {
+    if (!s || !Array.isArray(s.objekte)) return;
+    const sammle = (liste) => {
+      for (const o of liste) {
+        if (!o) continue;
+        if (o.typ === 'bild' && typeof o.quelle === 'string' && o.quelle) menge.add(o.quelle);
+        if (Array.isArray(o.objekte)) sammle(o.objekte);     // Gruppen
+      }
+    };
+    sammle(s.objekte);
+  };
+  for (const s of (dok && dok.seiten) || []) seite(s);
+  for (const e of (dok && dok.papierkorb) || []) seite(e && e.seite);
+  return Array.from(menge);
+}
+
+/// Dokument → JSON-Text der Datei (lokale Felder wie seite.ansicht bleiben erhalten).
+/// bilder: { kennung: data:-URL } – sonst aus dok.bilder bzw. der angemeldeten Bildquelle
+export function alsDatei(dok, bilder = null) {
+  const aus = { ...dok, format: FORMAT, app: 'geotafel', version: VERSION };
+  delete aus.bilder;
+  const kennungen = bildKennungen(dok);
+  if (kennungen.length) {
+    const tabelle = {};
+    for (const q of kennungen) {
+      const daten = (bilder && bilder[q]) || (dok.bilder && dok.bilder[q]) || (bildQuelle ? bildQuelle(q) : null);
+      if (istBildDaten(daten)) tabelle[q] = daten;
+    }
+    if (Object.keys(tabelle).length) aus.bilder = tabelle;
+  }
+  return JSON.stringify(aus);
 }
 
 /// JSON-Text oder Objekt → geprüftes, repariertes Dokument (immer eine eigene Kopie)
@@ -124,6 +172,15 @@ function repariereSeite(s, seitenIds) {
   return s;
 }
 
+/// Bildtabelle prüfen: nur Bilddaten, nur benutzte Kennungen; leer → Feld entfernen
+function repariereBilder(d) {
+  const roh = istObjekt(d.bilder) ? d.bilder : {};
+  delete d.bilder;
+  const tabelle = {};
+  for (const q of bildKennungen(d)) if (istBildDaten(roh[q])) tabelle[q] = roh[q];
+  if (Object.keys(tabelle).length) d.bilder = tabelle;
+}
+
 function repariere(d) {
   d.format = FORMAT;
   d.app = 'geotafel';
@@ -152,5 +209,6 @@ function repariere(d) {
     e.zeit = Number.isFinite(e.zeit) ? e.zeit : 0;
     d.papierkorb.push(e);
   }
+  repariereBilder(d);
   return d;
 }

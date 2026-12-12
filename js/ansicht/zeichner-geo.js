@@ -9,6 +9,7 @@ import {
 } from '../modell/typen-geo.js';
 import { punktBeiWinkel } from '../kern/schnitt.js';
 import { winkelGrad } from '../kern/zahlformat.js';
+import { schraffiere } from './schraffur.js';
 
 export const TEXT_GROESSE = WINKEL_TEXT;   // mm
 const FUELL_DECKKRAFT = 0.22;
@@ -20,15 +21,18 @@ function mindestens(mm, px, u) {
   return Math.min(Math.max(mm, m), mm * 3);
 }
 
-/// füllt den aktuellen Pfad halbtransparent mit stil.fuellung (falls gesetzt)
+/// füllt den aktuellen Pfad halbtransparent mit stil.fuellung (falls gesetzt) und schraffiert ihn nach
+/// stil.schraffur (siehe schraffur.js; der Pfad bleibt danach für die Umrandung erhalten)
 export function fuelle(ctx, o, u, deckkraft = FUELL_DECKKRAFT) {
   const f = o.stil && o.stil.fuellung;
-  if (!f) return;
-  ctx.save();
-  ctx.fillStyle = u.farbe(f);
-  ctx.globalAlpha *= deckkraft;
-  ctx.fill();
-  ctx.restore();
+  if (f) {
+    ctx.save();
+    ctx.fillStyle = u.farbe(f);
+    ctx.globalAlpha *= deckkraft;
+    ctx.fill();
+    ctx.restore();
+  }
+  if (o.stil && o.stil.schraffur && o.stil.schraffur !== 'keine') schraffiere(ctx, o, u);
 }
 
 function schrift(ctx, groesse, fett = false) {
@@ -59,7 +63,7 @@ export function zeichnePunkt(ctx, o, u) {
     ctx.lineTo(o.x - h, o.y + h);
     ctx.stroke();
   }
-  if (o.name) {
+  if (o.name && !o.beschriftung) {
     const d = mindestens(1.3, 6, u);
     ctx.fillStyle = farbe;
     schrift(ctx, TEXT_GROESSE);

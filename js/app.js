@@ -36,6 +36,15 @@ import './werkzeuge/hand.js';
 import './werkzeuge/radierer.js';
 import './sprachen/alle.js';
 import { einrichten as auswahlEinrichten } from './werkzeuge/auswahl.js';
+import './modell/typen-gruppe.js';
+import './ansicht/zeichner-gruppe.js';
+import { einrichten as eigenschaftenEinrichten } from './panels/eigenschaften.js';
+import './modell/typen-formel.js';
+import './ansicht/zeichner-formel.js';
+import { einrichten as formelEinrichten } from './werkzeuge/formel.js';
+import { einrichten as textEinrichten } from './werkzeuge/text.js';
+import './werkzeuge/pfeil.js';
+import './werkzeuge/stempel.js';
 import { einrichten as tastaturEinrichten } from './eingabe/tastatur.js';
 import { einrichten as themaEinrichten } from './oberflaeche/thema.js';
 import { einrichten as leisteEinrichten } from './oberflaeche/leiste.js';
@@ -46,6 +55,7 @@ import { einrichten as hilfeEinrichten } from './panels/hilfe.js';
 import { einrichten as koppelnEinrichten } from './panels/koppeln.js';
 import { einrichten as tafelnEinrichten } from './panels/tafeln.js';
 import { einrichten as dateiEinrichten } from './panels/datei.js';
+import { einrichten as exportEinrichten } from './panels/export.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
@@ -228,9 +238,12 @@ fangEinrichten(k);
 instrumenteEinrichten(k);
 themaEinrichten(k);
 auswahlEinrichten(k);
+formelEinrichten(k);
+textEinrichten(k);
 tastaturEinrichten(k);
 leisteEinrichten(k);
 kontextEinrichten(k);
+eigenschaftenEinrichten(k);
 seitenEinrichten(k);
 einstellungenEinrichten(k);
 hilfeEinrichten(k);
@@ -242,6 +255,7 @@ try {
 }
 tafelnEinrichten(k);
 dateiEinrichten(k);
+exportEinrichten(k);
 aktualisierungEinrichten(k);
 
 window.geotafelBereit = true;

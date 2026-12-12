@@ -8,6 +8,11 @@
 //                           { art: 'strecke' | 'gerade' | 'halbgerade', a: [x, y], b: [x, y] }
 //                           { art: 'kreis', m: [x, y], r }  { art: 'bogen', m, r, start, ende }
 //   unbegrenzt: true      → das Objekt reicht über seine Grenzen hinaus (Gerade): nie nach Grenzen aussortieren
+//   transformiert(o, m)   → Felder für „aendern“ nach der affinen Abbildung m = [a, b, c, d, e, f]
+//                           (x' = a·x + c·y + e, y' = b·x + d·y + f); null, wenn der Typ sie nicht kann
+//                           (fehlt die Funktion, kann der Typ nur verschoben werden). Längen wie Radien und
+//                           Strichstärken skalieren mit √|a·d − b·c|; Drehwinkel um atan2(−b, a) (mathematisch
+//                           positiv wie am Bildschirm gesehen). Spiegelungen (Determinante < 0) dürfen null liefern.
 
 const typen = new Map();
 
@@ -74,6 +79,24 @@ export function treffer(o, x, y, tol) {
 
 export function verschoben(o, dx, dy) {
   return typDef(o).verschoben(o, dx, dy);
+}
+
+/// Felder nach einer affinen Abbildung; reine Verschiebungen gehen immer, sonst null, wenn der Typ es nicht kann
+export function transformiert(o, m) {
+  const d = typDef(o);
+  if (d.transformiert) return d.transformiert(o, m);
+  if (m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1) return d.verschoben(o, m[4], m[5]);
+  return null;
+}
+
+/// wendet m auf einen Punkt an → [x, y]
+export function abbilde(m, x, y) {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+/// Maßstab und Drehung (Bogenmaß, mathematisch positiv wie am Bildschirm) einer Abbildung
+export function zerlege(m) {
+  return { faktor: Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), drehung: Math.atan2(-m[1], m[0]), spiegel: m[0] * m[3] - m[1] * m[2] < 0 };
 }
 
 /// gemeinsame Grenzen mehrerer Objekte; null, wenn die Liste leer ist

@@ -10,5 +10,8 @@ import konstruieren from './konstruieren.js';
 import masse from './masse.js';
 import instrumente from './instrumente.js';
 import datei from './datei.js';
+import formel from './formel.js';
+import beschriften from './beschriften.js';
+import exportTexte from './export.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte];

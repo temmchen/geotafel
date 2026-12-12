@@ -4,9 +4,9 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
 
 👉 **https://temmchen.github.io/geotafel/**
 
-> Im Aufbau (Version 0.3.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
+> Im Aufbau (Version 0.4.0). Die Funktionen kommen Phase für Phase dazu, siehe `CHANGELOG.md`.
 
-## Was die Tafel kann (0.3.0)
+## Was die Tafel kann (0.4.0)
 
 - **Tafel und Seiten:** unendliche Zeichenfläche, verschieben und zoomen (zwei Finger, Mausrad, Knöpfe),
   „Einpassen“; Seitenleiste mit Miniaturen, neue Seite, duplizieren, umsortieren, Papierkorb.
@@ -21,7 +21,7 @@ Digitale Tafel für Mathematik und Elektrotechnik – für das interaktive Displ
   Deutsch, Français, English; offline nutzbar und installierbar.
 
 **Tastenkürzel:** P Stift, M Textmarker, E Radierer, V Auswahl, H Hand, Leertaste + Ziehen verschiebt,
-L Strecke, K Kreis, W Winkel, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
+L Strecke, K Kreis, W Winkel, T Text, F Formel, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rückgängig, Strg/⌘ + Umschalt + Z wiederholen, Entf löscht die Auswahl, Bild ↑/↓ Seite,
 + / − zoomen, 0 einpassen, 1 auf 100 %.
 
 **Adresse mit Zusätzen:** `?lang=fr` (Sprache), `?beamer=1` (Beamer-Modus), `?einfach=1` (einfache Ansicht).
@@ -36,7 +36,13 @@ L Strecke, K Kreis, W Winkel, G Geodreieck, R Lineal, C Zirkel, Strg/⌘ + Z rü
 - **Bemaßung** von Längen, Radien, Durchmessern und Winkeln, die beim Verschieben mitwandert; Konstruktionshilfen
   Mittelpunkt, Lot, Parallele, Mittelsenkrechte, Winkelhalbierende, Tangente; Hilfslinien ein- und ausblenden.
 
-Als Nächstes: Text, Formeln, Bilder und Formen (0.4.0).
+- **Beschriften:** Text, Formeln mit Knopfleiste (KaTeX, offline), Beschriftungen am Objekt, Pfeile aller Art
+  einschließlich Zählpfeilen für Spannung und Strom, Stempel.
+- **Bearbeiten:** antippen, Rahmen oder Lasso; verschieben, drehen, skalieren, gruppieren, ausblenden;
+  Eigenschaften mit exakten Werten, Füllung, Schraffur, Deckkraft, Pfeilspitzen.
+- **Bilder und Export:** Bilder einfügen und zuschneiden; PNG, PDF aller Seiten, Druckansicht A4.
+
+Als Nächstes: Vektoren, Zeigerdiagramme mit rotierendem Zeiger und Liniendiagramm (0.5.0).
 
 ## Für den USB-Stick
 

@@ -1,0 +1,118 @@
+/* eigenschaften.css – Fenster „Eigenschaften“ der Auswahl (js/panels/eigenschaften.js). Nutzt die Knöpfe .knopf und
+   die Segmentwahl .segment aus panels.css; Farben nur über die Variablen aus themen.css. */
+
+.eig { display: flex; flex-direction: column; gap: 2px; }
+.eig-leer, .eig-kopf { margin: 6px 0 4px; line-height: 1.45; }
+.eig-leer { color: var(--schrift-leise); }
+.eig-kopf { font-weight: 700; }
+
+.eig-hinweis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border: var(--randbreite) solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--flaeche-2);
+}
+.eig-hinweis p { margin: 0; flex: 1 1 12em; line-height: 1.35; }
+
+.eig-abschnitt { padding: 4px 0 12px; border-bottom: var(--randbreite) solid var(--rand); }
+.eig-abschnitt:last-child { border-bottom: 0; }
+.eig-ueberschrift {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 6px;
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--schrift-leise);
+}
+
+.eig-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: var(--ziel);
+  padding: 3px 0;
+}
+.eig-zeile.breit { flex-direction: column; align-items: stretch; }
+.eig-zeile.breit > .eig-name { flex: none; }
+.eig-name { flex: 1 1 6.5em; min-width: 0; }
+.eig-gemischt { color: var(--schrift-leise); font-weight: 700; }
+.eig-gemischt[hidden] { display: none; }
+
+/* Segmentwahl mit Symbolen (Strichart, Pfeilspitzen, Schraffur) */
+.eig-segment { flex: 0 1 auto; flex-wrap: nowrap; }
+.eig-segment .segment-knopf { flex: 1 1 0; padding: 0 6px; min-width: calc(var(--ziel) * 0.95); }
+.eig-segment .segment-knopf .symbol { width: calc(var(--symbol) * 1.1); height: calc(var(--symbol) * 1.1); }
+.eig-einheitwahl { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 1.2em; }
+.eig-einheitwahl .segment-knopf { min-height: calc(var(--ziel) * 0.8); min-width: calc(var(--ziel) * 0.95); }
+
+/* Farben */
+.eig-farben { display: flex; flex-wrap: wrap; gap: 2px; }
+.eig-farbe {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--ziel);
+  height: var(--ziel);
+  padding: 0;
+  border: var(--randbreite) solid transparent;
+  border-radius: calc(var(--radius) * 0.66);
+  background: transparent;
+  cursor: pointer;
+}
+.eig-farbe > * { grid-area: 1 / 1; }
+.eig-fleck {
+  width: calc(var(--ziel) * 0.5);
+  height: calc(var(--ziel) * 0.5);
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--ziel) * 0.07) var(--tafelgrund, #FFFFFF), 0 0 0 calc(var(--ziel) * 0.07 + var(--randbreite)) var(--rand);
+}
+.eig-keine {
+  background: linear-gradient(135deg, transparent 45%, var(--gefahr) 45%, var(--gefahr) 55%, transparent 55%), var(--tafelgrund, #FFFFFF);
+}
+.eig-farbe[aria-checked="true"], .eig-eigen.an { box-shadow: inset 0 0 0 3px var(--akzent); }
+.eig-eigen .eig-fleck { display: none; }
+.eig-eigen.an .eig-fleck { display: block; }
+.eig-eigen.an .symbol { display: none; }
+.eig-eigen input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; cursor: pointer; }
+.eig-eigen:focus-within, .eig-farbe:focus-visible { outline: 3px solid var(--akzent); outline-offset: -3px; }
+
+/* Stärke und Deckkraft: Regler mit Zahlenfeld */
+.eig-staerke { display: flex; align-items: center; gap: 8px; flex: 1 1 14em; }
+.eig-staerke input[type="range"] { flex: 1 1 auto; min-width: 6em; min-height: var(--ziel); accent-color: var(--akzent); }
+
+/* Zahlen- und Textfelder */
+.eig-werte { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.eig-zahl { display: inline-flex; align-items: center; gap: 4px; }
+.eig-praefix { color: var(--schrift-leise); font-style: italic; min-width: 0.8em; text-align: right; }
+.eig-einheit { color: var(--schrift-leise); min-width: 1.6em; }
+.eig-feld {
+  width: 5.2em;
+  min-height: calc(var(--ziel) * 0.85);
+  padding: 0 8px;
+  border: var(--randbreite) solid var(--rand);
+  border-radius: calc(var(--radius) * 0.66);
+  background: var(--flaeche);
+  color: var(--schrift);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.eig-feld::placeholder { color: var(--schrift-leise); opacity: 1; text-align: center; }
+.eig-feld:focus-visible, .eig-feld:focus { outline: 3px solid var(--akzent); outline-offset: 1px; }
+.eig-feld[aria-invalid="true"] { border-color: var(--gefahr); box-shadow: 0 0 0 1px var(--gefahr); }
+.eig-text { width: auto; flex: 1 1 10em; text-align: left; }
+
+@media (prefers-reduced-motion: reduce) {
+  .eig * { transition: none !important; }
+}

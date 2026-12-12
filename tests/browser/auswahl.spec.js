@@ -114,3 +114,65 @@ test('Tastenkürzel P, M, E, V wechseln das Werkzeug', async ({ page, isMobile }
   await page.keyboard.press('Shift+E');
   expect(await werkzeug()).toBe('stift');
 });
+
+test('Lasso: Schleife um ein Objekt wählt nur dieses; Strich von Ecke zu Ecke bleibt ein Rechteck', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await lege(page);
+  await page.keyboard.press('v');
+  // Schleife um a (y = 40), nicht um b (y = 80)
+  const schleife = [];
+  for (let i = 0; i <= 16; i++) { const w = i / 16 * 2 * Math.PI; schleife.push([60 + 40 * Math.cos(w), 42 + 14 * Math.sin(w)]); }
+  await zieheWelt(page, schleife, 'finger');
+  expect(await auswahl(page)).toEqual(['a']);
+  await zieheWelt(page, [[20, 30], [60, 60], [100, 95]], 'stift');
+  expect(await auswahl(page)).toEqual(['a', 'b']);
+  expect(fehler).toEqual([]);
+});
+
+test('Schalter „Hinzufügen“: zweiter Tipp ergänzt die Auswahl (Finger)', async ({ page }) => {
+  await oeffne(page, '?lang=de');
+  await lege(page);
+  await page.keyboard.press('v');
+  await tippe(page, 60, 44, 'finger');
+  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).filter({ visible: true }).first().click();
+  await page.waitForTimeout(400);
+  await tippe(page, 60, 84, 'finger');
+  expect(await auswahl(page)).toEqual(['a', 'b']);
+});
+
+test('Pfeiltasten: 1 mm, mit Umschalt 10 mm; Vorrang vor Instrumenten', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Tastatur nur am Rechner');
+  await oeffne(page, '?lang=de');
+  await lege(page);
+  await page.keyboard.press('v');
+  await tippe(page, 60, 44);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  const a = (await objekte(page)).find((o) => o.id === 'a');
+  expect(a.punkte[0]).toBeCloseTo(31, 6);
+  expect(a.punkte[1]).toBeCloseTo(50, 6);
+});
+
+test('einfache Ansicht: Tipp wählt, Ziehen verschiebt, kein Rahmen, keine Griffe, nur Löschen', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de&einfach=1');
+  await lege(page);
+  await zustand(page, (m) => m.setzeWerkzeug('auswahl'));
+  await zieheWelt(page, [[20, 30], [100, 95]], 'maus');
+  expect(await auswahl(page)).toEqual([]);
+  await tippe(page, 60, 44);
+  expect(await auswahl(page)).toEqual(['a']);
+  const griffe = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const w = await import(new URL('js/werkzeuge/auswahl.js', document.baseURI).href);
+    return w.auswahlGriffe(k);
+  });
+  expect(griffe).toEqual([]);
+  await zieheWelt(page, [[60, 44], [70, 54]], 'maus');
+  expect((await objekte(page))[0].punkte[1]).toBeCloseTo(50, 0);
+  await expect(page.getByRole('button', { name: 'Gruppieren', exact: true }).filter({ visible: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Löschen', exact: true }).filter({ visible: true }).first().click();
+  expect((await objekte(page)).map((o) => o.id)).toEqual(['b']);
+  expect(fehler).toEqual([]);
+});

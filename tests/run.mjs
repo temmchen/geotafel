@@ -23,6 +23,12 @@ const files = [
   './mass.test.mjs',       // Bemaßung
   './hilfskonstruktion.test.mjs', // Lot, Parallele, Tangente …
   './instrument-geometrie.test.mjs', // Geodreieck, Lineal, Winkelmesser
+  './formel.test.mjs',     // Formelsatz: Komma, Makros, Knöpfe
+  './text.test.mjs',       // Text und Beschriftung
+  './pfeil.test.mjs',      // Pfeile und Zählpfeile
+  './transformation.test.mjs', // Drehen, Skalieren, Gruppen
+  './pdf.test.mjs',        // eigener PDF-Schreiber
+  './bild.test.mjs',       // Bilder und Bildablage
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

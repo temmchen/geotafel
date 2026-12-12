@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.4.0 – 12.12.2026
+
+- Text direkt auf der Tafel (Größe, fett, kursiv, Farbe); Beschriftungen hängen am Objekt und wandern mit.
+- Formeln mit Live-Vorschau und Knopfleiste (Bruch, Wurzel, Hoch/Tief, Griechisch, Vektor, Scheitelwert,
+  komplexe Größe, °, Ω …), Dezimalkomma, auch offline und auf dem Stick.
+- Pfeile: einfach, Doppelpfeil, Maßpfeil, gebogen, Zählpfeile für Spannung und Strom, Hinweis mit Textkasten;
+  Stempel (Häkchen, Kreuz, ?, !, ①②③, rechter Winkel).
+- Bearbeiten: Lasso, drehen und skalieren mit Griffen, Gruppieren, Ausblenden, Kopieren zwischen Seiten und Tafeln;
+  Eigenschaften-Fenster mit exakten Werten, Pfeilspitzen, Füllung, Schraffur und Deckkraft.
+- Bilder einfügen (Datei, Zwischenablage, Ziehen), zuschneiden, drehen, in den Hintergrund sperren.
+- Export als PNG (Ansicht, Seite, Auswahl), als PDF aller Seiten (Vektor) und Druckansicht A4.
+- Datei-Befehle (Sichern, Öffnen, Exportieren) stehen im Menü.
+
 ## 0.3.0 – 12.12.2026
 
 - Konstruktionswerkzeuge: Punkt, Strecke, Gerade, Halbgerade, Vieleck, Kreis, Kreisbogen, Ellipse, Rechteck, Winkel.

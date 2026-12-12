@@ -1,0 +1,152 @@
+/* formel.css – Eingabefenster des Formel-Werkzeugs (Knopfleiste, LaTeX-Feld, Live-Vorschau). */
+
+.gt-formel {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 0 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--flaeche);
+  color: var(--schrift);
+  border: var(--randbreite, 1px) solid var(--rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+  touch-action: manipulation;
+  animation: gt-formel-auf 0.14s ease-out;
+}
+.gt-formel[hidden] { display: none; }
+.gt-formel.blatt {
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 0;
+}
+
+.gt-formel-kopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ziel);
+  margin: 0 -12px;
+  padding: 0 4px 0 14px;
+  background: var(--flaeche-2);
+  border-bottom: 1px solid var(--rand);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.gt-formel-kopf h2 { flex: 1; margin: 0; font-size: 1.05em; font-weight: 600; }
+
+.gt-formel button {
+  font: inherit;
+  color: var(--schrift);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gt-formel button:focus-visible { outline: 3px solid var(--akzent); outline-offset: -3px; }
+.gt-formel button svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.gt-formel-zu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ziel);
+  min-height: var(--ziel);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.gt-formel-knoepfe {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 4px;
+}
+.gt-formel-knopf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: var(--ziel);
+  padding: 3px 2px;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  background: var(--flaeche-2);
+}
+.gt-formel-knopf:active, .gt-formel-gr:active { background: var(--akzent); color: var(--akzent-schrift); }
+.gt-formel-knopf[aria-expanded="true"] { border-color: var(--akzent); box-shadow: inset 0 0 0 1px var(--akzent); }
+.gt-formel-zeichen { font-family: "Times New Roman", "STIX Two Math", serif; font-size: 1.3em; line-height: 1.1; }
+.gt-formel-name { font-size: 0.66em; color: var(--schrift-leise); line-height: 1.1; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gt-formel-griechisch {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  background: var(--flaeche-2);
+}
+.gt-formel-griechisch[hidden] { display: none; }
+.gt-formel-gr {
+  min-height: var(--ziel);
+  border: 0;
+  border-radius: 6px;
+  background: var(--flaeche);
+  font-family: "Times New Roman", serif !important;
+  font-size: 1.3em !important;
+}
+
+.gt-formel-feld {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: calc(var(--ziel) + 8px);
+  padding: 10px 12px;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  background: var(--flaeche);
+  color: var(--schrift);
+  font: 16px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;   /* 16 px: iOS zoomt nicht */
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.gt-formel-feld:focus { outline: 3px solid var(--akzent); outline-offset: -1px; }
+
+.gt-formel-vorschau {
+  min-height: 3.2em;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--flaeche-2);
+  font-size: 1.35em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+.gt-formel-vorschau.leer { min-height: 2em; }
+
+.gt-formel-meldung { margin: 0; min-height: 1.2em; font-size: 0.9em; color: var(--schrift-leise); }
+.gt-formel-meldung.fehler { color: var(--gefahr); }
+
+.gt-formel-fuss { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.gt-formel-aktion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ziel);
+  padding: 0 16px;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--flaeche-2);
+}
+.gt-formel-aktion[hidden] { display: none; }
+.gt-formel-loeschen { margin-right: auto; color: var(--gefahr) !important; }
+.gt-formel-ja { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift) !important; font-weight: 600; }
+
+@keyframes gt-formel-auf { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .gt-formel { animation: none; } }

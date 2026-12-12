@@ -19,6 +19,7 @@ export function registriereWerkzeug(def) {
   return def;
 }
 
+/// Aktion anmelden; `leiste: false` = nur im Menü, ohne Knopf in der Werkzeugleiste (Datei-Befehle)
 export function registriereAktion(def) {
   aktionen.set(def.id, def);
   return def;

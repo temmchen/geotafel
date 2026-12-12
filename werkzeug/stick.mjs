@@ -1,7 +1,8 @@
 // stick.mjs – baut die Stick-Fassung: EINE Datei stick/Geotafel.html, die per Doppelklick (file://) ohne Internet,
 // ohne Server und ohne Installation läuft. Browser laden von file:// keine Modul-Skripte; darum werden alle
 // Module ab js/app.js in ein klassisches <script> gebündelt, jedes in einer eigenen Funktion mit eigenem
-// Namensraum. CSS steht inline, die Symbole als data:-URL; Manifest und Service Worker entfallen.
+// Namensraum. CSS steht inline (Verweise url(…) auf eigene Dateien, z. B. die KaTeX-Schriften, als data:-URL),
+// die Symbole als data:-URL; Manifest und Service Worker entfallen. Auch vendor/katex/katex.mjs wird mitgebündelt.
 // Node ≥ 20, ohne fremde Pakete.
 //   node werkzeug/stick.mjs                 prüfen: ist stick/Geotafel.html aktuell? (Exit-Code 1, wenn nicht)
 //   node werkzeug/stick.mjs --schreiben     stick/Geotafel.html erzeugen
@@ -16,6 +17,7 @@
 //   import('./x.js')                     → Promise.resolve().then(() => __hole('js/x.js'))
 //   export function|class|const|let|var name …, export default …, export { a, b as c }
 //                                        → Getter auf dem Namensraum (lebendige Bindung, auch für export let)
+//   export { a, b as c } from './x.js'   → Import unter verborgenem Namen, Getter darauf
 // Die Getter stehen vor den Importen eines Moduls; zusammen mit dem Hochziehen von Funktionen sind zirkuläre
 // Importe von Funktionen damit sicher. Zirkuläre Importe von Konstanten lehnt das Werkzeug ab.
 // Oberstes await ist nur im Einstiegsmodul erlaubt (es wird als async-Funktion ausgeführt).
@@ -118,6 +120,15 @@ function verarbeite(id) {
     exporte.set('default', '__standard');
     konstant.add('default');
     return 'const __standard = ';
+  });
+  // export { a, b as c } from './x.js' → Import unter verborgenem Namen, dann Export
+  q = q.replace(new RegExp(`^export\\s*\\{([^}]*)\\}\\s*from\\s*${PFAD}\\s*;?`, 'gm'), (_, liste, spez) => {
+    const namen = namensliste(liste.replace(/\n/g, ' '), id);
+    const intern = namen.map((n) => ({ name: n.name, als: '__weiter_' + n.als }));
+    const ziel = merkeImport(spez, 'namen', intern);
+    for (const n of namen) { exporte.set(n.als, '__weiter_' + n.als); konstant.add(n.als); }
+    const zeilen = (liste.match(/\n/g) || []).length;
+    return `const { ${intern.map((n) => `${n.name}: ${n.als}`).join(', ')} } = __hole('${ziel}');` + '\n'.repeat(zeilen);
   });
   q = q.replace(/^export\s*\{([^}]*)\}\s*(from\s*['"][^'"]*['"])?\s*;?/gm, (_, liste, von) => {
     if (von) fehler(`${id}: 'export … from' wird nicht unterstützt`);
@@ -242,8 +253,18 @@ function sicherFuerHtml(text, tag) {
   return text.replace(/<\/style/gi, '<\\/style');
 }
 
-const MIME = { svg: 'image/svg+xml', png: 'image/png' };
+const MIME = { svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf' };
 const dataUrl = (p) => `data:${MIME[p.split('.').pop()] || 'application/octet-stream'};base64,${leseBytes(p).toString('base64')}`;
+
+/// Verweise url(…) eines Stylesheets auf Dateien der App (z. B. die Schriften von KaTeX) → data:-URL
+function cssMitDaten(text, pfad) {
+  return text.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (ganz, _, ziel) => {
+    if (/^(data:|#|[a-z]+:)/i.test(ziel)) return ganz;
+    const id = posix.normalize(posix.join(posix.dirname(pfad), ziel.split(/[?#]/)[0]));
+    if (id.startsWith('..') || !existsSync(join(WURZEL, id))) fehler(`${pfad}: Datei fehlt ('${ziel}')`);
+    return `url(${dataUrl(id)})`;
+  });
+}
 
 /// Datum der Version aus CHANGELOG.md („## 0.2.0 – 12.12.2026“) – unabhängig von der Uhrzeit des Laufs
 function versionUndDatum() {
@@ -271,7 +292,7 @@ function baueHtml() {
   html = html.replace(/(<link rel="icon"[^>]*href=")([^"]+)(")/g, (_, a, p, b) => a + dataUrl(p) + b);
   // Stylesheets inline
   html = html.replace(/^([ \t]*)<link rel="stylesheet" href="([^"]+)">\n/gm, (_, einzug, p) =>
-    `${einzug}<style>/* ${p} */\n${sicherFuerHtml(lies(p).replace(/\r\n/g, '\n').replace(/\s+$/, ''), 'style')}\n${einzug}</style>\n`);
+    `${einzug}<style>/* ${p} */\n${sicherFuerHtml(cssMitDaten(lies(p).replace(/\r\n/g, '\n').replace(/\s+$/, ''), p), 'style')}\n${einzug}</style>\n`);
   // Modul-Skript → klassisches Skript am Ende von <body> (dann steht das DOM schon)
   const skriptTag = /^[ \t]*<script type="module" src="([^"]+)"><\/script>\n/m;
   const m = skriptTag.exec(html);

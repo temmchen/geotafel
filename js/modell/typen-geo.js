@@ -11,7 +11,8 @@
 //   winkel:     { scheitel, a, b, ueberstumpf?, name?, stellen? (0 | 1), radius? (mm, Standard 9) }
 // Geschlossene Formen (Polygon mit geschlossen, Kreis, Ellipse, Rechteck) mit stil.fuellung treffen auch im Inneren.
 // Zusätzlich zu objekte.js: fangGrenzen(o) – Grenzen, in denen alle Fangpunkte liegen (Bogen: mit Mittelpunkt).
-import { registriereTyp } from './objekte.js';
+import { registriereTyp, zerlege } from './objekte.js';
+import { abbildeListe, abbildePunkt, mitStil, istAehnlich, linear, richtungNach } from '../kern/transformation.js';
 import {
   abstandPunktStrecke, grenzenZug, winkelBei, drehe, polygonEnthaelt, TAU,
 } from '../kern/geometrie.js';
@@ -27,6 +28,7 @@ registriereTyp('punkt', {
   treffer: (o, x, y, tol) => Math.hypot(x - o.x, y - o.y) <= tol + 1,
   verschoben: (o, dx, dy) => ({ x: o.x + dx, y: o.y + dy }),
   fangPunkte: (o) => [[o.x, o.y, 'punkt']],
+  transformiert: (o, m) => { const [x, y] = abbildePunkt(m, [o.x, o.y]); return mitStil(o, m, { x, y }); },
 });
 
 // ---------- Gerade und Halbgerade ----------
@@ -40,6 +42,7 @@ function geradenTyp(art) {
     verschoben: (o, dx, dy) => ({ von: verschiebe(o.von, dx, dy), bis: verschiebe(o.bis, dx, dy) }),
     fangPunkte: (o) => (art === 'halbgerade' ? [[o.von[0], o.von[1], 'ende']] : []),
     fangLinien: (o) => [{ art, a: o.von, b: o.bis }],
+    transformiert: (o, m) => mitStil(o, m, { von: abbildePunkt(m, o.von), bis: abbildePunkt(m, o.bis) }),
   };
 }
 
@@ -92,6 +95,7 @@ registriereTyp('polygon', {
   },
   fangPunkte: (o) => zugFangPunkte(o.punkte, o.geschlossen),
   fangLinien: (o) => zugFangLinien(o.punkte, o.geschlossen),
+  transformiert: (o, m) => mitStil(o, m, { punkte: abbildeListe(m, o.punkte) }),
 });
 
 /// Ecken eines Rechtecks [x0, y0, …, x3, y3] (links oben, rechts oben, rechts unten, links unten vor der Drehung)
@@ -114,6 +118,18 @@ registriereTyp('rechteck', {
   verschoben: (o, dx, dy) => ({ x: o.x + dx, y: o.y + dy }),
   fangPunkte: (o) => zugFangPunkte(rechteckEcken(o), true),
   fangLinien: (o) => zugFangLinien(rechteckEcken(o), true),
+  // bleibt ein Rechteck, solange die Bilder seiner Achsen senkrecht aufeinander stehen (Drehung, Streckung
+  // längs der Achsen); sonst (Scherung) null
+  transformiert: (o, m) => {
+    const w = o.drehung || 0;
+    const u = linear(m, Math.cos(w), -Math.sin(w)), v = linear(m, Math.sin(w), Math.cos(w));
+    const lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
+    if (!(lu > 0) || !(lv > 0) || Math.abs(u[0] * v[0] + u[1] * v[1]) > 1e-9 * lu * lv) return null;
+    const b = o.b * lu, h = o.h * lv;
+    const [mx, my] = abbildePunkt(m, [o.x + o.b / 2, o.y + o.h / 2]);
+    const d = Math.atan2(-u[1], u[0]);
+    return mitStil(o, m, { x: mx - b / 2, y: my - h / 2, b, h, drehung: Math.abs(d) < 1e-12 ? null : d });
+  },
 });
 
 // ---------- Kreis und Bogen ----------
@@ -127,6 +143,11 @@ registriereTyp('kreis', {
   verschoben: (o, dx, dy) => ({ mitte: verschiebe(o.mitte, dx, dy) }),
   fangPunkte: (o) => [[o.mitte[0], o.mitte[1], 'zentrum']],
   fangLinien: (o) => [{ art: 'kreis', m: o.mitte, r: o.r }],
+  // ein Kreis bleibt ein Kreis (Maße und Fang hängen an ihm): ungleichmäßige Streckung kann er nicht
+  transformiert: (o, m) => {
+    if (!istAehnlich(m)) return null;
+    return mitStil(o, m, { mitte: abbildePunkt(m, o.mitte), r: o.r * zerlege(m).faktor });
+  },
 });
 
 const bogenLinie = (o) => ({ art: 'bogen', m: o.mitte, r: o.r, start: o.start, ende: o.ende });
@@ -147,6 +168,14 @@ registriereTyp('bogen', {
     return erg;
   },
   fangLinien: (o) => [bogenLinie(o)],
+  // nur Ähnlichkeiten; gespiegelt läuft der Bogen vom Bild des Endes aus
+  transformiert: (o, m) => {
+    if (!istAehnlich(m)) return null;
+    const z = zerlege(m), spanne = o.ende - o.start;
+    const w = z.spiegel ? o.ende : o.start;
+    const start = richtungNach(m, Math.cos(w), -Math.sin(w));
+    return mitStil(o, m, { mitte: abbildePunkt(m, o.mitte), r: o.r * z.faktor, start, ende: start + spanne });
+  },
 });
 
 // ---------- Ellipse ----------
@@ -183,6 +212,19 @@ registriereTyp('ellipse', {
   },
   verschoben: (o, dx, dy) => ({ mitte: verschiebe(o.mitte, dx, dy) }),
   fangPunkte: (o) => [[o.mitte[0], o.mitte[1], 'zentrum'], ...ellipsenScheitel(o).map(([x, y]) => [x, y, 'punkt'])],
+  // das Bild einer Ellipse ist wieder eine Ellipse: Halbachsen und Lage aus den Eigenwerten von A·Aᵀ
+  transformiert: (o, m) => {
+    const w = o.drehung || 0;
+    const p = linear(m, o.rx * Math.cos(w), -o.rx * Math.sin(w));      // Bild der Hauptachse
+    const q = linear(m, o.ry * Math.sin(w), o.ry * Math.cos(w));       // Bild der Nebenachse
+    const s00 = p[0] * p[0] + q[0] * q[0], s11 = p[1] * p[1] + q[1] * q[1], s01 = p[0] * p[1] + q[0] * q[1];
+    const spur = (s00 + s11) / 2, diff = Math.hypot((s00 - s11) / 2, s01);
+    const rx = Math.sqrt(Math.max(0, spur + diff)), ry = Math.sqrt(Math.max(0, spur - diff));
+    if (!(rx > 0) || !(ry > 0)) return null;
+    const theta = 0.5 * Math.atan2(2 * s01, s00 - s11);                 // Richtung der Hauptachse am Bildschirm
+    const d = -theta;
+    return mitStil(o, m, { mitte: abbildePunkt(m, o.mitte), rx, ry, drehung: Math.abs(d) < 1e-12 ? 0 : d });
+  },
 });
 
 // ---------- Winkel ----------
@@ -240,6 +282,14 @@ registriereTyp('winkel', {
   verschoben: (o, dx, dy) => ({
     scheitel: verschiebe(o.scheitel, dx, dy), a: verschiebe(o.a, dx, dy), b: verschiebe(o.b, dx, dy),
   }),
+  // Punkte abbilden; gespiegelt tauschen die Schenkel, damit derselbe Winkel gezeigt wird
+  transformiert: (o, m) => {
+    const z = zerlege(m);
+    const a = abbildePunkt(m, o.a), b = abbildePunkt(m, o.b);
+    const felder = { scheitel: abbildePunkt(m, o.scheitel), a: z.spiegel ? b : a, b: z.spiegel ? a : b };
+    if (Math.abs(z.faktor - 1) > 1e-9) felder.radius = (o.radius || WINKEL_RADIUS) * z.faktor;
+    return mitStil(o, m, felder);
+  },
 });
 
 // ---------- Namen ----------

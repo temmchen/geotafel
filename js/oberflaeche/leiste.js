@@ -190,7 +190,7 @@ function werkzeugleiste(k) {
     const einfach = !!k.einstellungen.einfach;
     const alle = [
       ...alleWerkzeuge().map((def) => ({ def, aktion: false })),
-      ...alleAktionen().map((def) => ({ def, aktion: true })),
+      ...alleAktionen().filter((def) => def.leiste !== false).map((def) => ({ def, aktion: true })),
     ].filter((x) => !einfach || x.def.einfach);
     const gruppen = new Map();
     for (const g of GRUPPEN) gruppen.set(g, []);
@@ -490,7 +490,7 @@ function dauerleiste(k) {
         liste.appendChild(b);
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
-      for (const id of ['dateiSichern', 'dateiOeffnen']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));
       // seltene Knöpfe, die auf schmalen Bildschirmen nicht in die Leiste passen

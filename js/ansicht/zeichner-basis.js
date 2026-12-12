@@ -1,6 +1,8 @@
-// zeichner-basis.js – Darstellung der Grundtypen Freihandstrich, Strecke und Text.
+// zeichner-basis.js – Darstellung der Grundtypen Freihandstrich und Strecke; Text, Beschriftungen und Stempel
+// zeichnet zeichner-text.js (wird von hier mitgeladen).
 import { registriereZeichner } from './zeichner.js';
 import { strichmuster } from './stile.js';
+import './zeichner-text.js';
 
 /// setzt Farbe, Stärke, Strichart und runde Enden aus dem Stil des Objekts
 export function setzeStrich(ctx, o, u) {
@@ -64,12 +66,3 @@ registriereZeichner('strecke', (ctx, o, u) => {
 });
 
 export const SCHRIFT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-registriereZeichner('text', (ctx, o, u) => {
-  const g = o.groesse || 5;
-  ctx.fillStyle = u.farbe(o.stil && o.stil.farbe);
-  ctx.font = `${o.kursiv ? 'italic ' : ''}${o.fett ? '600 ' : ''}${g}px ${SCHRIFT}`;
-  ctx.textBaseline = 'top';
-  const zeilen = String(o.text || '').split('\n');
-  for (let i = 0; i < zeilen.length; i++) ctx.fillText(zeilen[i], o.x, o.y + i * g * 1.25 + g * 0.12);
-});
