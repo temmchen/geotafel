@@ -20,6 +20,9 @@ registriereTyp('strecke', {
     Math.max(o.von[0], o.bis[0]), Math.max(o.von[1], o.bis[1])],
   treffer: (o, x, y, tol) => abstandPunktStrecke(x, y, o.von[0], o.von[1], o.bis[0], o.bis[1]) <= tol,
   verschoben: (o, dx, dy) => ({ von: [o.von[0] + dx, o.von[1] + dy], bis: [o.bis[0] + dx, o.bis[1] + dy] }),
+  fangPunkte: (o) => [[o.von[0], o.von[1], 'ende'], [o.bis[0], o.bis[1], 'ende'],
+    [(o.von[0] + o.bis[0]) / 2, (o.von[1] + o.bis[1]) / 2, 'mitte']],
+  fangLinien: (o) => [{ art: 'strecke', a: o.von, b: o.bis }],
 });
 
 /// geschätzte Textgröße (die genaue Breite kennt nur die Darstellung; sie darf `o.breite` nachtragen)

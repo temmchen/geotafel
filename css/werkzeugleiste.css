@@ -24,6 +24,12 @@ html[data-leiste="oben"] .gt-stapel { left: var(--rand-l); right: var(--rand-r);
 html[data-leiste="links"] .gt-stapel { top: var(--rand-o); bottom: var(--rand-u); left: var(--rand-l); flex-direction: row; }
 html[data-leiste="rechts"] .gt-stapel { top: var(--rand-o); bottom: var(--rand-u); right: var(--rand-r); flex-direction: row-reverse; }
 
+/* nie breiter als das Fenster: in der Breite scrollen statt überstehen */
+html:not([data-leiste]) .gt-stapel > *, html[data-leiste="unten"] .gt-stapel > *, html[data-leiste="oben"] .gt-stapel > * {
+  max-width: min(100%, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  min-width: 0;
+}
+
 /* gemeinsame Fläche der Leisten */
 .gt-werkzeugleiste, .gt-kontextleiste, .gt-dgruppe, .gt-dauerleiste > .gt-dk, .gt-aufklapper {
   background: var(--flaeche);

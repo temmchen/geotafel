@@ -2,11 +2,17 @@
 import { VERSION } from './version.js';
 import {
   zustand, an, melde, aktuelleSeite, fuehreAus, rueckgaengig, wiederholen, stilVon, setzeStil, setzeWerkzeug,
-  setzeEinstellung, ladeEinstellungen, setzeDokument, geheZuSeite, setzeAuswahl,
+  setzeEinstellung, setzeFluechtig, ladeEinstellungen, setzeDokument, geheZuSeite, setzeAuswahl,
 } from './zustand.js';
 import './modell/typen-basis.js';
 import './ansicht/zeichner-basis.js';
+import './modell/typen-geo.js';
+import './ansicht/zeichner-geo.js';
+import { einrichten as fangEinrichten } from './eingabe/fangen.js';
+import { einrichten as instrumenteEinrichten } from './instrumente/basis.js';
 import { Kamera, PX_PRO_MM } from './ansicht/kamera.js';
+import { TAFEL_NAMEN } from './ansicht/stile.js';
+import { PAPIERE } from './ansicht/raster.js';
 import { Zeichner } from './ansicht/zeichner.js';
 import { Eingabe } from './eingabe/zeiger-ereignisse.js';
 import { werkzeug } from './werkzeuge/register.js';
@@ -37,13 +43,14 @@ ladeEinstellungen();
 const url = new URLSearchParams(location.search);
 {
   const e = zustand.einstellungen;
-  if (url.get('beamer') === '1') e.beamer = true;
-  if (url.get('einfach') === '1') e.einfach = true;
-  if (['hell', 'dunkel', 'system'].includes(url.get('thema'))) e.thema = url.get('thema');
-  if (url.get('tafel')) { e.tafel = url.get('tafel'); aktuelleSeite().tafel = e.tafel; }
-  else aktuelleSeite().tafel = e.tafel;
-  if (url.get('papier')) { e.papier = url.get('papier'); aktuelleSeite().papier = e.papier; }
-  else aktuelleSeite().papier = e.papier;
+  if (url.get('beamer') === '1') setzeFluechtig('beamer', true);
+  if (url.get('einfach') === '1') setzeFluechtig('einfach', true);
+  if (['hell', 'dunkel', 'system'].includes(url.get('thema'))) setzeFluechtig('thema', url.get('thema'));
+  if (TAFEL_NAMEN.includes(url.get('tafel'))) setzeFluechtig('tafel', url.get('tafel'));
+  if (PAPIERE.includes(url.get('papier'))) setzeFluechtig('papier', url.get('papier'));
+  // das leere Startdokument bekommt Papier und Tafelfarbe der Einstellungen
+  aktuelleSeite().tafel = e.tafel;
+  aktuelleSeite().papier = e.papier;
 }
 setzeSprache(waehleSprache(url.get('lang'), zustand.einstellungen.sprache, navigator.language));
 beiSprachwechsel(() => melde('sprache'));
@@ -166,6 +173,8 @@ ladeAusschnitt();
 
 // MARK: Oberfläche und Speicher
 
+fangEinrichten(k);
+instrumenteEinrichten(k);
 themaEinrichten(k);
 auswahlEinrichten(k);
 tastaturEinrichten(k);

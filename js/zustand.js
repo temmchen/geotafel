@@ -43,6 +43,9 @@ export const STANDARD_EINSTELLUNGEN = {
   rasterFang: true,
   winkelFang: true,
   fangRadius: 14,           // Bildschirmpixel
+  mmFang: true,             // an Instrumentkanten auf Millimeter einrasten
+  drehRasten: true,         // Instrumente rasten beim Drehen auf 15°-Schritte ein
+  instrumentGroesse: 'normal', // normal | gross
   palette: 'standard',      // standard | farbenblind
   pxProMm: null,            // Kalibrierung der Echtgröße; null = 96 dpi
   tafel: 'weiss',           // Vorgabe für neue Seiten
@@ -77,14 +80,23 @@ export function ladeEinstellungen() {
   } catch (e) { /* unlesbar → Standard */ }
 }
 
+// Werte aus der Adresse (?beamer=1 …) gelten nur für diesen Aufruf: gespeichert bleibt der Wert von vorher
+const fluechtig = {};
+
+export function setzeFluechtig(name, wert) {
+  if (!(name in fluechtig)) fluechtig[name] = zustand.einstellungen[name];
+  zustand.einstellungen[name] = wert;
+}
+
 function sichereEinstellungen() {
   if (!speicher) return;
-  try { speicher.setItem(SCHLUESSEL, JSON.stringify({ ...zustand.einstellungen, stile: zustand.stile })); } catch (e) { /* voll */ }
+  try { speicher.setItem(SCHLUESSEL, JSON.stringify({ ...zustand.einstellungen, ...fluechtig, stile: zustand.stile })); } catch (e) { /* voll */ }
 }
 
 export function setzeEinstellung(name, wert) {
   if (zustand.einstellungen[name] === wert) return;
   zustand.einstellungen[name] = wert;
+  delete fluechtig[name];
   sichereEinstellungen();
   melde('einstellungen', { name, wert });
 }

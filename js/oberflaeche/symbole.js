@@ -83,6 +83,15 @@ const FORMEN = {
   palette: P('M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.8 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z') +
     '<circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
 
+  // Bearbeiten
+  kopieren: '<rect x="8.5" y="8.5" width="11.5" height="12" rx="2"/>' + P('M15.5 8.5V5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V15a1.5 1.5 0 0 0 1.5 1.5h3') + P('M11.5 12.5h5.5M11.5 16h4'),
+  'nach-vorne': '<rect x="9" y="9" width="11" height="11" rx="1.5"/>' + P('M15 6V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H6') + P('M14.5 17.5v-6M12 14l2.5-2.5L17 14'),
+  'nach-hinten': '<rect x="9" y="9" width="11" height="11" rx="1.5" stroke-dasharray="2.2 2.4"/>' + P('M15 6V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H6') + P('M9.5 6.5v6M7 10l2.5 2.5L12 10'),
+  loeschen: P('M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 13.5h9l1-13.5') + P('M10 11l4 5M14 11l-4 5'),
+  'alles-waehlen': '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" stroke-dasharray="2.4 2.6"/>' + P('M8 12.5l3 3 5-6.5'),
+  griff: PUNKT(9, 6) + PUNKT(15, 6) + PUNKT(9, 12) + PUNKT(15, 12) + PUNKT(9, 18) + PUNKT(15, 18),
+  vorlage: '<rect x="4.5" y="3" width="15" height="18" rx="1.5"/>' + P('M8 7.5h8M8 11h8') + '<rect x="8" y="14" width="8" height="3.5" rx=".5" stroke-dasharray="1.6 1.6"/>',
+
   // Gruppen der Werkzeugleiste
   zeichnen: P('M3 16c2.5-5 4.5-5.5 5.5-2.5s2.5 3.5 4.5-1 4-5 8-4'),
   konstruieren: P('M5 19L12 5l7 14z') + PUNKT(5, 19, 1.8) + PUNKT(12, 5, 1.8) + PUNKT(19, 19, 1.8),
@@ -113,3 +122,9 @@ export function hatSymbol(name) {
 }
 
 export const SYMBOL_NAMEN = Object.keys(FORMEN);
+
+/// meldet ein weiteres Symbol an: inhalt = SVG-Elemente für die viewBox 24 × 24 (Strich currentColor, ohne <svg>).
+/// Module mit eigenen Werkzeugen rufen das beim Laden auf.
+export function registriereSymbol(name, inhalt) {
+  FORMEN[name] = inhalt;
+}

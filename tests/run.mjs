@@ -15,6 +15,9 @@ const files = [
   './vorlagen.test.mjs',   // Seitenvorlagen
   './format.test.mjs',     // Dateiformat und Migration
   './auswahl.test.mjs',    // Auswahl, Verschieben, Duplizieren
+  './schnitt.test.mjs',    // Schnittpunkte
+  './fang.test.mjs',       // Fang (Magnet)
+  './typen-geo.test.mjs',  // Punkt, Gerade, Kreis, Bogen, Winkel …
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

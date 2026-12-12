@@ -4,11 +4,14 @@ import { neueId } from '../modell/objekte.js';
 import { Glaetter, vereinfache, runde } from '../kern/glaetten.js';
 import { zeichneStrich } from '../ansicht/zeichner-basis.js';
 import { MARKER_FARBEN, STIFT_FARBEN } from '../ansicht/stile.js';
+import { laengeCm } from '../kern/zahlformat.js';
 
 function freihand(id, def) {
   let strich = null;      // entstehender Strich { punkte, druck, stil, marker }
   let glaetter = null;
   let mitDruck = false;
+  let kante = null;       // Kante eines Instruments, an der entlang gezeichnet wird
+  let linie = null;       // { von, bis } der Linie an der Kante
 
   function nimm(e, k) {
     for (const q of e.punkte) {
@@ -26,10 +29,19 @@ function freihand(id, def) {
     gruppe: 'zeichnen',
     einfach: true,
     zeiger: 'crosshair',
+    kantenfang: true,
     ...def,
 
     beginn(e, k) {
       const st = k.stil(id, def.stil);
+      kante = k.kante ? k.kante(e) : null;
+      if (kante) {
+        const p = kante.projiziere(e.x, e.y, k.einstellungen.mmFang);
+        linie = { von: p, bis: p, stil: { farbe: st.farbe, staerke: st.staerke, art: st.art || 'voll' } };
+        strich = null;
+        k.plane();
+        return;
+      }
       mitDruck = e.art === 'stift' && e.druck > 0 && e.druck !== 0.5 && !def.marker;
       glaetter = new Glaetter(def.marker ? 0.3 : k.einstellungen.glaettung);
       strich = { typ: 'strich', punkte: [], druck: [], stil: { farbe: st.farbe, staerke: st.staerke, art: st.art || 'voll' } };
@@ -39,6 +51,13 @@ function freihand(id, def) {
     },
 
     zug(e, k) {
+      if (kante) {
+        linie.bis = kante.projiziere(e.x, e.y, k.einstellungen.mmFang);
+        const l = Math.hypot(linie.bis[0] - linie.von[0], linie.bis[1] - linie.von[1]);
+        k.zeigeMass(laengeCm(l), linie.bis[0], linie.bis[1]);
+        k.plane();
+        return;
+      }
       if (!strich) return;
       if (e.art === 'stift' && e.druck > 0 && e.druck !== 0.5 && !def.marker) mitDruck = true;
       nimm(e, k);
@@ -46,6 +65,19 @@ function freihand(id, def) {
     },
 
     ende(e, k) {
+      if (kante) {
+        // an der Kante entsteht eine exakte Strecke (beim Textmarker ein gerader Markerstrich)
+        const l = Math.hypot(linie.bis[0] - linie.von[0], linie.bis[1] - linie.von[1]);
+        const o = def.marker
+          ? { id: neueId(), typ: 'strich', punkte: runde([...linie.von, ...linie.bis]), stil: linie.stil, marker: true }
+          : { id: neueId(), typ: 'strecke', von: runde(linie.von), bis: runde(linie.bis), stil: linie.stil };
+        kante = null;
+        linie = null;
+        k.massAus();
+        if (l >= 0.3) k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: o });
+        k.plane();
+        return;
+      }
       if (!strich) return;
       // letzter Punkt ohne Glättungsabstand: der Strich endet dort, wo der Stift abhebt
       strich.punkte.push(e.x, e.y);
@@ -63,10 +95,18 @@ function freihand(id, def) {
 
     abbruch(k) {
       strich = null;
+      kante = null;
+      linie = null;
+      if (k.massAus) k.massAus();
       k.plane();
     },
 
     zeichneAktiv(ctx, u) {
+      if (linie) {
+        u.inWelt(ctx);
+        zeichneStrich(ctx, { punkte: [...linie.von, ...linie.bis], stil: linie.stil, marker: !!def.marker }, u);
+        return;
+      }
       if (!strich || strich.punkte.length < 2) return;
       u.inWelt(ctx);
       zeichneStrich(ctx, mitDruck ? strich : { ...strich, druck: null }, u);

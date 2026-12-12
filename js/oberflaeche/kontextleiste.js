@@ -2,7 +2,8 @@
 // Stärke (fein/mittel/dick + Regler), Strichart und die eigenen Optionen des Werkzeugs (wahl, regler, schalter,
 // knopf; siehe docs/ARCHITEKTUR.md). Ohne Optionen blendet sie sich aus.
 // Werkzeuge dürfen statt der Standardwerte angeben: staerken { fein, mittel, dick }, staerkeMin, staerkeMax,
-// staerkeSchritt; eigene Regler zusätzlich einheit (z. B. 'mm').
+// staerkeSchritt; eigene Regler zusätzlich einheit (z. B. 'mm'); eigene Knöpfe symbol und aus (true oder
+// Funktion (k) → true = deaktiviert, nachgeführt bei 'stil', 'auswahl', 'objekte').
 import { werkzeug } from '../werkzeuge/register.js';
 import { STIFT_FARBEN, STAERKEN, farbe, tafel } from '../ansicht/stile.js';
 import { mitEinheit } from '../kern/zahlformat.js';
@@ -206,6 +207,9 @@ export function einrichten(k) {
       b.dataset.schluessel = sk;
       b.addEventListener('click', () => { o.setze(k); aktualisiere(); });
       a.appendChild(b);
+      if (o.aus !== undefined) {
+        aktualisierer.push(() => { b.disabled = !!(typeof o.aus === 'function' ? o.aus(k) : o.aus); });
+      }
     }
   }
 
@@ -261,6 +265,8 @@ export function einrichten(k) {
   window.addEventListener('pointercancel', () => { ziehtRegler = false; });
   for (const ev of ['werkzeug', 'seite', 'seiten', 'sprache']) k.an(ev, spaeterBauen);
   k.an('stil', aktualisiere);
+  k.an('auswahl', aktualisiere);
+  k.an('objekte', aktualisiere);
   k.an('einstellungen', () => {
     // während ein Regler gezogen wird, nur die Werte nachführen (Neuaufbau nähme ihn dem Finger weg)
     if (ziehtRegler) aktualisiere();

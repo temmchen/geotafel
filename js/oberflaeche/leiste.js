@@ -1,8 +1,9 @@
 // leiste.js – Werkzeugleiste (Gruppen aus dem Verzeichnis der Werkzeuge) und Dauerleiste (Rückgängig, Seiten, Zoom,
 // Hell/Dunkel, Vollbild, Handy, Hilfe, Menü). Beide liegen über der Tafel; Werkzeug- und Kontextleiste stehen
 // gemeinsam im „Stapel“ am gewählten Rand, die Dauerleiste in der Ecke gegenüber.
-// Gruppen mit mehr als drei Einträgen – oder alle, wenn der Platz knapp ist – zeigen das zuletzt benutzte Werkzeug
-// und daneben einen Aufklapper mit allen Einträgen der Gruppe.
+// Gruppen stehen offen nebeneinander, solange die Leiste in den Platz passt. Reicht er nicht, klappen Gruppen
+// zusammen (die größte zuerst, die Gruppe des aktiven Werkzeugs zuletzt) und zeigen dann das zuletzt benutzte
+// Werkzeug und daneben einen Aufklapper mit allen Einträgen der Gruppe; reicht es immer noch nicht, scrollt sie.
 // Ereignis 'leiste' (ohne Daten): Zustände der Aktionsknöpfe neu lesen (z. B. Instrument ein- oder ausgeblendet).
 import { alleWerkzeuge, alleAktionen, GRUPPEN } from '../werkzeuge/register.js';
 import { neueSeite } from '../modell/dokument.js';
@@ -10,7 +11,6 @@ import { symbol } from './symbole.js';
 import { sichtbaresThema } from './thema.js';
 
 const ZULETZT = 'geotafel.leiste.zuletzt';
-const MAX_OFFEN = 3;          // so viele Einträge zeigt eine Gruppe ohne Aufklapper
 const ZOOM_SCHRITT = 1.25;
 
 // MARK: gemeinsame Helfer (auch für die Kontextleiste)
@@ -128,7 +128,7 @@ function werkzeugleiste(k) {
 
   let zuletzt = {};
   try { zuletzt = JSON.parse(localStorage.getItem(ZULETZT) || '{}') || {}; } catch (e) { zuletzt = {}; }
-  let knapp = false;          // true: jede Gruppe mit mehr als zwei Einträgen klappt auf
+  let zu = new Set();         // zusammengeklappte Gruppen
   let knoepfe = [];           // { b, eintrag }
 
   function merke(gruppe, id) {
@@ -243,7 +243,7 @@ function werkzeugleiste(k) {
       abschnitt.className = 'gt-abschnitt';
       abschnitt.setAttribute('role', 'group');
       abschnitt.setAttribute('aria-label', k.t('gruppe.' + g));
-      const klappt = liste.length > MAX_OFFEN || (knapp && liste.length > 2);
+      const klappt = zu.has(g) && liste.length > 2;
       if (klappt) {
         abschnitt.appendChild(werkzeugKnopf(vertreter(liste, g), g));
         abschnitt.appendChild(gruppenKnopf(g, liste));
@@ -271,9 +271,20 @@ function werkzeugleiste(k) {
 
   /// erst alles offen versuchen; reicht der Platz nicht, Gruppen zusammenklappen (dann notfalls scrollen)
   function anpassen() {
-    knapp = false;
+    zu = new Set();
     bauen();
-    if (laeuftUeber()) { knapp = true; bauen(); }
+    if (k.einstellungen.leisteEingeklappt || !laeuftUeber()) return;
+    // Reihenfolge des Zusammenklappens: nicht aktive Gruppen vor der aktiven, größere vor kleineren
+    const aktiv = k.zustand.werkzeug;
+    const kandidaten = Array.from(eintraege())
+      .filter(([, liste]) => liste.length > 2)
+      .map(([g, liste]) => ({ g, n: liste.length, aktiv: liste.some((x) => !x.aktion && x.def.id === aktiv) }))
+      .sort((a, b) => (a.aktiv - b.aktiv) || (b.n - a.n));
+    for (const c of kandidaten) {
+      zu.add(c.g);
+      bauen();
+      if (!laeuftUeber()) break;
+    }
   }
 
   let geplant = false;
@@ -292,7 +303,8 @@ function werkzeugleiste(k) {
         if (!el.querySelector(`[data-id="${CSS.escape(neu)}"]`)) neuBauen = true;
       }
     }
-    if (neuBauen || k.einstellungen.leisteEingeklappt) bauen();
+    if (k.einstellungen.leisteEingeklappt) bauen();
+    else if (neuBauen) anpassen();
     else { zustaende(); sichtbarMachen(); }
   });
   k.an('einstellungen', ({ name: n }) => {
@@ -300,7 +312,15 @@ function werkzeugleiste(k) {
   });
   k.an('sprache', spaeterAnpassen);
   for (const ev of ['operation', 'seite', 'auswahl', 'leiste']) k.an(ev, zustaende);
-  window.addEventListener('resize', spaeterAnpassen);
+  if (typeof ResizeObserver === 'function') {
+    let mass = '';
+    new ResizeObserver(() => {
+      const m = `${k.app.clientWidth}x${k.app.clientHeight}`;
+      if (m !== mass) { mass = m; spaeterAnpassen(); }
+    }).observe(k.app);
+  } else {
+    window.addEventListener('resize', spaeterAnpassen);
+  }
   window.addEventListener('orientationchange', spaeterAnpassen);
   anpassen();
   // Werkzeuge, die sich nach dem Start anmelden, und späte Schriften berücksichtigen

@@ -4,7 +4,7 @@
 // in Weltkoordinaten (mm). Erlaubt sind nur die üblichen Pfad-, Text- und Transformationsbefehle des Canvas –
 // dieselben Funktionen zeichnen auch Miniaturen und den Export.
 // u (Umgebung): { massstab (Pixel je mm), tafel, dunkel, farbe(name) → CSS-Farbe, sicht [x0,y0,x1,y1], export }
-import { grenzen, schneiden, gesamtGrenzen } from '../modell/objekte.js';
+import { grenzen, schneiden, gesamtGrenzen, unbegrenzt } from '../modell/objekte.js';
 import { farbe, tafel } from './stile.js';
 import { zeichneRaster } from './raster.js';
 
@@ -30,7 +30,7 @@ export function zeichneObjekte(ctx, objekte, u) {
   for (let lauf = 0; lauf < 2; lauf++) {
     for (const o of objekte) {
       if (o.versteckt || (lauf === 0) !== !!o.marker) continue;
-      if (u.sicht && !schneiden(grenzen(o), u.sicht)) continue;
+      if (u.sicht && !unbegrenzt(o) && !schneiden(grenzen(o), u.sicht)) continue;
       zeichneObjekt(ctx, o, u);
     }
   }
@@ -84,6 +84,7 @@ export class Zeichner {
       this.ebenen[name] = { canvas: c, ctx: c.getContext('2d', { desynchronized: name === 'aktiv' }) };
     }
     this.aktiv = [];              // Zeichenfunktionen der aktiven Ebene: fn(ctx, u), ctx in CSS-Pixeln
+    this.aktivOben = [];          // dasselbe, aber über allem (Fang-Markierung, Live-Maße)
     this.schmutz = { grund: true, inhalt: true, aktiv: true };
     this.rahmen = 0;
     this.dauer = 0;               // Dauer des letzten vollständigen Zeichnens der Inhaltsebene (ms)
@@ -184,7 +185,7 @@ export class Zeichner {
       e.ctx.setTransform(1, 0, 0, 1, 0, 0);
       e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height);
       const u = this.umgebung();
-      for (const fn of this.aktiv) {
+      for (const fn of this.aktiv.concat(this.aktivOben)) {
         e.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         e.ctx.save();
         try { fn(e.ctx, u); } catch (err) { console.error(err); }

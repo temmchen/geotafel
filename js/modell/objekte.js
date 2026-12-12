@@ -3,6 +3,11 @@
 //   grenzen(o)            → [x0, y0, x1, y1] in mm (ohne Strichstärke)
 //   treffer(o, x, y, tol) → true, wenn der Punkt (x|y) das Objekt innerhalb tol (mm) trifft
 //   verschoben(o, dx, dy) → Felder für eine Operation „aendern“, die das Objekt verschiebt
+//   fangPunkte(o)         → [[x, y, art]] mit art 'punkt' | 'ende' | 'mitte' | 'zentrum' (wahlweise)
+//   fangLinien(o)         → Linien für Fang und Schnittpunkte (wahlweise), siehe js/kern/schnitt.js:
+//                           { art: 'strecke' | 'gerade' | 'halbgerade', a: [x, y], b: [x, y] }
+//                           { art: 'kreis', m: [x, y], r }  { art: 'bogen', m, r, start, ende }
+//   unbegrenzt: true      → das Objekt reicht über seine Grenzen hinaus (Gerade): nie nach Grenzen aussortieren
 
 const typen = new Map();
 
@@ -10,6 +15,9 @@ const UNBEKANNT = {
   grenzen: () => [0, 0, 0, 0],
   treffer: () => false,
   verschoben: () => ({}),
+  fangPunkte: () => [],
+  fangLinien: () => [],
+  unbegrenzt: false,
 };
 
 export function registriereTyp(name, def) {
@@ -56,9 +64,12 @@ export function grenzen(o) {
 }
 
 export function treffer(o, x, y, tol) {
-  const g = grenzen(o);
-  if (x < g[0] - tol || y < g[1] - tol || x > g[2] + tol || y > g[3] + tol) return false;
-  return typDef(o).treffer(o, x, y, tol + ((o.stil && o.stil.staerke) || 0) / 2);
+  const d = typDef(o);
+  if (!d.unbegrenzt) {
+    const g = grenzen(o);
+    if (x < g[0] - tol || y < g[1] - tol || x > g[2] + tol || y > g[3] + tol) return false;
+  }
+  return d.treffer(o, x, y, tol + ((o.stil && o.stil.staerke) || 0) / 2);
 }
 
 export function verschoben(o, dx, dy) {
@@ -85,3 +96,7 @@ export function gesamtGrenzen(objekte) {
 export function schneiden(a, b) {
   return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 }
+
+export function fangPunkte(o) { return typDef(o).fangPunkte(o); }
+export function fangLinien(o) { return typDef(o).fangLinien(o); }
+export function unbegrenzt(o) { return !!typDef(o).unbegrenzt; }

@@ -36,6 +36,23 @@ oder `#rrggbb`; `ansicht/stile.js` übersetzt sie je Tafelfarbe. Stricharten: `v
 Grundtypen (`modell/typen-basis.js`): `strich { punkte: [x0, y0, x1, y1, …], druck?, marker? }`,
 `strecke { von: [x, y], bis: [x, y] }`, `text { x, y, text, groesse, fett?, kursiv? }`.
 
+Geometrie (`modell/typen-geo.js`): `punkt { x, y, name?, form }`, `gerade { von, bis }`, `halbgerade { von, bis }`,
+`polygon { punkte, geschlossen }`, `kreis { mitte, r }`, `bogen { mitte, r, start, ende }`,
+`ellipse { mitte, rx, ry, drehung }`, `rechteck { x, y, b, h, drehung? }`,
+`winkel { scheitel, a, b, ueberstumpf?, name?, stellen?, radius? }`. Winkel im Modell in Bogenmaß, mathematisch
+positiv wie am Bildschirm gesehen: Richtung von M nach P = `atan2(-(P.y − M.y), P.x − M.x)`; ein Bogen läuft von
+`start` gegen den Uhrzeigersinn bis `ende`.
+
+Fang und Schnittpunkte: Typen melden zusätzlich `fangPunkte(o)`, `fangLinien(o)`, wahlweise `fangGrenzen(o)` und
+`unbegrenzt: true` (siehe Kopf von `modell/objekte.js`, `kern/schnitt.js`, `kern/fang.js`). Werkzeuge fangen mit
+`k.fang(e, opt)` bzw. `k.fangBei(x, y, opt)` und räumen mit `k.fangAus()` auf; Live-Maße mit
+`k.zeigeMass(text, x, y)` / `k.massAus()` (alles in `eingabe/fangen.js`).
+
+Instrumente (`instrumente/basis.js`): `registriereInstrument({ id, standard, zeichne, griff, kanten?, fangLinien?,
+tastendruck?, mitte? })`, Zustand über `k.instrumente.zustand(id)` / `k.instrumente.setze(id, felder)`, Umrechnung
+`zuWelt(z, lx, ly)` / `zuLokal(z, x, y)`. Werkzeuge mit `kantenfang: true` fragen `k.kante(e)` und zeichnen dann
+entlang der Kante (Muster: `werkzeuge/stift.js`).
+
 Neuer Objekttyp = zwei Anmeldungen:
 
 - `registriereTyp(typ, { grenzen(o), treffer(o, x, y, tol), verschoben(o, dx, dy) })` in `js/modell/` (rein);
@@ -83,8 +100,9 @@ ende(e, k), abbruch(k), schweben(e, k), tipp(e, k), zeichneAktiv(ctx, u, k), akt
 `optionen` nennt die Standardregler der Kontextleiste (`'farbe'`, `'staerke'`, `'art'`); der Stil dazu steht in
 `k.stil(id, def.stil)` und wird mit `k.setzeStil(id, felder)` geändert. Weitere Regler liefert
 `eigeneOptionen(k) → [{ art: 'wahl' | 'regler' | 'schalter' | 'knopf', id, text (Sprachschlüssel),
-werte?: [{ wert, text, symbol? }], min?, max?, schritt?, lies(k), setze(k, wert) }]` (bei `'knopf'` ruft die Leiste
-`setze(k)` auf).
+werte?: [{ wert, text, symbol? }], min?, max?, schritt?, symbol?, aus?, lies(k), setze(k, wert) }]` (bei `'knopf'`
+ruft die Leiste `setze(k)` auf; `symbol` ist ein Symbolname, `aus` ein Wahrheitswert oder `aus(k)` – wahr =
+deaktiviert, nachgeführt bei `stil`, `auswahl` und `objekte`).
 Eingabeereignis `e = { id, art: 'stift' | 'finger' | 'maus', sx, sy, x, y, druck, t, umschalt, alt, strg, gross,
 punkte: [{ x, y, druck, t }] }` (x, y in mm). In `zeichneAktiv` steht `ctx` in CSS-Pixeln; `u.inWelt(ctx)` stellt
 auf Weltkoordinaten um. Vorrang vor dem Werkzeug (Instrumente): Funktion in `k.eingabe.vorrang` eintragen, die zu
