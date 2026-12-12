@@ -1,0 +1,12 @@
+.DS_Store
+STATUS_GEOTAFEL.md
+node_modules/
+.env
+.env.*
+.dev.vars
+*.key
+*.pem
+.wrangler/
+test-results/
+playwright-report/
+tests/browser/ausgabe/
