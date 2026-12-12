@@ -177,7 +177,7 @@ export function einrichten(k) {
       a.appendChild(kopf);
       for (const w of o.werte || []) {
         const wt = k.t(w.text);
-        const b = knopf({ klasse: 'gt-kl-knopf' + (w.symbol ? '' : ' gt-ohne-symbol'), sym: w.symbol || '', text: wt, label: `${text}: ${wt}` });
+        const b = knopf({ klasse: 'gt-kl-knopf' + (w.symbol ? '' : ' gt-ohne-symbol') + (o.kompakt && w.symbol ? ' gt-kl-kompakt' : ''), sym: w.symbol || '', text: wt, label: `${text}: ${wt}` });
         b.dataset.schluessel = sk + '.' + w.wert;
         b.addEventListener('click', () => { o.setze(k, w.wert); aktualisiere(); });
         a.appendChild(b);

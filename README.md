@@ -32,6 +32,14 @@ vom **USB-Stick**. Auf dem iPhone/iPad: Safari → Teilen → „Zum Home-Bildsc
 - **Messen:** Bemaßung von Längen, Radien, Durchmessern und Winkeln, die beim Verschieben mitwandert.
 - **Beschriften:** Text, Formeln mit Knopfleiste (KaTeX, offline), Beschriftungen am Objekt, Pfeile aller Art
   einschließlich Zählpfeilen für Spannung und Strom, Stempel.
+- **Schaltzeichen** nach DIN EN 60617: Widerstand, Spule, Kondensator, Spannungs- und Stromquelle, Lampe, Schalter,
+  Diode, Spannungs- und Strommesser, Masse, Knoten; alles rastet im 5-mm-Raster ein, Leitungen knicken rechtwinklig.
+- **Formerkennung** (Schalter beim Stift): am Ende des Strichs kurz ruhig halten – aus dem Strich wird eine Strecke,
+  ein Kreis, eine Ellipse, ein Rechteck, ein Dreieck oder ein Pfeil.
+- **Ablauf abspielen:** die Seite entsteht Schritt für Schritt neu, in der Reihenfolge des Zeichnens – mit
+  Schieberegler, Schrittknöpfen oder automatisch.
+- **Meine Apps:** die eigenen Web-Apps (Taschenrechner-Trainer, Oszilloskop, Digitaltechnik …) als Kacheln; sie
+  öffnen im Fenster auf der Tafel, der Laser zeigt darüber.
 - **Vektoren:** Rasterfang, Kopf-an-Fuß, Summe (auch als Parallelogramm und animiert), Differenz, Vielfaches,
   Skalarprodukt, Normalenvektor, Kräfte mit Maßstab; parallel verschieben, auf Wunsch verknüpft.
 - **Zeiger:** Eingabe in Betrag/Winkel oder Re/Im mit Einheit, Maßstab je Größe mit Legende, Phasenwinkel;

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.0.1 · Stick-Fassung · 12.12.2026 -->
+<!-- Geotafel 1.1.0 · Stick-Fassung · 12.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -349,6 +349,8 @@ html[data-leiste="rechts"] .gt-dauerleiste { right: auto; left: calc(env(safe-ar
 .gt-dk.gt-zahl { flex-direction: row; gap: 0.35em; min-width: 3.8em; }
 .gt-dk.gt-zahl .gt-text { display: inline; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .gt-ohne-symbol .symbol { display: none; }
+/* lange Auswahl (Schaltzeichen): nur das Bild, der Name steht beim gewählten Knopf und im Tooltip */
+.gt-kl-kompakt:not([aria-pressed="true"]) .gt-text { display: none; }
 .gt-dk.gt-system { box-shadow: inset 0 0 0 2px var(--akzent); color: var(--akzent); }
 
 /* Beschriftung unter den Symbolen, wo der Platz reicht (großes Display) */
@@ -2495,6 +2497,52 @@ html[data-handy] body { overscroll-behavior: none; }
 
 @media (prefers-reduced-motion: reduce) { .handy *, .koppeln * { transition: none !important; animation: none !important; } }
   </style>
+  <style>/* css/meine-apps.css */
+/* meine-apps.css – Fenster „Meine Apps“ (F18): Kacheln und eingebettete App mit Laserschicht */
+.fenster-meine-apps .fenster-inhalt { padding: 10px 12px 12px; display: flex; flex-direction: column; }
+.meine-apps { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.ma-status { margin: 0; color: var(--gefahr); font-weight: 600; }
+.ma-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.ma-kacheln[hidden], .ma-kopf[hidden], .ma-buehne[hidden], .ma-schicht[hidden] { display: none; }
+.ma-kachel {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px;
+  align-items: center; text-align: left; min-height: 76px; padding: 10px 12px;
+  border: 1px solid var(--rand); border-radius: 12px; background: var(--flaeche-2, var(--flaeche)); color: var(--schrift);
+  font: inherit; cursor: pointer;
+}
+.ma-kachel:hover { border-color: var(--akzent); }
+.ma-kachel:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.ma-marke {
+  grid-row: 1 / span 2; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 10px;
+  background: var(--akzent); color: var(--akzent-schrift); font-weight: 700; font-size: 1.05rem;
+}
+.ma-name { font-weight: 650; align-self: end; overflow-wrap: anywhere; }
+.ma-text { font-size: 0.82rem; opacity: 0.85; align-self: start; overflow-wrap: anywhere; }
+.ma-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ma-kopf .knopf { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; }
+.ma-kopf .knopf svg { width: 20px; height: 20px; }
+.ma-app-name { flex: 1 1 8em; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ma-laser[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.ma-buehne { position: relative; flex: 1; min-height: 240px; border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; background: #fff; }
+.ma-rahmen { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ma-schicht { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.ma-leinwand { width: 100%; height: 100%; display: block; }
+  </style>
+  <style>/* css/ablauf.css */
+/* ablauf.css – Fenster „Ablauf abspielen“ */
+.ablauf { display: flex; flex-direction: column; gap: 12px; }
+.ablauf-stand { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ablauf-regler { width: 100%; min-height: 44px; accent-color: var(--akzent); touch-action: pan-y; }
+.ablauf-zeile { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr 1fr; gap: 8px; }
+.ablauf-zeile .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 0; padding: 0 8px; }
+.ablauf-zeile .knopf svg { width: 22px; height: 22px; flex: none; }
+.ablauf-spielen[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.ablauf-tempo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ablauf-tempo-titel { font-size: 0.9rem; margin-right: 4px; }
+.ablauf-tempo-knopf { min-height: 44px; padding: 0 12px; }
+.ablauf-tempo-knopf[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.ablauf .knopf:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+  </style>
 </head>
 <body>
   <div id="app">
@@ -2524,7 +2572,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 };
 
 // ── js/modell/objekte.js ──
@@ -2982,6 +3030,7 @@ const STANDARD_EINSTELLUNGEN = {
   nurStift: false,          // nur der Stift zeichnet, der Finger verschiebt
   handballen: true,         // große Kontaktflächen ignorieren
   glaettung: 0.5,           // 0 … 1
+  formerkennung: false,     // Stift: am Ende kurz halten → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   rasterFang: true,
   winkelFang: true,
   fangRadius: 14,           // Bildschirmpixel
@@ -7200,7 +7249,7 @@ function zeichneRaster(ctx, seite, a) {
 // ── js/ansicht/zeichner.js ──
 __def["js/ansicht/zeichner.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "registriereZeichner": () => registriereZeichner, "umgebung": () => umgebung, "zeichneObjekte": () => zeichneObjekte, "zeichneObjekt": () => zeichneObjekt, "seitenAusschnitt": () => seitenAusschnitt, "zeichneSeite": () => zeichneSeite, "Zeichner": () => Zeichner });
+__exportiere(__ns, { "registriereZeichner": () => registriereZeichner, "umgebung": () => umgebung, "setzeAblauf": () => setzeAblauf, "ablaufStand": () => ablaufStand, "zeichneObjekte": () => zeichneObjekte, "zeichneObjekt": () => zeichneObjekt, "seitenAusschnitt": () => seitenAusschnitt, "zeichneSeite": () => zeichneSeite, "Zeichner": () => Zeichner });
 // zeichner.js – Darstellung in drei Ebenen (Canvas 2D): Grund (Tafelfarbe, Raster), Inhalt (alle Objekte,
 // zwischengespeichert) und Aktiv (entstehender Strich, Instrumente, Markierungen).
 // Objekttypen melden ihre Zeichenfunktion mit registriereZeichner(typ, fn(ctx, o, u)) an. Der Kontext steht dabei
@@ -7227,6 +7276,12 @@ function umgebung(tafelName, palette, massstab, sicht = null, exportieren = fals
     export: exportieren,
   };
 }
+
+// Konstruktionsablauf abspielen: nur die ersten n Objekte einer Seite zeigen (reine Ansicht, das Dokument bleibt)
+let ablauf = null;      // { seite: id, n }
+function setzeAblauf(wert) { ablauf = wert && Number.isFinite(wert.n) ? { seite: wert.seite, n: Math.max(0, Math.floor(wert.n)) } : null; }
+function ablaufStand() { return ablauf ? { ...ablauf } : null; }
+function sichtbare(s) { return ablauf && ablauf.seite === s.id ? s.objekte.slice(0, ablauf.n) : s.objekte; }
 
 /// zeichnet Objekte in den Kontext (Weltkoordinaten): zuerst Textmarker, dann alles andere in Reihenfolge
 function zeichneObjekte(ctx, objekte, u) {
@@ -7402,7 +7457,7 @@ class Zeichner {
       this.inWelt(e.ctx);
       const u = this.umgebung();
       u.sicht = [x0 / f + c.x, y0 / f + c.y, x1 / f + c.x, y1 / f + c.y];
-      zeichneObjekte(e.ctx, s.objekte, u);
+      zeichneObjekte(e.ctx, sichtbare(s), u);
       e.ctx.restore();
     }
     this.bereich = null;
@@ -7413,7 +7468,7 @@ class Zeichner {
       e.ctx.setTransform(1, 0, 0, 1, 0, 0);
       e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height);
       this.inWelt(e.ctx);
-      zeichneObjekte(e.ctx, s.objekte, this.umgebung());
+      zeichneObjekte(e.ctx, sichtbare(s), this.umgebung());
       e.canvas.style.transform = '';
       clearTimeout(this.nachzug);
       this.bild = { x: c.x, y: c.y, m: c.massstab };
@@ -8992,6 +9047,7 @@ function fenster({ id, titel, inhalt, breite = 380, hoehe = 460, klasse = '' }) 
       el.hidden = true;
       lage.offen = false;
       sichern();
+      if (typeof f.beimSchliessen === 'function') { try { f.beimSchliessen(); } catch (e) { console.error(e); } }
       const i = stapel.indexOf(f);
       if (i >= 0) stapel.splice(i, 1);
       if (hatteFokus) {
@@ -14137,7 +14193,7 @@ function dauerleiste(k) {
         liste.appendChild(b);
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
-      for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren', 'meineApps']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
       punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));
@@ -14427,7 +14483,7 @@ function einrichten(k) {
       a.appendChild(kopf);
       for (const w of o.werte || []) {
         const wt = k.t(w.text);
-        const b = knopf({ klasse: 'gt-kl-knopf' + (w.symbol ? '' : ' gt-ohne-symbol'), sym: w.symbol || '', text: wt, label: `${text}: ${wt}` });
+        const b = knopf({ klasse: 'gt-kl-knopf' + (w.symbol ? '' : ' gt-ohne-symbol') + (o.kompakt && w.symbol ? ' gt-kl-kompakt' : ''), sym: w.symbol || '', text: wt, label: `${text}: ${wt}` });
         b.dataset.schluessel = sk + '.' + w.wert;
         b.addEventListener('click', () => { o.setze(k, w.wert); aktualisiere(); });
         a.appendChild(b);
@@ -16837,6 +16893,7 @@ function einrichten(k) {
     zeile(s, 'einst.nurStift', schalter('nurStift'), 'einst.nurStift.hinweis');
     zeile(s, 'einst.handballen', schalter('handballen'));
     zeile(s, 'einst.glaettung', regler('glaettung', 0, 1, 0.05, (v) => zahl(v, 2)));
+    zeile(s, 'zeichnen.formerkennung', schalter('formerkennung'), 'zeichnen.formerkennung.hinweis');
     zeile(s, 'einst.fangRadius', regler('fangRadius', 6, 30, 1, (v) => zahl(v, 0) + ' px'));
     zeile(s, 'einst.rasterFang', schalter('rasterFang'));
     zeile(s, 'einst.winkelFang', schalter('winkelFang'));
@@ -17334,8 +17391,8 @@ const DIREKT = {
   bogen: 'bogen', ellipse: 'ellipse', rechteck: 'rechteck', winkel: 'winkel', mittelpunkt: 'mittelpunkt',
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',
   tangente: 'tangente', masse: 'masse', hilfslinienAus: 'hilfslinien', text: 'text', formel: 'formel', pfeil: 'pfeil',
-  stempel: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
-  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen',
+  stempel: 'stempel', schaltzeichen: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
+  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen', meineApps: 'vorlagen', ablauf: 'hilfslinien',
 };
 
 /// Muster im Namen für Werkzeuge anderer Pakete (Reihenfolge zählt)
@@ -24400,6 +24457,507 @@ function einrichten(kontext) {
 }
 
 /// für Tests und andere Module: Export ohne Fenster
+};
+
+// ── js/panels/meine-apps.js ──
+__def["js/panels/meine-apps.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "pruefeListe": () => pruefeListe, "appsZustand": () => appsZustand, "einrichten": () => einrichten, "ERLAUBT": () => ERLAUBT });
+// meine-apps.js (Fenster, F18) – Kacheln für die eigenen Web-Apps aus js/meine-apps.json. Eine Kachel öffnet die App
+// im Fenster (größenveränderbar) oder – Knopf „Neuer Tab“ – in einem neuen Tab. Über der App lässt sich mit dem
+// Laser zeigen: Knopf „Laser“ im Fenster oder das Werkzeug Laser der Tafel legen eine durchsichtige Fläche über die
+// App, auf der ein Leuchtpunkt mit verblassender Spur dem Zeiger folgt (nichts davon wird gespeichert).
+//   einrichten(k)             Fenster und Aktion „meineApps“ anlegen (einmalig); Ereignis 'meine-apps' { id? } öffnet
+//   pruefeListe(daten)        → bereinigte Liste [{ id, kurz, name, url, text }] (nur https://temmchen.github.io/…)
+//   appsZustand()             { offen, app, laser, spur } für Tests
+const { fenster } = __hole('js/oberflaeche/fenster.js');
+const { registriereAktion } = __hole('js/werkzeuge/register.js');
+const { registriereSymbol, hatSymbol, symbol } = __hole('js/oberflaeche/symbole.js');
+const { meldung } = __hole('js/oberflaeche/meldung.js');
+const { t, sprache } = __hole('js/i18n.js');
+const { istStick } = __hole('js/kern/umgebung.js');
+
+const ERLAUBT = 'https://temmchen.github.io/';
+const SPUR_MS = 900;
+
+if (!hatSymbol('meineApps')) registriereSymbol('meineApps', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/>');
+if (!hatSymbol('apps-zurueck')) registriereSymbol('apps-zurueck', '<path d="M14.5 5.5L8 12l6.5 6.5"/>');
+
+/// lässt nur vollständige Einträge mit eigener, öffentlicher Adresse durch
+function pruefeListe(daten) {
+  const roh = daten && Array.isArray(daten.apps) ? daten.apps : [];
+  const ids = new Set();
+  const aus = [];
+  for (const a of roh) {
+    if (!a || typeof a.id !== 'string' || !/^[a-z0-9-]+$/.test(a.id) || ids.has(a.id)) continue;
+    if (typeof a.url !== 'string' || !a.url.startsWith(ERLAUBT) || /[\s"'<>]/.test(a.url)) continue;
+    if (typeof a.name !== 'string' || !a.name.trim()) continue;
+    ids.add(a.id);
+    aus.push({ id: a.id, kurz: typeof a.kurz === 'string' ? a.kurz.slice(0, 3) : a.name.slice(0, 2), name: a.name.trim(), url: a.url, text: (a.text && typeof a.text === 'object') ? a.text : {} });
+  }
+  return aus;
+}
+
+let fen = null;
+let teile = null;
+let liste = null;          // geladene Apps (null = noch nicht geladen)
+let app = null;            // geöffnete App
+let laserKnopfAn = false;
+let werkzeugLaser = false;
+const spur = [];
+let bild = 0;
+
+function appsZustand() {
+  return { offen: !!fen && fen.offen, app: app ? app.id : null, laser: laserAn(), spur: spur.length, apps: liste ? liste.map((a) => a.id) : null };
+}
+
+const laserAn = () => !!app && (laserKnopfAn || werkzeugLaser);
+
+function el(tag, klasse, text) {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function knopf(klasse, sym, textSchluessel, titelSchluessel, fn) {
+  const b = el('button', 'knopf ' + klasse);
+  b.type = 'button';
+  b.innerHTML = (sym ? symbol(sym) : '') + '<span></span>';
+  b.dataset.text = textSchluessel;
+  b.dataset.titel = titelSchluessel || textSchluessel;
+  b.addEventListener('click', fn);
+  return b;
+}
+
+async function lade() {
+  if (liste) return liste;
+  try {
+    const antwort = await fetch(new URL('js/meine-apps.json', document.baseURI));
+    if (!antwort.ok) throw new Error(String(antwort.status));
+    liste = pruefeListe(await antwort.json());
+  } catch (e) {
+    liste = null;
+    teile.status.textContent = t('apps.fehler');
+    teile.status.hidden = false;
+    return [];
+  }
+  return liste;
+}
+
+function baueKacheln() {
+  teile.kacheln.textContent = '';
+  for (const a of liste || []) {
+    const b = el('button', 'ma-kachel');
+    b.type = 'button';
+    b.dataset.app = a.id;
+    b.setAttribute('aria-label', t('apps.oeffnen', a.name));
+    const marke = el('span', 'ma-marke', a.kurz);
+    marke.setAttribute('aria-hidden', 'true');
+    const name = el('span', 'ma-name', a.name);
+    const text = el('span', 'ma-text', a.text[sprache()] || a.text.de || '');
+    b.append(marke, name, text);
+    b.addEventListener('click', () => oeffneApp(a.id));
+    teile.kacheln.append(b);
+  }
+}
+
+function beschrifte() {
+  if (!teile) return;
+  for (const b of teile.wurzel.querySelectorAll('button[data-text]')) {
+    b.querySelector('span').textContent = t(b.dataset.text);
+    b.title = t(b.dataset.titel);
+    b.setAttribute('aria-label', t(b.dataset.titel));
+  }
+  teile.kacheln.setAttribute('aria-label', t('apps.liste'));
+  if (liste) baueKacheln();
+  if (app) { teile.name.textContent = app.name; teile.rahmen.title = t('apps.rahmen', app.name); }
+}
+
+function zeige() {
+  const inApp = !!app;
+  teile.kacheln.hidden = inApp;
+  teile.kopf.hidden = !inApp;
+  teile.buehne.hidden = !inApp;
+  teile.wurzel.classList.toggle('ma-in-app', inApp);
+  teile.laserKnopf.setAttribute('aria-pressed', String(laserKnopfAn));
+  teile.schicht.hidden = !laserAn();
+  if (!laserAn()) { spur.length = 0; male(); }
+}
+
+async function oeffneApp(id) {
+  await lade();
+  const a = (liste || []).find((x) => x.id === id);
+  if (!a) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) meldung(t('apps.offline'));
+  app = a;
+  teile.name.textContent = a.name;
+  teile.rahmen.title = t('apps.rahmen', a.name);
+  if (teile.rahmen.getAttribute('src') !== a.url) teile.rahmen.setAttribute('src', a.url);
+  zeige();
+}
+
+function schliesseApp() {
+  app = null;
+  laserKnopfAn = false;
+  teile.rahmen.removeAttribute('src');
+  zeige();
+  const erste = teile.kacheln.querySelector('button');
+  if (erste) erste.focus();
+}
+
+// MARK: Laser über der App
+
+function male() {
+  const c = teile.leinwand;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const b = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(b * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(b * dpr); c.height = Math.round(h * dpr); }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, b, h);
+  const jetzt = performance.now();
+  while (spur.length > 1 && jetzt - spur[0].t > SPUR_MS) spur.shift();
+  if (!spur.length) return false;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 1; i < spur.length; i++) {
+    const alter = (jetzt - spur[i].t) / SPUR_MS;
+    if (alter >= 1) continue;
+    ctx.strokeStyle = 'rgba(226, 38, 38, ' + (0.75 * (1 - alter)).toFixed(3) + ')';
+    ctx.lineWidth = 5 * (1 - alter * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(spur[i - 1].x, spur[i - 1].y);
+    ctx.lineTo(spur[i].x, spur[i].y);
+    ctx.stroke();
+  }
+  const p = spur[spur.length - 1];
+  ctx.fillStyle = 'rgba(226, 38, 38, 0.28)';
+  ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgb(226, 38, 38)';
+  ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();
+  return spur.length > 1;
+}
+
+function takt() {
+  bild = 0;
+  if (male()) bild = requestAnimationFrame(takt);
+}
+
+function laserPunkt(e) {
+  const r = teile.leinwand.getBoundingClientRect();
+  spur.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
+  if (spur.length > 240) spur.shift();
+  if (!bild) bild = requestAnimationFrame(takt);
+}
+
+function bau() {
+  const wurzel = el('div', 'meine-apps');
+  const status = el('p', 'ma-status'); status.hidden = true; status.setAttribute('role', 'status');
+  const kacheln = el('div', 'ma-kacheln'); kacheln.setAttribute('role', 'group');
+  const kopf = el('div', 'ma-kopf'); kopf.hidden = true;
+  const zurueck = knopf('ma-zurueck', 'apps-zurueck', 'apps.zurueck', 'apps.zurueck', schliesseApp);
+  zurueck.dataset.name = 'zurueck';
+  const name = el('span', 'ma-app-name');
+  const laserKnopf = knopf('ma-laser', 'laser', 'apps.laser', 'apps.laser.titel', () => { laserKnopfAn = !laserKnopfAn; zeige(); });
+  laserKnopf.dataset.name = 'laser';
+  const tab = knopf('ma-tab', 'rechner-extern', 'apps.tab', 'apps.tab.titel', () => { if (app) window.open(app.url, '_blank', 'noopener,noreferrer'); });
+  tab.dataset.name = 'tab';
+  kopf.append(zurueck, name, laserKnopf, tab);
+  const buehne = el('div', 'ma-buehne'); buehne.hidden = true;
+  const rahmen = el('iframe', 'ma-rahmen');
+  rahmen.setAttribute('referrerpolicy', 'no-referrer');
+  rahmen.setAttribute('allow', 'fullscreen');
+  const schicht = el('div', 'ma-schicht'); schicht.hidden = true;
+  const leinwand = el('canvas', 'ma-leinwand');
+  schicht.append(leinwand);
+  for (const art of ['pointerdown', 'pointermove']) schicht.addEventListener(art, (e) => { e.preventDefault(); laserPunkt(e); });
+  schicht.addEventListener('pointerleave', () => { if (!bild) bild = requestAnimationFrame(takt); });
+  buehne.append(rahmen, schicht);
+  wurzel.append(status, kacheln, kopf, buehne);
+  teile = { wurzel, status, kacheln, kopf, name, laserKnopf, buehne, rahmen, schicht, leinwand };
+  return wurzel;
+}
+
+let eingerichtet = false;
+
+function einrichten(k) {
+  if (eingerichtet || istStick()) return fen;     // Stick-Fassung arbeitet ohne Netz: keine fremden Seiten
+  eingerichtet = true;
+  const inhalt = bau();
+  if (!hatSymbol('rechner-extern')) registriereSymbol('rechner-extern', '<path d="M13.5 4h6.5v6.5M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>');
+  fen = fenster({ id: 'meine-apps', titel: 'apps.titel', inhalt, breite: 760, hoehe: 600, klasse: 'fenster-meine-apps' });
+  beschrifte();
+  k.an('sprache', beschrifte);
+  k.an('werkzeug', ({ neu }) => { werkzeugLaser = neu === 'laser'; if (teile) zeige(); });
+  werkzeugLaser = !!(k.zustand && k.zustand.werkzeug === 'laser');
+  const oeffne = async (id) => {
+    fen.oeffnen();
+    await lade();
+    baueKacheln();
+    if (id) await oeffneApp(id); else zeige();
+  };
+  k.an('meine-apps', (e) => { oeffne(e && e.id); });
+  registriereAktion({
+    id: 'meineApps', leiste: false, gruppe: 'einfuegen', einfach: false,
+    ausfuehren: () => { if (fen.offen) fen.schliessen(); else oeffne(null); },
+    aktiv: () => !!fen && fen.offen,
+  });
+  if (fen.offen) oeffne(null);
+  return fen;
+}
+};
+
+// ── js/kern/ablauf.js ──
+__def["js/kern/ablauf.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "schritte": () => schritte, "anzahlBei": () => anzahlBei, "schrittVon": () => schrittVon, "naechster": () => naechster, "TEMPO": () => TEMPO });
+// ablauf.js – Konstruktionsablauf abspielen (ohne DOM, testbar): die Objekte einer Seite in der Reihenfolge ihres
+// Entstehens. Ein Schritt ist ein Objekt; Objekte, die in einem Zug entstanden sind (gleicher Satz, z. B. eine
+// Zeiger-Vorlage oder eine Hilfskonstruktion mit ihren Hilfslinien), zählen als ein Schritt.
+//   schritte(objekte)        → [n1, n2, …] Zahl der sichtbaren Objekte nach Schritt 1, 2, … (aufsteigend)
+//   anzahlBei(objekte, i)    → Zahl der Objekte nach Schritt i (0 = leere Seite, darüber = alle)
+//   schrittVon(objekte, n)   → Schritt, bei dem genau n Objekte sichtbar sind (abgerundet)
+//   naechster(stand, anzahl, richtung) → neuer Schritt, begrenzt auf 0 … anzahl
+
+const gruppe = (o) => (o && (o.satz || o.gruppeAblauf)) || null;
+
+function schritte(objekte) {
+  const aus = [];
+  const liste = objekte || [];
+  for (let i = 0; i < liste.length; i++) {
+    const g = gruppe(liste[i]);
+    // zusammengehörige Objekte liegen hintereinander
+    if (g && i + 1 < liste.length && gruppe(liste[i + 1]) === g) continue;
+    aus.push(i + 1);
+  }
+  return aus;
+}
+
+function anzahlBei(objekte, i) {
+  const s = schritte(objekte);
+  if (i <= 0) return 0;
+  if (i >= s.length) return (objekte || []).length;
+  return s[i - 1];
+}
+
+function schrittVon(objekte, n) {
+  const s = schritte(objekte);
+  let i = 0;
+  while (i < s.length && s[i] <= n) i++;
+  return i;
+}
+
+function naechster(stand, anzahl, richtung) {
+  return Math.max(0, Math.min(anzahl, stand + (richtung < 0 ? -1 : 1)));
+}
+
+/// Dauer je Schritt in ms für die Stufen langsam, normal, schnell
+const TEMPO = { langsam: 2000, normal: 1000, schnell: 400 };
+};
+
+// ── js/panels/ablauf.js ──
+__def["js/panels/ablauf.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "ablaufZustand": () => ablaufZustand, "einrichten": () => einrichten });
+// ablauf.js (Fenster) – Konstruktionsablauf abspielen: Schieberegler über die Schritte der Seite, Schrittknöpfe und
+// automatisches Abspielen in drei Tempi. Gezeigt werden nur die ersten Objekte der Seite (reine Ansicht über
+// setzeAblauf im Zeichner); das Dokument bleibt unverändert. Der Modus endet beim Schließen des Fensters, beim
+// Seitenwechsel und sobald auf der Seite etwas geändert wird.
+//   einrichten(k)      Fenster und Aktion „ablauf“ (Gruppe Konstruieren) anlegen
+//   ablaufZustand()    { offen, schritt, anzahl, sichtbar, laeuft, tempo } für Tests
+const { fenster } = __hole('js/oberflaeche/fenster.js');
+const { registriereAktion } = __hole('js/werkzeuge/register.js');
+const { registriereSymbol, hatSymbol, symbol } = __hole('js/oberflaeche/symbole.js');
+const { setzeAblauf, ablaufStand } = __hole('js/ansicht/zeichner.js');
+const { schritte, anzahlBei, naechster, TEMPO } = __hole('js/kern/ablauf.js');
+const { t } = __hole('js/i18n.js');
+
+const SYM = {
+  ablauf: '<path d="M4 18.5h16"/><circle cx="9" cy="18.5" r="2.2"/><path d="M8 5.5v8l7-4z"/>',
+  'ablauf-anfang': '<path d="M7 6v12"/><path d="M18 6.5v11L9.5 12z"/>',
+  'ablauf-zurueck': '<path d="M15.5 6.5v11L7 12z"/>',
+  'ablauf-vor': '<path d="M8.5 6.5v11L17 12z"/>',
+  'ablauf-ende': '<path d="M17 6v12"/><path d="M6 6.5v11l8.5-5.5z"/>',
+  'ablauf-spielen': '<path d="M8 5.5v13l11-6.5z"/>',
+  'ablauf-pause': '<path d="M8 5.5v13M16 5.5v13"/>',
+};
+for (const [n, f] of Object.entries(SYM)) if (!hatSymbol(n)) registriereSymbol(n, f);
+
+let fen = null;
+let teile = null;
+let kk = null;
+let schritt = 0;
+let takt = 0;
+let tempo = 'normal';
+let eigen = false;          // true, während das Fenster selbst neu zeichnen lässt
+
+const objekte = () => kk.seite().objekte;
+const anzahl = () => schritte(objekte()).length;
+
+function ablaufZustand() {
+  const st = ablaufStand();
+  return { offen: !!fen && fen.offen, schritt, anzahl: kk ? anzahl() : 0, sichtbar: st ? st.n : null, laeuft: !!takt, tempo };
+}
+
+function wende() {
+  const n = anzahl();
+  schritt = Math.max(0, Math.min(n, schritt));
+  // am Ende ist die Seite vollständig: kein Filter nötig
+  setzeAblauf(schritt >= n ? null : { seite: kk.seite().id, n: anzahlBei(objekte(), schritt) });
+  eigen = true;
+  kk.plane('inhalt');
+  kk.plane('aktiv');
+  eigen = false;
+  zeige();
+}
+
+function zeige() {
+  if (!teile) return;
+  const n = anzahl();
+  teile.regler.max = String(n);
+  teile.regler.value = String(schritt);
+  teile.regler.disabled = n === 0;
+  teile.regler.setAttribute('aria-valuetext', t('ablauf.stand', schritt, n));
+  teile.stand.textContent = n === 0 ? t('ablauf.leer') : t('ablauf.stand', schritt, n);
+  teile.anfang.disabled = teile.zurueck.disabled = n === 0 || schritt <= 0;
+  teile.vor.disabled = teile.ende.disabled = n === 0 || schritt >= n;
+  teile.spielen.disabled = n === 0;
+  const laeuft = !!takt;
+  teile.spielen.innerHTML = symbol(laeuft ? 'ablauf-pause' : 'ablauf-spielen') + '<span></span>';
+  teile.spielen.querySelector('span').textContent = t(laeuft ? 'ablauf.pause' : 'ablauf.spielen');
+  teile.spielen.setAttribute('aria-pressed', String(laeuft));
+  for (const b of teile.tempi) b.setAttribute('aria-pressed', String(b.dataset.wert === tempo));
+}
+
+function halt() {
+  if (takt) { clearInterval(takt); takt = 0; }
+}
+
+function spiele() {
+  if (takt) { halt(); zeige(); return; }
+  if (anzahl() === 0) return;
+  if (schritt >= anzahl()) schritt = 0;
+  wende();
+  takt = setInterval(() => {
+    schritt = naechster(schritt, anzahl(), 1);
+    if (schritt >= anzahl()) halt();
+    wende();
+  }, TEMPO[tempo]);
+  zeige();
+}
+
+function gehe(neu) {
+  halt();
+  schritt = neu;
+  wende();
+}
+
+/// Modus beenden: alles wieder zeigen
+function beende() {
+  halt();
+  if (ablaufStand()) {
+    setzeAblauf(null);
+    if (kk) { kk.plane('inhalt'); kk.plane('aktiv'); }
+  }
+  if (kk) schritt = anzahl();
+  zeige();
+}
+
+function knopf(sym, schluessel, fn, name) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'knopf ablauf-knopf';
+  b.innerHTML = symbol(sym);
+  b.dataset.titel = schluessel;
+  b.dataset.name = name;
+  b.addEventListener('click', fn);
+  return b;
+}
+
+function beschrifte() {
+  if (!teile) return;
+  for (const b of teile.wurzel.querySelectorAll('button[data-titel]')) { b.title = t(b.dataset.titel); b.setAttribute('aria-label', t(b.dataset.titel)); }
+  teile.regler.setAttribute('aria-label', t('ablauf.regler'));
+  teile.tempoGruppe.setAttribute('aria-label', t('ablauf.tempo'));
+  teile.tempoTitel.textContent = t('ablauf.tempo');
+  for (const b of teile.tempi) b.textContent = t('ablauf.tempo.' + b.dataset.wert);
+  zeige();
+}
+
+function bau() {
+  const wurzel = document.createElement('div');
+  wurzel.className = 'ablauf';
+  const stand = document.createElement('p');
+  stand.className = 'ablauf-stand';
+  stand.setAttribute('role', 'status');
+  const regler = document.createElement('input');
+  regler.type = 'range'; regler.min = '0'; regler.max = '0'; regler.step = '1';
+  regler.className = 'ablauf-regler';
+  regler.dataset.name = 'regler';
+  regler.addEventListener('input', () => gehe(parseInt(regler.value, 10) || 0));
+  const zeile = document.createElement('div');
+  zeile.className = 'ablauf-zeile';
+  const anfang = knopf('ablauf-anfang', 'ablauf.anfang', () => gehe(0), 'anfang');
+  const zurueck = knopf('ablauf-zurueck', 'ablauf.zurueck', () => gehe(naechster(schritt, anzahl(), -1)), 'zurueck');
+  const spielen = document.createElement('button');
+  spielen.type = 'button';
+  spielen.className = 'knopf ablauf-spielen';
+  spielen.dataset.name = 'spielen';
+  spielen.addEventListener('click', spiele);
+  const vor = knopf('ablauf-vor', 'ablauf.vor', () => gehe(naechster(schritt, anzahl(), 1)), 'vor');
+  const ende = knopf('ablauf-ende', 'ablauf.ende', () => gehe(anzahl()), 'ende');
+  zeile.append(anfang, zurueck, spielen, vor, ende);
+  const tempoGruppe = document.createElement('div');
+  tempoGruppe.className = 'ablauf-tempo';
+  tempoGruppe.setAttribute('role', 'group');
+  const tempoTitel = document.createElement('span');
+  tempoTitel.className = 'ablauf-tempo-titel';
+  tempoGruppe.append(tempoTitel);
+  const tempi = [];
+  for (const w of ['langsam', 'normal', 'schnell']) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'knopf ablauf-tempo-knopf';
+    b.dataset.wert = w;
+    b.addEventListener('click', () => { tempo = w; if (takt) { halt(); spiele(); } zeige(); });
+    tempi.push(b);
+    tempoGruppe.append(b);
+  }
+  wurzel.append(stand, regler, zeile, tempoGruppe);
+  teile = { wurzel, stand, regler, anfang, zurueck, spielen, vor, ende, tempoGruppe, tempoTitel, tempi };
+  return wurzel;
+}
+
+let eingerichtet = false;
+
+function einrichten(k) {
+  if (eingerichtet) return fen;
+  eingerichtet = true;
+  kk = k;
+  fen = fenster({ id: 'ablauf', titel: 'ablauf.titel', inhalt: bau(), breite: 420, hoehe: 300, klasse: 'fenster-ablauf' });
+  fen.beimSchliessen = beende;
+  beschrifte();
+  k.an('sprache', beschrifte);
+  k.an('seite', () => { if (fen.offen) { halt(); setzeAblauf(null); schritt = anzahl(); zeige(); } });
+  // wird auf der Seite gezeichnet oder geändert, endet der Modus: die Seite ist wieder vollständig zu sehen
+  k.an('objekte', () => { if (!eigen && (ablaufStand() || takt)) beende(); else if (fen.offen && !ablaufStand()) { schritt = anzahl(); zeige(); } });
+  registriereAktion({
+    id: 'ablauf', gruppe: 'konstruieren', symbol: 'ablauf', einfach: false,
+    ausfuehren: () => {
+      if (fen.offen) { fen.schliessen(); return; }
+      fen.oeffnen();
+      schritt = anzahl();
+      zeige();
+    },
+    aktiv: () => !!fen && fen.offen,
+  });
+  // ein offen gemerktes Fenster beginnt ohne Filter am Ende
+  if (fen.offen) { schritt = anzahl(); zeige(); }
+  return fen;
+}
 };
 
 // ── js/ansicht/zeichner-vektor.js ──
@@ -35947,7 +36505,7 @@ __exportiere(__ns, { "rechnerFenster": () => rechnerFenster, "einrichten": () =>
 // Zustand (Winkelmaß, Form, Bruch, Stellen, Verlauf, Ans) bleibt im localStorage 'geotafel.rechner'.
 //   einrichten(k) legt Fenster und Aktion an; rechnerFenster() liefert das Fenster (für Tests).
 const { fenster } = __hole('js/oberflaeche/fenster.js');
-const { registriereAktion } = __hole('js/werkzeuge/register.js');
+const { registriereAktion, aktion } = __hole('js/werkzeuge/register.js');
 const { registriereSymbol, hatSymbol, symbol } = __hole('js/oberflaeche/symbole.js');
 const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
@@ -36584,7 +37142,9 @@ function einrichten(k) {
   }
 
   function oeffneTrainer() {
-    window.open(TRAINER_URL, '_blank', 'noopener,noreferrer');
+    // im Fenster „Meine Apps“ über der Tafel (F18); in der Stick-Fassung in einem neuen Tab
+    if (aktion('meineApps')) k.melde('meine-apps', { id: 'fx991' });
+    else window.open(TRAINER_URL, '_blank', 'noopener,noreferrer');
   }
 
   // MARK: Auf die Tafel
@@ -46489,10 +47049,267 @@ registriereSymbol('masse-durchmesser', '<circle cx="12" cy="12" r="8.5"/>' + P('
 registriereSymbol('masse-winkel', P('M3.5 19.5h17M3.5 19.5L15 5') + P('M14.5 19.3a11 11 0 0 0-2.6-7.1') + SPITZE('M14.5 19.5l-1.3-3.2 2.6-.3z') + SPITZE('M11.3 11.6l3 1.5-1.9 1.7z'));
 };
 
+// ── js/kern/formerkennung.js ──
+__def["js/kern/formerkennung.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "erkenneForm": () => erkenneForm });
+// formerkennung.js – erkennt in einem Freihandstrich eine saubere Form (ohne DOM, testbar mit JavaScriptCore).
+//   erkenneForm(punkte) → null oder Felder eines Objekts:
+//     { typ: 'strecke', von, bis }
+//     { typ: 'pfeil', von, bis }                         (Schaft mit angesetzter Spitze in einem Zug)
+//     { typ: 'kreis', mitte, r }
+//     { typ: 'ellipse', mitte, rx, ry, drehung }
+//     { typ: 'rechteck', x, y, b, h, drehung? }
+//     { typ: 'polygon', punkte, geschlossen: true }      (Dreieck, schiefes Viereck)
+//   punkte: flache Liste [x0, y0, x1, y1, …] in mm. Was zu keiner Form gut passt, bleibt Freihand (null).
+// Verfahren: gleichmäßig neu abtasten; offen → Gerade oder Pfeil; geschlossen → Ecken (Douglas-Peucker) gegen
+// Ellipse (Hauptachsen) abwägen, die kleinere mittlere Abweichung gewinnt.
+
+const MIN_LAENGE = 8;        // mm: kürzere Striche sind Schrift oder Punkte
+const RAST = 8 * Math.PI / 180;
+
+const hyp = Math.hypot;
+
+function paare(flach) {
+  const p = [];
+  for (let i = 0; i + 1 < flach.length; i += 2) if (Number.isFinite(flach[i]) && Number.isFinite(flach[i + 1])) p.push([flach[i], flach[i + 1]]);
+  return p;
+}
+
+function laenge(p) {
+  let l = 0;
+  for (let i = 1; i < p.length; i++) l += hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  return l;
+}
+
+/// n Punkte in gleichem Abstand entlang des Zugs
+function abtasten(p, n) {
+  const L = laenge(p);
+  if (L <= 0) return p.slice(0, 1);
+  const aus = [p[0].slice()];
+  const schritt = L / (n - 1);
+  let rest = schritt;
+  for (let i = 1; i < p.length; i++) {
+    let a = p[i - 1];
+    const b = p[i];
+    let d = hyp(b[0] - a[0], b[1] - a[1]);
+    while (d >= rest && d > 0) {
+      const t = rest / d;
+      a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      aus.push(a);
+      d -= rest;
+      rest = schritt;
+    }
+    rest -= d;
+  }
+  while (aus.length < n) aus.push(p[p.length - 1].slice());
+  return aus;
+}
+
+function abstandStrecke(q, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+  return hyp(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+}
+
+/// Douglas-Peucker auf einem offenen Zug: Indizes der Stützpunkte
+function stuetzen(p, von, bis, tol, aus) {
+  let max = 0, k = -1;
+  for (let i = von + 1; i < bis; i++) {
+    const d = abstandStrecke(p[i], p[von], p[bis]);
+    if (d > max) { max = d; k = i; }
+  }
+  if (k >= 0 && max > tol) {
+    stuetzen(p, von, k, tol, aus);
+    aus.push(k);
+    stuetzen(p, k, bis, tol, aus);
+  }
+}
+
+function grenzen(p) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of p) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  return [x0, y0, x1, y1];
+}
+
+const rund = (v) => Math.round(v * 100) / 100;
+
+// ---------- offene Striche ----------
+
+function gerade(p, L) {
+  const a = p[0], b = p[p.length - 1];
+  const sehne = hyp(b[0] - a[0], b[1] - a[1]);
+  if (sehne < MIN_LAENGE || L > sehne * 1.12) return null;
+  let max = 0;
+  for (const q of p) max = Math.max(max, abstandStrecke(q, a, b));
+  if (max > Math.max(1.2, sehne * 0.05)) return null;
+  return { typ: 'strecke', von: [rund(a[0]), rund(a[1])], bis: [rund(b[0]), rund(b[1])] };
+}
+
+/// Schaft, dann die Spitze in einem Zug: vom Ende zurück zu einem Flügel, wieder zur Spitze, zum anderen Flügel
+function pfeil(p) {
+  const a = p[0];
+  let k = 0, weit = 0;
+  for (let i = 0; i < p.length; i++) {
+    const d = hyp(p[i][0] - a[0], p[i][1] - a[1]);
+    if (d > weit) { weit = d; k = i; }
+  }
+  // die Spitze wird zweimal besucht: der erste Besuch zählt
+  for (let i = 0; i < k; i++) if (hyp(p[i][0] - a[0], p[i][1] - a[1]) >= weit - Math.max(1, weit * 0.03)) { k = i; break; }
+  if (weit < MIN_LAENGE * 1.5 || k < p.length * 0.35 || k > p.length - 4) return null;
+  const tip = p[k];
+  let max = 0;
+  for (let i = 0; i <= k; i++) max = Math.max(max, abstandStrecke(p[i], a, tip));
+  if (max > Math.max(1.2, weit * 0.06)) return null;
+  // der Rest bleibt in der Nähe der Spitze und weicht nach beiden Seiten vom Schaft ab
+  const rest = p.slice(k);
+  const restL = laenge(rest);
+  if (restL < weit * 0.15 || restL > weit * 1.3) return null;
+  const ux = (tip[0] - a[0]) / weit, uy = (tip[1] - a[1]) / weit;
+  let links = 0, rechts = 0;
+  for (const q of rest) {
+    if (hyp(q[0] - tip[0], q[1] - tip[1]) > weit * 0.5) return null;
+    const quer = (q[0] - tip[0]) * -uy + (q[1] - tip[1]) * ux;
+    links = Math.max(links, quer);
+    rechts = Math.max(rechts, -quer);
+  }
+  const klein = Math.max(1, weit * 0.04);
+  if (links < klein || rechts < klein) return null;
+  return { typ: 'pfeil', von: [rund(a[0]), rund(a[1])], bis: [rund(tip[0]), rund(tip[1])] };
+}
+
+// ---------- geschlossene Striche ----------
+
+function ellipse(p) {
+  const n = p.length;
+  let mx = 0, my = 0;
+  for (const [x, y] of p) { mx += x; my += y; }
+  mx /= n; my /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y] of p) { sxx += (x - mx) * (x - mx); syy += (y - my) * (y - my); sxy += (x - mx) * (y - my); }
+  let w = 0.5 * Math.atan2(2 * sxy, sxx - syy);          // Richtung der großen Achse
+  const c = Math.cos(w), s = Math.sin(w);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, y] of p) {
+    const u = (x - mx) * c + (y - my) * s, v = -(x - mx) * s + (y - my) * c;
+    if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  const rx = (u1 - u0) / 2, ry = (v1 - v0) / 2;
+  if (rx < 2 || ry < 2) return null;
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+  const zx = mx + cu * c - cv * s, zy = my + cu * s + cv * c;
+  let fehler = 0;
+  for (const [x, y] of p) {
+    const u = ((x - zx) * c + (y - zy) * s) / rx, v = (-(x - zx) * s + (y - zy) * c) / ry;
+    fehler += Math.abs(hyp(u, v) - 1) * Math.min(rx, ry);
+  }
+  fehler /= n;
+  if (rx / ry < 1.18) return { fehler, form: { typ: 'kreis', mitte: [rund(zx), rund(zy)], r: rund((rx + ry) / 2) } };
+  // fast waagerecht oder senkrecht: gerade stellen
+  const viertel = Math.PI / 2;
+  const nah = Math.round(w / viertel) * viertel;
+  if (Math.abs(w - nah) < RAST) w = nah;
+  let drehung = w, a = rx, b = ry;
+  if (Math.abs(Math.abs(drehung) - viertel) < 1e-9) { drehung = 0; a = ry; b = rx; }
+  return { fehler, form: { typ: 'ellipse', mitte: [rund(zx), rund(zy)], rx: rund(a), ry: rund(b), drehung: Math.abs(drehung) < 1e-9 ? 0 : drehung } };
+}
+
+function vieleck(p, diag) {
+  // am Punkt beginnen, der am weitesten vom Schwerpunkt liegt (sicher eine Ecke), dann den geschlossenen Zug vereinfachen
+  const n = p.length;
+  let mx = 0, my = 0;
+  for (const [x, y] of p) { mx += x; my += y; }
+  mx /= n; my /= n;
+  let start = 0, weit = 0;
+  for (let i = 0; i < n; i++) { const d = hyp(p[i][0] - mx, p[i][1] - my); if (d > weit) { weit = d; start = i; } }
+  const ring = p.slice(start).concat(p.slice(0, start));
+  ring.push(ring[0].slice());
+  const idx = [0];
+  stuetzen(ring, 0, ring.length - 1, diag * 0.07, idx);
+  idx.sort((a, b) => a - b);
+  let ecken = idx.map((i) => ring[i]);
+  // sehr stumpfe Ecken (fast gestreckt) und dicht beieinander liegende zusammenlegen
+  let geaendert = true;
+  while (geaendert && ecken.length > 3) {
+    geaendert = false;
+    for (let i = 0; i < ecken.length; i++) {
+      const a = ecken[(i + ecken.length - 1) % ecken.length], b = ecken[i], c = ecken[(i + 1) % ecken.length];
+      const w = Math.abs(winkel(a, b, c));
+      if (w > 155 * Math.PI / 180 || hyp(b[0] - a[0], b[1] - a[1]) < diag * 0.12) { ecken.splice(i, 1); geaendert = true; break; }
+    }
+  }
+  if (ecken.length !== 3 && ecken.length !== 4) return null;
+  let fehler = 0;
+  for (const q of p) {
+    let d = Infinity;
+    for (let i = 0; i < ecken.length; i++) d = Math.min(d, abstandStrecke(q, ecken[i], ecken[(i + 1) % ecken.length]));
+    fehler += d;
+  }
+  fehler /= n;
+  return { fehler, ecken };
+}
+
+function winkel(a, b, c) {
+  const w = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(a[1] - b[1], a[0] - b[0]);
+  return Math.atan2(Math.sin(w), Math.cos(w));
+}
+
+function alsVieleck(ecken) {
+  if (ecken.length === 4) {
+    // Rechteck, wenn alle Ecken nahe 90° sind
+    let recht = true;
+    for (let i = 0; i < 4; i++) {
+      const w = Math.abs(winkel(ecken[(i + 3) % 4], ecken[i], ecken[(i + 1) % 4]));
+      if (Math.abs(w - Math.PI / 2) > 16 * Math.PI / 180) recht = false;
+    }
+    if (recht) {
+      const mx = (ecken[0][0] + ecken[1][0] + ecken[2][0] + ecken[3][0]) / 4, my = (ecken[0][1] + ecken[1][1] + ecken[2][1] + ecken[3][1]) / 4;
+      const s1 = (hyp(ecken[1][0] - ecken[0][0], ecken[1][1] - ecken[0][1]) + hyp(ecken[3][0] - ecken[2][0], ecken[3][1] - ecken[2][1])) / 2;
+      const s2 = (hyp(ecken[2][0] - ecken[1][0], ecken[2][1] - ecken[1][1]) + hyp(ecken[0][0] - ecken[3][0], ecken[0][1] - ecken[3][1])) / 2;
+      // Richtung der ersten Seite (gemittelt mit der gegenüberliegenden)
+      let w = Math.atan2((ecken[1][1] - ecken[0][1]) + (ecken[2][1] - ecken[3][1]), (ecken[1][0] - ecken[0][0]) + (ecken[2][0] - ecken[3][0]));
+      let b = s1, h = s2;
+      // auf den Bereich (−45°, 45°] bringen: die „Breite“ liegt dann eher waagerecht
+      while (w > Math.PI / 4) { w -= Math.PI / 2; [b, h] = [h, b]; }
+      while (w <= -Math.PI / 4) { w += Math.PI / 2; [b, h] = [h, b]; }
+      if (Math.abs(w) < RAST) w = 0;
+      const o = { typ: 'rechteck', x: rund(mx - b / 2), y: rund(my - h / 2), b: rund(b), h: rund(h) };
+      if (w !== 0) o.drehung = w;
+      return o;
+    }
+  }
+  const flach = [];
+  for (const e of ecken) flach.push(rund(e[0]), rund(e[1]));
+  return { typ: 'polygon', punkte: flach, geschlossen: true };
+}
+
+function erkenneForm(flach) {
+  const roh = paare(flach || []);
+  if (roh.length < 2) return null;
+  const L = laenge(roh);
+  if (L < MIN_LAENGE) return null;
+  const p = abtasten(roh, 72);
+  const [x0, y0, x1, y1] = grenzen(p);
+  const diag = hyp(x1 - x0, y1 - y0);
+  const luecke = hyp(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]);
+  const geschlossen = luecke < Math.max(2.5, L * 0.12) && diag > MIN_LAENGE * 0.8;
+  if (!geschlossen) return gerade(p, L) || pfeil(p);
+  const el = ellipse(p);
+  const ve = vieleck(p, diag);
+  const grenze = diag * 0.045;
+  const elOk = el && el.fehler <= grenze;
+  const veOk = ve && ve.fehler <= grenze;
+  if (veOk && (!elOk || ve.fehler <= el.fehler)) return alsVieleck(ve.ecken);
+  if (elOk) return el.form;
+  return null;
+}
+};
+
 // ── js/werkzeuge/stift.js ──
 __def["js/werkzeuge/stift.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "stift": () => stift, "marker": () => marker });
+__exportiere(__ns, { "HALTE_MS": () => HALTE_MS, "stift": () => stift, "marker": () => marker });
 // stift.js – Freihand: Stift (mit Glättung und Druckstärke) und Textmarker (halbtransparent, unter der Schrift).
 const { registriereWerkzeug } = __hole('js/werkzeuge/register.js');
 const { neueId } = __hole('js/modell/objekte.js');
@@ -46500,6 +47317,11 @@ const { Glaetter, vereinfache, runde } = __hole('js/kern/glaetten.js');
 const { zeichneStrich } = __hole('js/ansicht/zeichner-basis.js');
 const { MARKER_FARBEN, STIFT_FARBEN } = __hole('js/ansicht/stile.js');
 const { laengeCm } = __hole('js/kern/zahlformat.js');
+const { erkenneForm } = __hole('js/kern/formerkennung.js');
+const { standardSpitzen } = __hole('js/modell/typen-pfeil.js');
+
+const HALTE_MS = 450;      // so lange am Ende ruhig halten → Formerkennung
+const RUHE_PX = 4;                // Bewegung unterhalb dieser Strecke gilt als Halten
 
 function freihand(id, def) {
   let strich = null;      // entstehender Strich { punkte, druck, stil, marker }
@@ -46507,6 +47329,11 @@ function freihand(id, def) {
   let mitDruck = false;
   let kante = null;       // Kante eines Instruments, an der entlang gezeichnet wird
   let linie = null;       // { von, bis } der Linie an der Kante
+  let ruhe = null;        // { sx, sy, t } letzter Ort mit echter Bewegung (für „kurz halten“)
+
+  function merkeBewegung(e) {
+    if (!ruhe || Math.hypot(e.sx - ruhe.sx, e.sy - ruhe.sy) > RUHE_PX) ruhe = { sx: e.sx, sy: e.sy, t: performance.now() };
+  }
 
   function nimm(e, k) {
     for (const q of e.punkte) {
@@ -46541,6 +47368,8 @@ function freihand(id, def) {
       glaetter = new Glaetter(def.marker ? 0.3 : k.einstellungen.glaettung);
       strich = { typ: 'strich', punkte: [], druck: [], stil: { farbe: st.farbe, staerke: st.staerke, art: st.art || 'voll' } };
       if (def.marker) strich.marker = true;
+      ruhe = null;
+      merkeBewegung(e);
       nimm(e, k);
       k.plane();
     },
@@ -46555,6 +47384,7 @@ function freihand(id, def) {
       }
       if (!strich) return;
       if (e.art === 'stift' && e.druck > 0 && e.druck !== 0.5 && !def.marker) mitDruck = true;
+      merkeBewegung(e);
       nimm(e, k);
       k.plane();
     },
@@ -46583,8 +47413,19 @@ function freihand(id, def) {
       const o = { id: neueId(), typ: 'strich', punkte: runde(v.punkte), stil: strich.stil };
       if (v.druck) o.druck = v.druck.map((x) => Math.round(x * 100) / 100);
       if (def.marker) o.marker = true;
+      // Formerkennung (zuschaltbar): am Ende kurz ruhig gehalten → saubere Form statt Freihand
+      const gehalten = !!ruhe && performance.now() - ruhe.t >= HALTE_MS;
+      let neu = o;
+      if (!def.marker && k.einstellungen.formerkennung && gehalten) {
+        const form = erkenneForm(strich.punkte);
+        if (form) {
+          neu = { id: o.id, ...form, stil: strich.stil };
+          if (form.typ === 'pfeil') { neu.art = 'einfach'; neu.spitzen = standardSpitzen('einfach'); }
+        }
+      }
       strich = null;
-      k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: o });
+      ruhe = null;
+      k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: neu });
       k.plane();
     },
 
@@ -46614,6 +47455,13 @@ const stift = freihand('stift', {
   optionen: ['farbe', 'staerke', 'art'],
   farben: STIFT_FARBEN,
   stil: { farbe: 'tinte', staerke: 0.7, art: 'voll' },
+  eigeneOptionen() {
+    return [{
+      art: 'schalter', id: 'formerkennung', text: 'zeichnen.formerkennung',
+      lies: (kk) => !!kk.einstellungen.formerkennung,
+      setze: (kk, w) => kk.setzeEinstellung('formerkennung', !!w),
+    }];
+  },
 });
 
 const marker = freihand('marker', {
@@ -46661,6 +47509,8 @@ const de = {
   'zeichnen.radierer.objekt': 'Objekt',
   'zeichnen.radierer.groesse': 'Größe',
   'zeichnen.radierer.wisch': 'Handfläche radiert',
+  'zeichnen.formerkennung': 'Formerkennung',
+  'zeichnen.formerkennung.hinweis': 'Mit dem Stift zeichnen und am Ende kurz ruhig halten: aus dem Strich wird eine Strecke, ein Kreis, eine Ellipse, ein Rechteck, ein Dreieck oder ein Pfeil.',
   'zeichnen.leeren': 'Seite leeren',
   'zeichnen.leeren.kurz': 'Leeren',
   'zeichnen.leeren.titel': 'Seite leeren?',
@@ -46683,6 +47533,8 @@ const fr = {
   'zeichnen.radierer.objekt': 'Objet',
   'zeichnen.radierer.groesse': 'Taille',
   'zeichnen.radierer.wisch': 'Effacer avec la paume',
+  'zeichnen.formerkennung': 'Reconnaissance de formes',
+  'zeichnen.formerkennung.hinweis': 'Dessiner au stylo et rester immobile un instant à la fin : le trait devient un segment, un cercle, une ellipse, un rectangle, un triangle ou une flèche.',
   'zeichnen.leeren': 'Vider la page',
   'zeichnen.leeren.kurz': 'Vider',
   'zeichnen.leeren.titel': 'Vider la page ?',
@@ -46705,6 +47557,8 @@ const en = {
   'zeichnen.radierer.objekt': 'Object',
   'zeichnen.radierer.groesse': 'Size',
   'zeichnen.radierer.wisch': 'Palm erases',
+  'zeichnen.formerkennung': 'Shape recognition',
+  'zeichnen.formerkennung.hinweis': 'Draw with the pen and hold still briefly at the end: the stroke becomes a segment, a circle, an ellipse, a rectangle, a triangle or an arrow.',
   'zeichnen.leeren': 'Clear page',
   'zeichnen.leeren.kurz': 'Clear',
   'zeichnen.leeren.titel': 'Clear page?',
@@ -50586,6 +51440,210 @@ const __standard = {
 };
 };
 
+// ── js/sprachen/meine-apps.js ──
+__def["js/sprachen/meine-apps.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// meine-apps.js – Texte des Fensters „Meine Apps“ (F18).
+const de = {
+  'werkzeug.meineApps': 'Meine Apps',
+  'werkzeug.meineApps.hilfe': 'Öffnet eigene Web-Apps (Rechner, Oszilloskop, Digitaltechnik …) in einem Fenster über der Tafel oder in einem neuen Tab. Mit dem Laser lässt sich über der App zeigen.',
+  'apps.titel': 'Meine Apps',
+  'apps.liste': 'Apps',
+  'apps.zurueck': 'Alle Apps',
+  'apps.laser': 'Laser',
+  'apps.laser.titel': 'Mit dem Laser über der App zeigen',
+  'apps.tab': 'Neuer Tab',
+  'apps.tab.titel': 'In einem neuen Tab öffnen',
+  'apps.oeffnen': '{0} öffnen',
+  'apps.fehler': 'Die Liste der Apps ließ sich nicht laden.',
+  'apps.offline': 'Die Apps brauchen eine Internetverbindung.',
+  'apps.rahmen': 'App {0}',
+};
+const fr = {
+  'werkzeug.meineApps': 'Mes applis',
+  'werkzeug.meineApps.hilfe': 'Ouvre mes applis web (calculatrices, oscilloscope, technique numérique …) dans une fenêtre au-dessus du tableau ou dans un nouvel onglet. Le laser permet de montrer au-dessus de l’appli.',
+  'apps.titel': 'Mes applis',
+  'apps.liste': 'Applis',
+  'apps.zurueck': 'Toutes les applis',
+  'apps.laser': 'Laser',
+  'apps.laser.titel': 'Montrer avec le laser au-dessus de l’appli',
+  'apps.tab': 'Nouvel onglet',
+  'apps.tab.titel': 'Ouvrir dans un nouvel onglet',
+  'apps.oeffnen': 'Ouvrir {0}',
+  'apps.fehler': 'Impossible de charger la liste des applis.',
+  'apps.offline': 'Les applis nécessitent une connexion Internet.',
+  'apps.rahmen': 'Appli {0}',
+};
+const en = {
+  'werkzeug.meineApps': 'My apps',
+  'werkzeug.meineApps.hilfe': 'Opens my own web apps (calculators, oscilloscope, digital electronics …) in a window above the board or in a new tab. The laser lets you point above the app.',
+  'apps.titel': 'My apps',
+  'apps.liste': 'Apps',
+  'apps.zurueck': 'All apps',
+  'apps.laser': 'Laser',
+  'apps.laser.titel': 'Point with the laser above the app',
+  'apps.tab': 'New tab',
+  'apps.tab.titel': 'Open in a new tab',
+  'apps.oeffnen': 'Open {0}',
+  'apps.fehler': 'The list of apps could not be loaded.',
+  'apps.offline': 'The apps need an internet connection.',
+  'apps.rahmen': 'App {0}',
+};
+
+const __standard = { de, fr, en };
+};
+
+// ── js/sprachen/ablauf.js ──
+__def["js/sprachen/ablauf.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// ablauf.js – Texte des Fensters „Ablauf abspielen“ (Konstruktionsablauf Schritt für Schritt).
+const de = {
+  'werkzeug.ablauf': 'Ablauf abspielen',
+  'werkzeug.ablauf.hilfe': 'Lässt die Seite Schritt für Schritt neu entstehen – in der Reihenfolge, in der gezeichnet wurde. Mit dem Schieberegler, den Schrittknöpfen oder automatisch. Die Zeichnung selbst bleibt unverändert.',
+  'ablauf.titel': 'Ablauf abspielen',
+  'ablauf.regler': 'Schritt',
+  'ablauf.stand': 'Schritt {0} von {1}',
+  'ablauf.leer': 'Auf dieser Seite ist noch nichts gezeichnet.',
+  'ablauf.anfang': 'Zum Anfang',
+  'ablauf.zurueck': 'Schritt zurück',
+  'ablauf.spielen': 'Abspielen',
+  'ablauf.pause': 'Pause',
+  'ablauf.vor': 'Schritt vor',
+  'ablauf.ende': 'Zum Ende',
+  'ablauf.tempo': 'Tempo',
+  'ablauf.tempo.langsam': 'Langsam',
+  'ablauf.tempo.normal': 'Normal',
+  'ablauf.tempo.schnell': 'Schnell',
+};
+const fr = {
+  'werkzeug.ablauf': 'Rejouer la construction',
+  'werkzeug.ablauf.hilfe': 'Fait réapparaître la page pas à pas, dans l’ordre du tracé : avec le curseur, les boutons de pas ou automatiquement. Le dessin lui-même reste inchangé.',
+  'ablauf.titel': 'Rejouer la construction',
+  'ablauf.regler': 'Pas',
+  'ablauf.stand': 'Pas {0} sur {1}',
+  'ablauf.leer': 'Rien n’est encore dessiné sur cette page.',
+  'ablauf.anfang': 'Au début',
+  'ablauf.zurueck': 'Pas précédent',
+  'ablauf.spielen': 'Lecture',
+  'ablauf.pause': 'Pause',
+  'ablauf.vor': 'Pas suivant',
+  'ablauf.ende': 'À la fin',
+  'ablauf.tempo': 'Vitesse',
+  'ablauf.tempo.langsam': 'Lente',
+  'ablauf.tempo.normal': 'Normale',
+  'ablauf.tempo.schnell': 'Rapide',
+};
+const en = {
+  'werkzeug.ablauf': 'Replay construction',
+  'werkzeug.ablauf.hilfe': 'Rebuilds the page step by step in the order it was drawn: with the slider, the step buttons or automatically. The drawing itself stays unchanged.',
+  'ablauf.titel': 'Replay construction',
+  'ablauf.regler': 'Step',
+  'ablauf.stand': 'Step {0} of {1}',
+  'ablauf.leer': 'Nothing has been drawn on this page yet.',
+  'ablauf.anfang': 'To start',
+  'ablauf.zurueck': 'Step back',
+  'ablauf.spielen': 'Play',
+  'ablauf.pause': 'Pause',
+  'ablauf.vor': 'Step forward',
+  'ablauf.ende': 'To end',
+  'ablauf.tempo': 'Speed',
+  'ablauf.tempo.langsam': 'Slow',
+  'ablauf.tempo.normal': 'Normal',
+  'ablauf.tempo.schnell': 'Fast',
+};
+
+const __standard = { de, fr, en };
+};
+
+// ── js/sprachen/schaltzeichen.js ──
+__def["js/sprachen/schaltzeichen.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// schaltzeichen.js – Texte des Werkzeugs Schaltzeichen (DIN EN 60617).
+const de = {
+  'werkzeug.schaltzeichen': 'Schaltzeichen',
+  'werkzeug.schaltzeichen.hilfe': 'Tippen setzt ein Schaltzeichen nach DIN EN 60617; Mitte und Anschlüsse rasten im 5-mm-Raster ein. Mit „Leitung“ von Anschluss zu Anschluss ziehen – die Leitung knickt rechtwinklig. Zählpfeile für Spannung und Strom setzt das Werkzeug Pfeil.',
+  'schalt.art': 'Zeichen',
+  'schalt.leitung': 'Leitung',
+  'schalt.widerstand': 'Widerstand',
+  'schalt.spule': 'Spule',
+  'schalt.kondensator': 'Kondensator',
+  'schalt.spannungsquelle': 'Spannungsquelle',
+  'schalt.stromquelle': 'Stromquelle',
+  'schalt.lampe': 'Lampe',
+  'schalt.schalter': 'Schalter',
+  'schalt.diode': 'Diode',
+  'schalt.voltmeter': 'Spannungsmesser',
+  'schalt.amperemeter': 'Strommesser',
+  'schalt.masse': 'Masse',
+  'schalt.knoten': 'Knoten',
+  'schalt.richtung': 'Richtung',
+  'schalt.richtung.0': 'Nach rechts',
+  'schalt.richtung.90': 'Nach oben',
+  'schalt.richtung.180': 'Nach links',
+  'schalt.richtung.270': 'Nach unten',
+  'schalt.groesse': 'Größe',
+  'schalt.groesse.20': '20 mm',
+  'schalt.groesse.30': '30 mm',
+};
+const fr = {
+  'werkzeug.schaltzeichen': 'Symboles électriques',
+  'werkzeug.schaltzeichen.hilfe': 'Toucher pour poser un symbole selon la norme EN 60617 ; le centre et les bornes s’alignent sur la grille de 5 mm. Avec « Conducteur », tirer d’une borne à l’autre : le conducteur fait un angle droit. Les flèches de tension et de courant se posent avec l’outil Flèche.',
+  'schalt.art': 'Symbole',
+  'schalt.leitung': 'Conducteur',
+  'schalt.widerstand': 'Résistance',
+  'schalt.spule': 'Bobine',
+  'schalt.kondensator': 'Condensateur',
+  'schalt.spannungsquelle': 'Source de tension',
+  'schalt.stromquelle': 'Source de courant',
+  'schalt.lampe': 'Lampe',
+  'schalt.schalter': 'Interrupteur',
+  'schalt.diode': 'Diode',
+  'schalt.voltmeter': 'Voltmètre',
+  'schalt.amperemeter': 'Ampèremètre',
+  'schalt.masse': 'Masse',
+  'schalt.knoten': 'Nœud',
+  'schalt.richtung': 'Orientation',
+  'schalt.richtung.0': 'Vers la droite',
+  'schalt.richtung.90': 'Vers le haut',
+  'schalt.richtung.180': 'Vers la gauche',
+  'schalt.richtung.270': 'Vers le bas',
+  'schalt.groesse': 'Taille',
+  'schalt.groesse.20': '20 mm',
+  'schalt.groesse.30': '30 mm',
+};
+const en = {
+  'werkzeug.schaltzeichen': 'Circuit symbols',
+  'werkzeug.schaltzeichen.hilfe': 'Tap to place a symbol according to EN 60617; centre and terminals snap to the 5 mm grid. With “Wire”, drag from terminal to terminal – the wire bends at a right angle. Reference arrows for voltage and current are set with the Arrow tool.',
+  'schalt.art': 'Symbol',
+  'schalt.leitung': 'Wire',
+  'schalt.widerstand': 'Resistor',
+  'schalt.spule': 'Inductor',
+  'schalt.kondensator': 'Capacitor',
+  'schalt.spannungsquelle': 'Voltage source',
+  'schalt.stromquelle': 'Current source',
+  'schalt.lampe': 'Lamp',
+  'schalt.schalter': 'Switch',
+  'schalt.diode': 'Diode',
+  'schalt.voltmeter': 'Voltmeter',
+  'schalt.amperemeter': 'Ammeter',
+  'schalt.masse': 'Chassis ground',
+  'schalt.knoten': 'Node',
+  'schalt.richtung': 'Direction',
+  'schalt.richtung.0': 'To the right',
+  'schalt.richtung.90': 'Upwards',
+  'schalt.richtung.180': 'To the left',
+  'schalt.richtung.270': 'Downwards',
+  'schalt.groesse': 'Size',
+  'schalt.groesse.20': '20 mm',
+  'schalt.groesse.30': '30 mm',
+};
+
+const __standard = { de, fr, en };
+};
+
 // ── js/sprachen/liste.js ──
 __def["js/sprachen/liste.js"] = function (__ns, __hole) {
 'use strict';
@@ -50616,8 +51674,11 @@ const pdfimportTexte = __hole('js/sprachen/pdfimport.js').default;
 const einfuehrungTexte = __hole('js/sprachen/einfuehrung.js').default;
 const schaltungTexte = __hole('js/sprachen/schaltung.js').default;
 const kopplungTexte = __hole('js/sprachen/kopplung.js').default;
+const meineAppsTexte = __hole('js/sprachen/meine-apps.js').default;
+const ablaufTexte = __hole('js/sprachen/ablauf.js').default;
+const schaltzeichenTexte = __hole('js/sprachen/schaltzeichen.js').default;
 
-const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte];
+const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte, schaltzeichenTexte];
 };
 
 // ── js/sprachen/alle.js ──
@@ -50986,6 +52047,350 @@ registriereWerkzeug({
     ctx.globalAlpha = gedrueckt ? 0.7 : 0.35;
     const o = stempelObjekt(k, lage);
     zeichneStempel(ctx, o, u);
+  },
+});
+};
+
+// ── js/modell/typen-schaltzeichen.js ──
+__def["js/modell/typen-schaltzeichen.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "schaltKasten": () => schaltKasten, "anschluesse": () => anschluesse, "leitungsPunkte": () => leitungsPunkte, "SCHALT_ARTEN": () => SCHALT_ARTEN, "SCHALT_GROESSE": () => SCHALT_GROESSE, "SCHALT_STUFEN": () => SCHALT_STUFEN, "RASTER": () => RASTER, "aufRaster": () => aufRaster });
+// typen-schaltzeichen.js – Typ Schaltzeichen (rein, ohne DOM): kleine Bibliothek nach DIN EN 60617.
+//   schaltzeichen: { art, x, y, groesse (Länge von Anschluss zu Anschluss in mm), drehung? (Bogenmaß, mathematisch
+//                    positiv wie am Bildschirm), stil }
+// (x|y) ist die Mitte; die Anschlüsse liegen vor der Drehung links und rechts bei ±groesse/2. Bei 'masse' ist
+// (x|y) der Anschluss (das Zeichen hängt nach unten), bei 'knoten' der Punkt selbst.
+//   RASTER, aufRaster(v), anschluesse(o), leitungsPunkte(a, b) (rechtwinkliger Leitungszug im Raster)
+const { registriereTyp, abbilde, zerlege } = __hole('js/modell/objekte.js');
+
+const SCHALT_ARTEN = ['widerstand', 'spule', 'kondensator', 'spannungsquelle', 'stromquelle', 'lampe', 'schalter', 'diode',
+  'voltmeter', 'amperemeter', 'masse', 'knoten'];
+const SCHALT_GROESSE = 20;
+const SCHALT_STUFEN = [20, 30];
+const RASTER = 5;
+
+const aufRaster = (v) => { const r = Math.round(v / RASTER) * RASTER; return r === 0 ? 0 : r; };
+
+function zuWelt(o, lx, ly) {
+  const w = o.drehung || 0, c = Math.cos(w), s = Math.sin(w);
+  return [o.x + lx * c + ly * s, o.y - lx * s + ly * c];
+}
+
+/// lokaler Kasten [x0, y0, x1, y1] in mm (vor der Drehung)
+function schaltKasten(o) {
+  const g = o.groesse || SCHALT_GROESSE;
+  if (o.art === 'knoten') return [-1.2, -1.2, 1.2, 1.2];
+  if (o.art === 'masse') return [-0.2 * g, 0, 0.2 * g, 0.3 * g];
+  return [-g / 2, -0.24 * g, g / 2, 0.24 * g];
+}
+
+/// Anschlusspunkte in Weltkoordinaten
+function anschluesse(o) {
+  const g = o.groesse || SCHALT_GROESSE;
+  if (o.art === 'knoten' || o.art === 'masse') return [[o.x, o.y]];
+  return [zuWelt(o, -g / 2, 0), zuWelt(o, g / 2, 0)];
+}
+
+/// Leitung von a nach b im Raster: gerade oder mit einem rechten Winkel (zuerst die längere Richtung).
+/// Liefert eine flache Punktliste; bei gleichem Anfang und Ende eine leere Liste.
+function leitungsPunkte(a, b) {
+  const x0 = aufRaster(a[0]), y0 = aufRaster(a[1]), x1 = aufRaster(b[0]), y1 = aufRaster(b[1]);
+  if (x0 === x1 && y0 === y1) return [];
+  if (x0 === x1 || y0 === y1) return [x0, y0, x1, y1];
+  return Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? [x0, y0, x1, y0, x1, y1] : [x0, y0, x0, y1, x1, y1];
+}
+
+registriereTyp('schaltzeichen', {
+  grenzen: (o) => {
+    const [a, b, c, d] = schaltKasten(o);
+    const e = [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => zuWelt(o, x, y));
+    const xs = e.map((p) => p[0]), ys = e.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  },
+  treffer: (o, x, y, tol) => {
+    const w = o.drehung || 0, c = Math.cos(w), s = Math.sin(w);
+    const dx = x - o.x, dy = y - o.y;
+    const lx = dx * c - dy * s, ly = dx * s + dy * c;
+    const [a, b, cc, d] = schaltKasten(o);
+    return lx >= a - tol && lx <= cc + tol && ly >= b - tol && ly <= d + tol;
+  },
+  verschoben: (o, dx, dy) => ({ x: o.x + dx, y: o.y + dy }),
+  transformiert: (o, m) => {
+    const z = zerlege(m);
+    if (z.spiegel) return null;
+    const [x, y] = abbilde(m, o.x, o.y);
+    let w = (o.drehung || 0) + z.drehung;
+    w = Math.atan2(Math.sin(w), Math.cos(w));
+    return { x, y, groesse: (o.groesse || SCHALT_GROESSE) * z.faktor, drehung: Math.abs(w) < 1e-9 ? null : w };
+  },
+  fangPunkte: (o) => anschluesse(o).map(([x, y]) => [x, y, 'ende']),
+});
+};
+
+// ── js/ansicht/zeichner-schaltzeichen.js ──
+__def["js/ansicht/zeichner-schaltzeichen.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "zeichneSchaltzeichen": () => zeichneSchaltzeichen });
+// zeichner-schaltzeichen.js – zeichnet den Typ schaltzeichen (DIN EN 60617) mit Strichen in der Farbe des Objekts.
+//   zeichneSchaltzeichen(ctx, o, u)
+const { registriereZeichner } = __hole('js/ansicht/zeichner.js');
+const { schrift } = __hole('js/ansicht/zeichner-text.js');
+const { SCHALT_GROESSE } = __hole('js/modell/typen-schaltzeichen.js');
+
+function zeichneSchaltzeichen(ctx, o, u) {
+  const g = o.groesse || SCHALT_GROESSE;
+  const farbe = u.farbe(o.stil && o.stil.farbe);
+  const h = g / 2;
+  ctx.translate(o.x, o.y);
+  if (o.drehung) ctx.rotate(-o.drehung);
+  ctx.strokeStyle = farbe;
+  ctx.fillStyle = farbe;
+  ctx.lineWidth = (o.stil && o.stil.staerke) || 0.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+  const linie = (...p) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke(); };
+  const kreis = (r) => { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); };
+  const zuleitung = (a) => { linie(-h, 0, -a, 0); linie(a, 0, h, 0); };
+  const R = 0.2 * g;
+  switch (o.art) {
+    case 'widerstand':
+      zuleitung(0.25 * g);
+      ctx.strokeRect(-0.25 * g, -0.085 * g, 0.5 * g, 0.17 * g);
+      break;
+    case 'spule': {
+      const r = 0.075 * g;
+      zuleitung(4 * r);
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) ctx.arc(-3 * r + i * 2 * r, 0, r, Math.PI, 0, false);
+      ctx.stroke();
+      break;
+    }
+    case 'kondensator':
+      zuleitung(0.04 * g);
+      linie(-0.04 * g, -0.16 * g, -0.04 * g, 0.16 * g);
+      linie(0.04 * g, -0.16 * g, 0.04 * g, 0.16 * g);
+      break;
+    case 'spannungsquelle':
+      linie(-h, 0, h, 0);
+      kreis(R);
+      break;
+    case 'stromquelle':
+      zuleitung(R);
+      kreis(R);
+      linie(0, -R, 0, R);
+      break;
+    case 'lampe': {
+      zuleitung(R);
+      kreis(R);
+      const d = R * Math.SQRT1_2;
+      linie(-d, -d, d, d);
+      linie(-d, d, d, -d);
+      break;
+    }
+    case 'schalter':
+      zuleitung(0.2 * g);
+      linie(-0.2 * g, 0, 0.17 * g, -0.19 * g);
+      break;
+    case 'diode':
+      linie(-h, 0, h, 0);
+      ctx.beginPath();
+      ctx.moveTo(-0.11 * g, -0.13 * g); ctx.lineTo(0.11 * g, 0); ctx.lineTo(-0.11 * g, 0.13 * g); ctx.closePath();
+      ctx.stroke();
+      linie(0.11 * g, -0.13 * g, 0.11 * g, 0.13 * g);
+      break;
+    case 'voltmeter':
+    case 'amperemeter':
+      zuleitung(R);
+      kreis(R);
+      // der Buchstabe steht immer aufrecht
+      if (o.drehung) ctx.rotate(o.drehung);
+      ctx.font = schrift(0.24 * g, true);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(o.art === 'voltmeter' ? 'V' : 'A', 0, 0.012 * g);
+      break;
+    case 'masse':
+      linie(0, 0, 0, 0.25 * g);
+      ctx.lineWidth *= 2.4;
+      ctx.lineCap = 'butt';
+      linie(-0.18 * g, 0.25 * g, 0.18 * g, 0.25 * g);
+      break;
+    case 'knoten':
+      ctx.beginPath();
+      ctx.arc(0, 0, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    default:
+      break;
+  }
+}
+
+registriereZeichner('schaltzeichen', zeichneSchaltzeichen);
+};
+
+// ── js/werkzeuge/schaltzeichen.js ──
+__def["js/werkzeuge/schaltzeichen.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "SCHALT_STIL": () => SCHALT_STIL, "WAHL": () => WAHL });
+// schaltzeichen.js – Werkzeug Schaltzeichen: Tipp setzt das gewählte Zeichen (Mitte und Anschlüsse im 5-mm-Raster),
+// mit der Art „Leitung“ zieht man rechtwinklige Leitungen von Rasterpunkt zu Rasterpunkt. Art, Richtung, Größe
+// und Farbe in der Kontextleiste. Zählpfeile für Spannung und Strom setzt das Werkzeug Pfeil.
+const { registriereWerkzeug } = __hole('js/werkzeuge/register.js');
+const { neueId } = __hole('js/modell/objekte.js');
+const { SCHALT_ARTEN, SCHALT_GROESSE, SCHALT_STUFEN, aufRaster, leitungsPunkte } = __hole('js/modell/typen-schaltzeichen.js');
+const { zeichneSchaltzeichen } = __hole('js/ansicht/zeichner-schaltzeichen.js');
+const { STIFT_FARBEN } = __hole('js/ansicht/stile.js');
+const { registriereSymbol, hatSymbol } = __hole('js/oberflaeche/symbole.js');
+
+const SCHALT_STIL = { farbe: 'tinte', staerke: 0.5, groesse: SCHALT_GROESSE, schaltart: 'widerstand', richtung: 0 };
+const WAHL = ['leitung', ...SCHALT_ARTEN];
+
+const P = (d) => `<path d="${d}"/>`;
+const K = '<circle cx="12" cy="12" r="5"/>';
+const SYMBOLE = {
+  schaltzeichen: P('M2 12h4M18 12h4') + '<rect x="6" y="9" width="12" height="6"/>',
+  'schalt-leitung': P('M4 7h12v11h4') + '<circle cx="4" cy="7" r="1.2" fill="currentColor"/><circle cx="20" cy="18" r="1.2" fill="currentColor"/>',
+  'schalt-widerstand': P('M2 12h4M18 12h4') + '<rect x="6" y="9" width="12" height="6"/>',
+  'schalt-spule': P('M2 12h3a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0h1'),
+  'schalt-kondensator': P('M2 12h8.5M13.5 12H22M10.5 6v12M13.5 6v12'),
+  'schalt-spannungsquelle': K + P('M2 12h20'),
+  'schalt-stromquelle': K + P('M2 12h5M17 12h5M12 7v10'),
+  'schalt-lampe': K + P('M2 12h5M17 12h5M8.5 8.5l7 7M8.5 15.5l7-7'),
+  'schalt-schalter': P('M2 12h5M17 12h5M7 12l9-5'),
+  'schalt-diode': P('M2 12h20M9 8l6 4-6 4zM15 8v8'),
+  'schalt-voltmeter': K + P('M2 12h5M17 12h5M10 10l2 4.5 2-4.5'),
+  'schalt-amperemeter': K + P('M2 12h5M17 12h5M10 14.5l2-5 2 5M10.8 13h2.4'),
+  'schalt-masse': P('M12 4v10') + '<path d="M6 14h12" stroke-width="3"/>',
+  'schalt-knoten': P('M3 12h18M12 3v18') + '<circle cx="12" cy="12" r="2.6" fill="currentColor"/>',
+  'schalt-richtung-0': P('M4 12h16M15 7l5 5-5 5'),
+  'schalt-richtung-90': P('M12 20V4M7 9l5-5 5 5'),
+  'schalt-richtung-180': P('M20 12H4M9 7l-5 5 5 5'),
+  'schalt-richtung-270': P('M12 4v16M7 15l5 5 5-5'),
+};
+for (const [n, f] of Object.entries(SYMBOLE)) if (!hatSymbol(n)) registriereSymbol(n, f);
+
+const stilVon = (k) => k.stil('schaltzeichen', SCHALT_STIL);
+const artVon = (k) => { const a = stilVon(k).schaltart; return WAHL.includes(a) ? a : 'widerstand'; };
+
+let lage = null;        // [x, y] der Vorschau (im Raster)
+let start = null;       // Anfang einer Leitung
+let gedrueckt = false;
+
+/// Weltpunkt des Ereignisses im 5-mm-Raster
+function rasterOrt(e, k) {
+  const f = k.fang(e, { raster: false });
+  return [aufRaster(f.x), aufRaster(f.y)];
+}
+
+function zeichen(k, p) {
+  const st = stilVon(k);
+  const o = {
+    id: neueId(), typ: 'schaltzeichen', art: artVon(k), x: p[0], y: p[1], groesse: st.groesse || SCHALT_GROESSE,
+    stil: { farbe: st.farbe || 'tinte', staerke: st.staerke || 0.5, art: 'voll' },
+  };
+  const grad = Number(st.richtung) || 0;
+  if (grad && o.art !== 'knoten') o.drehung = grad * Math.PI / 180;
+  return o;
+}
+
+function leitung(k, a, b) {
+  const punkte = leitungsPunkte(a, b);
+  if (!punkte.length) return null;
+  const st = stilVon(k);
+  const stil = { farbe: st.farbe || 'tinte', staerke: st.staerke || 0.5, art: 'voll' };
+  if (punkte.length === 4) return { id: neueId(), typ: 'strecke', von: [punkte[0], punkte[1]], bis: [punkte[2], punkte[3]], stil };
+  return { id: neueId(), typ: 'polygon', punkte, geschlossen: false, stil };
+}
+
+registriereWerkzeug({
+  id: 'schaltzeichen',
+  gruppe: 'einfuegen',
+  einfach: false,
+  zeiger: 'crosshair',
+  optionen: ['farbe'],
+  farben: STIFT_FARBEN,
+  stil: SCHALT_STIL,
+  eigeneOptionen: () => [
+    {
+      art: 'wahl', id: 'schaltart', text: 'schalt.art', kompakt: true,
+      werte: WAHL.map((a) => ({ wert: a, text: 'schalt.' + a, symbol: 'schalt-' + a })),
+      lies: (k) => artVon(k),
+      setze: (k, w) => k.setzeStil('schaltzeichen', { schaltart: w }),
+    },
+    {
+      art: 'wahl', id: 'richtung', text: 'schalt.richtung', kompakt: true,
+      werte: [0, 90, 180, 270].map((g) => ({ wert: g, text: 'schalt.richtung.' + g, symbol: 'schalt-richtung-' + g })),
+      lies: (k) => Number(stilVon(k).richtung) || 0,
+      setze: (k, w) => k.setzeStil('schaltzeichen', { richtung: Number(w) || 0 }),
+    },
+    {
+      art: 'wahl', id: 'groesse', text: 'schalt.groesse',
+      werte: SCHALT_STUFEN.map((g) => ({ wert: g, text: 'schalt.groesse.' + g })),
+      lies: (k) => stilVon(k).groesse || SCHALT_GROESSE,
+      setze: (k, w) => k.setzeStil('schaltzeichen', { groesse: Number(w) || SCHALT_GROESSE }),
+    },
+  ],
+  deaktiviert(k) { lage = null; start = null; gedrueckt = false; k.fangAus(); k.plane('aktiv'); },
+  schweben(e, k) {
+    if (gedrueckt) return;
+    lage = rasterOrt(e, k);
+    k.fangAus();
+    k.plane('aktiv');
+  },
+  beginn(e, k) {
+    gedrueckt = true;
+    lage = rasterOrt(e, k);
+    start = artVon(k) === 'leitung' ? lage : null;
+    k.fangAus();
+    k.plane('aktiv');
+  },
+  zug(e, k) {
+    if (!gedrueckt) return;
+    lage = rasterOrt(e, k);
+    k.fangAus();
+    k.plane('aktiv');
+  },
+  ende(e, k) {
+    if (!gedrueckt) return;
+    const p = rasterOrt(e, k);
+    gedrueckt = false;
+    k.fangAus();
+    const o = start ? leitung(k, start, p) : zeichen(k, p);
+    start = null;
+    lage = e.art === 'maus' || e.art === 'stift' ? p : null;
+    if (o) k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: o });
+    else k.plane('aktiv');
+  },
+  abbruch(k) { gedrueckt = false; lage = null; start = null; k.fangAus(); k.plane('aktiv'); },
+  zeichneAktiv(ctx, u, k) {
+    if (!lage) return;
+    u.inWelt(ctx);
+    const st = stilVon(k);
+    if (artVon(k) === 'leitung') {
+      const farbe = u.farbe(st.farbe || 'tinte');
+      ctx.strokeStyle = farbe;
+      ctx.fillStyle = farbe;
+      ctx.lineWidth = st.staerke || 0.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const punkte = start ? leitungsPunkte(start, lage) : [];
+      if (punkte.length) {
+        ctx.globalAlpha = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(punkte[0], punkte[1]);
+        for (let i = 2; i < punkte.length; i += 2) ctx.lineTo(punkte[i], punkte[i + 1]);
+        ctx.stroke();
+      }
+      // Rasterpunkt unter dem Zeiger
+      ctx.globalAlpha = gedrueckt ? 0.8 : 0.45;
+      ctx.beginPath();
+      ctx.arc(lage[0], lage[1], 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    ctx.globalAlpha = gedrueckt ? 0.7 : 0.35;
+    zeichneSchaltzeichen(ctx, zeichen(k, lage), u);
   },
 });
 };
@@ -51380,6 +52785,7 @@ const { einrichten: formelEinrichten } = __hole('js/werkzeuge/formel.js');
 const { einrichten: textEinrichten } = __hole('js/werkzeuge/text.js');
 __hole('js/werkzeuge/pfeil.js');
 __hole('js/werkzeuge/stempel.js');
+__hole('js/werkzeuge/schaltzeichen.js');
 const { einrichten: tastaturEinrichten } = __hole('js/eingabe/tastatur.js');
 const { einrichten: themaEinrichten } = __hole('js/oberflaeche/thema.js');
 const { einrichten: leisteEinrichten } = __hole('js/oberflaeche/leiste.js');
@@ -51391,6 +52797,8 @@ const { einrichten: koppelnEinrichten } = __hole('js/panels/koppeln.js');
 const { einrichten: tafelnEinrichten } = __hole('js/panels/tafeln.js');
 const { einrichten: dateiEinrichten } = __hole('js/panels/datei.js');
 const { einrichten: exportEinrichten } = __hole('js/panels/export.js');
+const { einrichten: meineAppsEinrichten } = __hole('js/panels/meine-apps.js');
+const { einrichten: ablaufEinrichten } = __hole('js/panels/ablauf.js');
 __hole('js/werkzeuge/vektor.js');
 const { einrichten: vektorEinrichten } = __hole('js/panels/vektor.js');
 const { ergaenzeVerknuepfung } = __hole('js/kern/verknuepfung.js');
@@ -51636,6 +53044,8 @@ try {
 tafelnEinrichten(k);
 dateiEinrichten(k);
 exportEinrichten(k);
+meineAppsEinrichten(k);
+ablaufEinrichten(k);
 vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);

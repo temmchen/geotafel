@@ -6,6 +6,11 @@
   in neuem Tab, Laser über der App; der Rechner öffnet den fx-991-Trainer im Fenster.
 - Formerkennung (Schalter beim Stift und in den Einstellungen): am Ende des Strichs kurz ruhig halten → Strecke,
   Kreis, Ellipse, Rechteck, Dreieck oder Pfeil; ohne Halten bleibt es Freihand.
+- Konstruktionsablauf abspielen (Gruppe Konstruieren › „Ablauf abspielen“): Schieberegler, Schrittknöpfe und
+  automatisches Abspielen in drei Tempi; die Zeichnung selbst bleibt unverändert.
+- Schaltzeichen nach DIN EN 60617 (Gruppe Einfügen): Widerstand, Spule, Kondensator, Spannungs- und Stromquelle,
+  Lampe, Schalter, Diode, Spannungs- und Strommesser, Masse, Knoten; alles rastet im 5-mm-Raster ein, Leitungen
+  knicken rechtwinklig.
 
 ## 1.0.1 – 12.12.2026
 

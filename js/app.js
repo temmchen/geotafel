@@ -46,6 +46,7 @@ import { einrichten as formelEinrichten } from './werkzeuge/formel.js';
 import { einrichten as textEinrichten } from './werkzeuge/text.js';
 import './werkzeuge/pfeil.js';
 import './werkzeuge/stempel.js';
+import './werkzeuge/schaltzeichen.js';
 import { einrichten as tastaturEinrichten } from './eingabe/tastatur.js';
 import { einrichten as themaEinrichten } from './oberflaeche/thema.js';
 import { einrichten as leisteEinrichten } from './oberflaeche/leiste.js';

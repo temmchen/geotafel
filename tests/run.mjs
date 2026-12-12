@@ -11,6 +11,7 @@ const files = [
   './glaetten.test.mjs',   // Freihand glätten und vereinfachen
   './formerkennung.test.mjs', // Freihand → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   './ablauf.test.mjs',     // Konstruktionsablauf abspielen
+  './schaltzeichen.test.mjs', // Schaltzeichen: Raster, Anschlüsse, Leitungen
   './radieren.test.mjs',   // Teilradierer
   './zahlformat.test.mjs', // Zahlen und Einheiten
   './raster.test.mjs',     // Papierarten

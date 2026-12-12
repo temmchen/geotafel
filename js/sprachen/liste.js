@@ -26,5 +26,6 @@ import schaltungTexte from './schaltung.js';
 import kopplungTexte from './kopplung.js';
 import meineAppsTexte from './meine-apps.js';
 import ablaufTexte from './ablauf.js';
+import schaltzeichenTexte from './schaltzeichen.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte, schaltzeichenTexte];

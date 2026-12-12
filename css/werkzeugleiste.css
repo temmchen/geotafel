@@ -206,6 +206,8 @@ html[data-leiste="rechts"] .gt-dauerleiste { right: auto; left: calc(env(safe-ar
 .gt-dk.gt-zahl { flex-direction: row; gap: 0.35em; min-width: 3.8em; }
 .gt-dk.gt-zahl .gt-text { display: inline; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .gt-ohne-symbol .symbol { display: none; }
+/* lange Auswahl (Schaltzeichen): nur das Bild, der Name steht beim gewählten Knopf und im Tooltip */
+.gt-kl-kompakt:not([aria-pressed="true"]) .gt-text { display: none; }
 .gt-dk.gt-system { box-shadow: inset 0 0 0 2px var(--akzent); color: var(--akzent); }
 
 /* Beschriftung unter den Symbolen, wo der Platz reicht (großes Display) */

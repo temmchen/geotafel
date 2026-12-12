@@ -371,7 +371,7 @@ const DIREKT = {
   bogen: 'bogen', ellipse: 'ellipse', rechteck: 'rechteck', winkel: 'winkel', mittelpunkt: 'mittelpunkt',
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',
   tangente: 'tangente', masse: 'masse', hilfslinienAus: 'hilfslinien', text: 'text', formel: 'formel', pfeil: 'pfeil',
-  stempel: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
+  stempel: 'stempel', schaltzeichen: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
   dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen', meineApps: 'vorlagen', ablauf: 'hilfslinien',
 };
 

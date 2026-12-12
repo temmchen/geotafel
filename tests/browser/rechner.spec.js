@@ -354,15 +354,14 @@ test('Rechner: Kopieren und Übernahme in ein Eingabefeld des Zeigers', async ({
   expect(fehler).toEqual([]);
 });
 
-test('Rechner: Trainer-Knopf öffnet fx-991 in einem neuen Tab', async ({ page, context, isMobile }) => {
+test('Rechner: Trainer-Knopf öffnet fx-991 im Fenster „Meine Apps“', async ({ page, context, isMobile }) => {
   const fehler = sammleFehler(page);
-  await context.route('https://temmchen.github.io/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>fx991</title>' }));
+  await context.route('https://temmchen.github.io/fx991/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>fx991</title>' }));
   await oeffne(page, '?lang=de');
   await oeffneRechner(page, isMobile);
-  const [neu] = await Promise.all([context.waitForEvent('page'), aktion(page, 'trainer').click()]);
-  await neu.waitForLoadState('domcontentloaded').catch(() => {});
-  expect(neu.url()).toBe('https://temmchen.github.io/fx991/');
-  await neu.close();
+  await aktion(page, 'trainer').click();
+  await expect.poll(() => imApp(page, async (M) => (await M('js/panels/meine-apps.js')).appsZustand().app)).toBe('fx991');
+  await expect(page.locator('.ma-rahmen')).toHaveAttribute('src', 'https://temmchen.github.io/fx991/');
   expect(fehler).toEqual([]);
 });
 

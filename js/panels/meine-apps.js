@@ -68,7 +68,7 @@ function knopf(klasse, sym, textSchluessel, titelSchluessel, fn) {
 async function lade() {
   if (liste) return liste;
   try {
-    const antwort = await fetch(new URL('../meine-apps.json', import.meta.url));
+    const antwort = await fetch(new URL('js/meine-apps.json', document.baseURI));
     if (!antwort.ok) throw new Error(String(antwort.status));
     liste = pruefeListe(await antwort.json());
   } catch (e) {
