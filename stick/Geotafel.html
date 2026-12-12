@@ -8702,6 +8702,40 @@ registriereZeichner('formel', (ctx, o, u) => {
 });
 };
 
+// ── js/eingabe/geisterklick.js ──
+__def["js/eingabe/geisterklick.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "schuetzeKnoepfe": () => schuetzeKnoepfe });
+// geisterklick.js – Schutz vor dem „Geisterklick“: Nach einem Tipp mit dem Finger schickt der Browser einen Klick
+// hinterher (an dieselbe Stelle). Geht dort inzwischen ein Eingabefenster auf, träfe dieser Klick einen seiner Knöpfe
+// (Baustein einfügen, OK, Abbrechen …). Darum zählt kurz nach dem Öffnen ein Klick auf einen Knopf nur, wenn auf
+// genau diesem Knopf ein eigener pointerdown lag. Tastatur-Klicks (detail 0, auch Enter im Formular, das den
+// Absende-Knopf klickt) gelten immer. Ein verworfener Klick auf einen Absende-Knopf schickt das Formular nicht ab.
+//   schuetzeKnoepfe(wurzel, ms = 600) → { geoeffnet() }  – geoeffnet() bei jedem erneuten Öffnen aufrufen
+//   (bei Fenstern, die einmal gebaut und wiederverwendet werden); beim Anlegen gilt das Fenster als eben geöffnet.
+
+const KNOPF = 'button, input[type="submit"], input[type="button"], input[type="reset"]';
+
+function schuetzeKnoepfe(wurzel, ms = 600) {
+  let offenSeit = performance.now();
+  let druckAuf = null;      // Knopf mit eigenem pointerdown seit dem Öffnen
+  wurzel.addEventListener('pointerdown', (e) => { druckAuf = e.target.closest ? e.target.closest(KNOPF) : null; }, true);
+  wurzel.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest(KNOPF) : null;
+    if (!b || e.detail === 0) return;
+    const eigen = b === druckAuf;
+    druckAuf = null;
+    if (!eigen && performance.now() - offenSeit < ms) {
+      e.preventDefault();             // verhindert auch das Absenden über einen submit-Knopf
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  return {
+    geoeffnet() { offenSeit = performance.now(); druckAuf = null; },
+  };
+}
+};
+
 // ── js/panels/formel-eingabe.js ──
 __def["js/panels/formel-eingabe.js"] = function (__ns, __hole) {
 'use strict';
@@ -8713,6 +8747,7 @@ __exportiere(__ns, { "formelEingabeOffen": () => formelEingabeOffen, "oeffneForm
 //   schliesseFormelEingabe(), formelEingabeOffen(), uebernimmFormelEingabe()
 const { t, beiSprachwechsel } = __hole('js/i18n.js');
 const { symbol } = __hole('js/oberflaeche/symbole.js');
+const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 const { ladeKatex, katexOptionen, vorbereiteLatex, mitPlatzhaltern, KNOEPFE, GRIECHISCH, fuegeGeruestEin, tabZiel, fehlerText } = __hole('js/kern/formelsatz.js');
 
 
@@ -8724,6 +8759,8 @@ let auftrag = null;       // aktueller Aufruf von oeffneFormelEingabe
 let anker = { x: 0, y: 0 };
 let katex = null;
 let marke = { von: 0, bis: 0 };
+let schutz = null;        // Schutz vor dem Geisterklick nach dem Tipp, der das Fenster öffnet
+
 
 function formelEingabeOffen() { return !!(el && !el.hidden); }
 
@@ -8840,6 +8877,9 @@ function baue() {
   el.append(kopf, leiste, griechisch, feld, vorschau, meldung, fuss);
   teile = { feld, vorschau, meldung, griechisch, loeschen };
 
+  // Geisterklick nach dem öffnenden Tipp verwerfen (js/eingabe/geisterklick.js)
+  schutz = schuetzeKnoepfe(el);
+
   // nichts zur Tafel durchlassen; Buchstaben lösen keine Tastenkürzel aus
   for (const art of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'touchstart', 'touchmove', 'dblclick']) {
     el.addEventListener(art, (e) => e.stopPropagation(), { passive: true });
@@ -8947,6 +8987,7 @@ function oeffneFormelEingabe(k, opt) {
   teile.griechisch.hidden = true;
   const gr = el.querySelector('[data-knopf="griechisch"]');
   if (gr) gr.setAttribute('aria-expanded', 'false');
+  schutz.geoeffnet();
   el.hidden = false;
   aktualisiere();
   lege();
@@ -9100,12 +9141,13 @@ function einrichten(k) {
 // ── js/kern/beschriftung.js ──
 __def["js/kern/beschriftung.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "setzeMesser": () => setzeMesser, "schaetzeBreite": () => schaetzeBreite, "textBreite": () => textBreite, "zerlegeFormel": () => zerlegeFormel, "formelBreite": () => formelBreite, "registriereAnker": () => registriereAnker, "lageNebenStrecke": () => lageNebenStrecke, "ankerPunkt": () => ankerPunkt, "beschriftbar": () => beschriftbar, "standardLage": () => standardLage, "beschriftungsOrt": () => beschriftungsOrt, "beschriftungsKasten": () => beschriftungsKasten, "beschriftungBei": () => beschriftungBei, "BESCHRIFTUNG_GROESSE": () => BESCHRIFTUNG_GROESSE, "INDEX_FAKTOR": () => INDEX_FAKTOR });
+__exportiere(__ns, { "setzeMesser": () => setzeMesser, "schaetzeBreite": () => schaetzeBreite, "textBreite": () => textBreite, "zerlegeFormel": () => zerlegeFormel, "formelBreite": () => formelBreite, "registriereAnker": () => registriereAnker, "beschriftungsMasse": () => beschriftungsMasse, "lageNebenStrecke": () => lageNebenStrecke, "ankerPunkt": () => ankerPunkt, "beschriftbar": () => beschriftbar, "standardLage": () => standardLage, "beschriftungsOrt": () => beschriftungsOrt, "beschriftungsKasten": () => beschriftungsKasten, "beschriftungBei": () => beschriftungBei, "BESCHRIFTUNG_GROESSE": () => BESCHRIFTUNG_GROESSE, "INDEX_FAKTOR": () => INDEX_FAKTOR });
 // beschriftung.js – Beschriftungen, die an einem Objekt hängen, und der einfache Formelsatz (rein, ohne DOM).
 //   Feld am Objekt: beschriftung { text, lage?: [dx, dy] (mm relativ zum Ankerpunkt), groesse? (mm), farbe? }
 //   ankerPunkt(o)        → [x, y] Bezugspunkt am Objekt (Punkt: der Punkt; Strecke: Mitte; Winkel: auf der
 //                          Winkelhalbierenden; Kreis: Rand oben rechts …); null = Typ wird nicht beschriftet
-//   standardLage(o)      → [dx, dy] Lage einer neuen Beschriftung (neben dem Objekt, nicht darauf)
+//   standardLage(o)      → [dx, dy] Lage einer neuen Beschriftung (neben dem Objekt, nicht darauf; Linien:
+//                          um halbe Kastenausdehnung + Rand senkrecht versetzt, oben bzw. links)
 //   beschriftungsOrt(o)  → [x, y] Mitte der Beschriftung; beschriftungsKasten(o) → { x, y, b, h } (Mitte, Größe)
 //   beschriftungBei(objekte, x, y, tol) → oberstes Objekt, dessen Beschriftung den Punkt trifft (oder null)
 //   registriereAnker(typ, { anker(o), lage?(o) }) für spätere Typen (Vektor, Zeiger, Kurve)
@@ -9277,14 +9319,31 @@ function registriereAnker(typ, def) {
 
 const mitte = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
-/// Lage neben einer Strecke a–b: senkrecht zur Richtung, auf der oberen Seite (bei senkrechten Strecken rechts)
-function lageNebenStrecke(a, b, abstand = ABSTAND) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
-  if (l < 1e-9) return [abstand * 0.7, -abstand * 0.7];
-  let nx = -dy / l, ny = dx / l;
-  if (ny > 1e-6 || (Math.abs(ny) <= 1e-6 && nx < 0)) { nx = -nx; ny = -ny; }
-  return [nx * abstand, ny * abstand];
+const RAND = 1.5;                          // mm Luft zwischen Linie und Textkasten
+
+/// Breite und Höhe (mm) der Beschriftung eines Objekts (ohne Text: 0 × Zeilenhöhe)
+function beschriftungsMasse(o, opt = {}) {
+  const b = (o && o.beschriftung) || {};
+  const g = b.groesse || BESCHRIFTUNG_GROESSE;
+  return { b: b.text ? formelBreite(zerlegeFormel(b.text, opt), g) : 0, h: g * 1.25 };
 }
+
+/// Lage (Mitte des Textkastens) neben einer Linie a–b: senkrecht zur Richtung so weit versetzt, dass der Kasten
+/// (breite × hoehe) die Linie nicht berührt – auf der oberen Seite, bei senkrechten Linien links.
+function lageNebenStrecke(a, b, breite = 0, hoehe = BESCHRIFTUNG_GROESSE * 1.25, rand = RAND) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+  let nx = 0, ny = -1;
+  if (l >= 1e-9) {
+    nx = -dy / l; ny = dx / l;
+    if (ny > 1e-6 || (Math.abs(ny) <= 1e-6 && nx > 0)) { nx = -nx; ny = -ny; }
+  }
+  // halbe Ausdehnung des Kastens in Richtung der Normalen
+  const d = Math.abs(nx) * breite / 2 + Math.abs(ny) * hoehe / 2 + rand;
+  return [nx * d, ny * d];
+}
+
+/// Lage neben der Linie a–b für die Beschriftung von o
+const nebenLinie = (o, a, b) => { const m = beschriftungsMasse(o); return lageNebenStrecke(a, b, m.b, m.h); };
 
 /// gezeigter Winkelbogen (wie winkelBogen in typen-geo.js): { start, ende } im Bogenmaß
 function winkelBogen(o) {
@@ -9304,10 +9363,12 @@ registriereAnker('punkt', {
   lage: () => [3, -3],
 });
 
-registriereAnker('strecke', {
-  anker: (o) => mitte(o.von, o.bis),
-  lage: (o) => lageNebenStrecke(o.von, o.bis),
-});
+for (const typ of ['strecke', 'gerade', 'halbgerade']) {
+  registriereAnker(typ, {
+    anker: (o) => mitte(o.von, o.bis),
+    lage: (o) => nebenLinie(o, o.von, o.bis),
+  });
+}
 
 registriereAnker('winkel', {
   anker: (o) => punktBeiWinkel(o.scheitel, o.radius || WINKEL_RADIUS, winkelMitte(o)),
@@ -9363,7 +9424,8 @@ registriereAnker('rechteck', {
     const w = o.drehung || 0, mx = o.x + o.b / 2, my = o.y + o.h / 2, dy = -o.h / 2;
     return [mx + dy * Math.sin(w), my + dy * Math.cos(w)];
   },
-  lage: (o) => { const w = o.drehung || 0; return [-ABSTAND * Math.sin(w), -ABSTAND * Math.cos(w)]; },
+  // über der oberen Seite (deren Richtung: von links oben nach rechts oben, gedreht)
+  lage: (o) => { const w = o.drehung || 0; return nebenLinie(o, [0, 0], [Math.cos(w), -Math.sin(w)]); },
 });
 
 /// Ankerpunkt der Beschriftung; null, wenn der Typ keine Beschriftung trägt (Freihand, Text, Maß, Stempel …)
@@ -9510,7 +9572,7 @@ __exportiere(__ns, { "standardSpitzen": () => standardSpitzen, "standardFarbe": 
 //   text, groesse: Inhalt und Schrifthöhe (mm) des Kastens beim Callout
 const { registriereTyp, abbilde, zerlege, fangLinien } = __hole('js/modell/objekte.js');
 const { abstandPunktZug } = __hole('js/kern/geometrie.js');
-const { registriereAnker, lageNebenStrecke, textBreite } = __hole('js/kern/beschriftung.js');
+const { registriereAnker, lageNebenStrecke, beschriftungsMasse, textBreite } = __hole('js/kern/beschriftung.js');
 
 const PFEIL_ARTEN = ['einfach', 'doppel', 'mass', 'gebogen', 'spannung', 'strom', 'callout'];
 const CALLOUT_GROESSE = 4.5;
@@ -9670,9 +9732,12 @@ registriereAnker('pfeil', {
     if (gebogen(o)) {
       const s = [(o.von[0] + o.bis[0]) / 2, (o.von[1] + o.bis[1]) / 2];
       const dx = o.mitte[0] - s[0], dy = o.mitte[1] - s[1], l = Math.hypot(dx, dy);
-      if (l > 0.5) return [dx / l * 4, dy / l * 4];
+      const m = beschriftungsMasse(o);
+      const d = Math.abs(dx / l) * m.b / 2 + Math.abs(dy / l) * m.h / 2 + 1.5;
+      if (l > 0.5) return [dx / l * d, dy / l * d];
     }
-    return lageNebenStrecke(o.von, o.bis, o.art === 'strom' ? 4.5 : 4);
+    const m = beschriftungsMasse(o);
+    return lageNebenStrecke(o.von, o.bis, m.b, m.h);
   },
 });
 
@@ -10203,6 +10268,7 @@ const TEXT_STIL = { farbe: 'tinte', groesse: TEXT_GROESSE, fett: false, kursiv: 
 const TIPP_PX = 8;
 const TREFFER_PX = 8;
 const TREFFER_FINGER_PX = 14;
+const NACHKLICK_MS = 700;      // so lange nach dem Öffnen gilt ein Klick als von Touch nachgeschickt
 const MIN_SCHRIFT_PX = 16;      // kleiner zoomt iOS beim Fokussieren die Seite: Feld größer setzen und skalieren
 
 const P = (d) => `<path d="${d}"/>`;
@@ -10341,6 +10407,18 @@ function oeffneEingabe(k, s) {
     sitzung.weg.push(() => { vv.removeEventListener('resize', fn); vv.removeEventListener('scroll', fn); });
   }
   sitzung.weg.push(k.an('kamera', () => stelle(k)));
+  // Touch schickt nach dem Loslassen noch mousedown/click an dieselbe Stelle: kurz nach dem Öffnen darf das nur
+  // das Feld selbst treffen – nichts darunter oder daneben (kein Knopf, kein Fokusverlust)
+  const bis = performance.now() + NACHKLICK_MS;
+  const schlucke = (ev) => {
+    if (performance.now() > bis || ev.target === ta) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  for (const n of ['mousedown', 'mouseup', 'click']) {
+    document.addEventListener(n, schlucke, true);
+    sitzung.weg.push(() => document.removeEventListener(n, schlucke, true));
+  }
   ta.focus({ preventScroll: true });
   ta.setSelectionRange(ta.value.length, ta.value.length);
   k.plane('inhalt');
@@ -10379,7 +10457,7 @@ function ergebnis(k, s, text) {
       const alt = o.beschriftung;
       if (leer) return alt ? { art: 'aendern', seite, id: o.id, felder: { beschriftung: null } } : null;
       if (alt && alt.text === text) return null;
-      const lage = alt && Array.isArray(alt.lage) ? alt.lage : standardLage(o);
+      const lage = alt && Array.isArray(alt.lage) ? alt.lage : standardLage({ ...o, beschriftung: { ...(alt || {}), text } });
       return { art: 'aendern', seite, id: o.id, felder: { beschriftung: { ...(alt || {}), text, lage } } };
     }
     case 'callout':
@@ -14946,7 +15024,7 @@ __exportiere(__ns, { "mal": () => mal, "leseFarbe": () => leseFarbe, "leseSchrif
 // Zeichner der Tafel benutzen, und schreibt sie als Vektorbefehle in eine PDF-Seite (js/export/pdf.js).
 // Dieselben Zeichenfunktionen wie am Bildschirm (zeichneRaster, zeichneObjekte) zeichnen so direkt ins PDF.
 //
-//   const ctx = pdfKontext(pdf, seite, { basis, messen?, helvetica?, grundlinie?, textBild?, farbeAufloesen? });
+//   const ctx = pdfKontext(pdf, seite, { basis, messen?, helvetica?, versal?, grundlinie?, textBild?, farbeAufloesen? });
 //
 // basis = [a, b, c, d, e, f]: Abbildung der Kontext-Einheit (Pixel) auf PDF-Punkte der Seite (mit Spiegelung der
 // y-Achse, denn im PDF zeigt y nach oben). Alle Punkte werden schon beim Bauen des Pfads in Seitenkoordinaten
@@ -14958,8 +15036,9 @@ __exportiere(__ns, { "mal": () => mal, "leseFarbe": () => leseFarbe, "leseSchrif
 // translate, rotate, scale, resetTransform, getTransform, lineWidth, lineCap, lineJoin, miterLimit, setLineDash,
 // lineDashOffset, strokeStyle/fillStyle als Farbe, globalAlpha, font, textAlign, textBaseline, fillText,
 // strokeText, measureText, drawImage (3, 5 oder 9 Argumente).
-// Text: Helvetica (Standardschrift, WinAnsi). Die Breite jedes Textstücks wird mit Tz auf die am Bildschirm gemessene
-// Breite gestreckt, damit Ausrichtung und Abstände wie am Bildschirm stehen. Zeichen außerhalb von WinAnsi
+// Text: Helvetica (Standardschrift, WinAnsi). Jedes Textstück wird mit Tz auf die Tintenbreite der Bildschirmschrift
+// gestreckt, an deren linker Tintenkante ausgerichtet und senkrecht auf ihre Versalhöhe gestreckt, damit Größe, Ausrichtung und Abstände wie am Bildschirm
+// stehen; gemessen wird bei der tatsächlichen Schriftgröße (optische Größen der Systemschrift). Zeichen außerhalb von WinAnsi
 // (griechische Buchstaben, Ω, ①, √ …) und Text in Formelschriften (KaTeX) zeichnet textBild() als 1-Bit-Bildmaske
 // in hoher Auflösung (600 dpi), die mit der
 // Füllfarbe malt – Vektorumrisse sind im Browser nicht zugänglich (keine Schnittstelle für Glyphenpfade), und eine
@@ -15410,9 +15489,22 @@ class Aufzeichner {
       const bs = this.messe(st.text).width;
       vor += st.text;
       if (st.ansi) {
-        const hb = this.opt.helvetica ? this.opt.helvetica(groesse, art, st.text) : bs;
-        const tz = hb > 0 ? Math.max(1, Math.min(1000, 100 * bs / hb)) : 100;
-        const m = mal(t0, [groesse, 0, 0, -groesse, xs, yb]);
+        // waagrecht (Tz) auf die Tinte der Bildschirmschrift strecken und an ihrer linken Kante ausrichten (sonst auf
+        // die Vorschubbreite), senkrecht auf ihre Versalhöhe
+        let tz = 100, xa = xs;
+        const ms = this.messe(st.text);
+        let h = this.opt.helvetica ? this.opt.helvetica(groesse, art, st.text, true) : null;
+        if (typeof h === 'number') h = { breite: h, links: 0, rechts: 0 };     // Messer ohne Tintenmaße
+        const ts = (ms.actualBoundingBoxLeft || 0) + (ms.actualBoundingBoxRight || 0);
+        const th = h ? h.links + h.rechts : 0;
+        if (h && ts > 0 && th > 0 && /\S/.test(st.text)) {
+          tz = Math.max(1, Math.min(1000, 100 * ts / th));
+          xa = xs - (ms.actualBoundingBoxLeft || 0) + h.links * tz / 100;
+        } else if (h && h.breite > 0) {
+          tz = Math.max(1, Math.min(1000, 100 * bs / h.breite));
+        }
+        const sy = this.opt.versal ? this.opt.versal(this.z.font, art) : 1;
+        const m = mal(t0, [groesse, 0, 0, -groesse * sy, xa, yb]);
         let s = `q ${farbe}`;
         if (strich) s += ` ${zahl(this.z.lineWidth * this.faktor())} w 1 j`;
         s += `\nBT /${schrift} 1 Tf ${zahl(tz)} Tz ${strich ? 1 : 0} Tr ${m.map(zahl).join(' ')} Tm ${kodiereWinAnsi(st.text)} Tj ET Q`;
@@ -15603,43 +15695,66 @@ async function bildDef(img, quelle, pressen) {
   return def;
 }
 
-/// Hilfen, die echte Schriftmaße aus einer Leinwand holen (Layout wie am Bildschirm)
+/// Hilfen, die echte Schriftmaße aus einer Leinwand holen (Layout wie am Bildschirm).
+/// Gemessen wird immer mit der tatsächlich verwendeten Schriftangabe (z. B. 3,5px in Weltkoordinaten): Die
+/// Systemschrift hat optische Größen und läuft bei kleinen Nenngrößen bis zu 18 % breiter als bei großen. Der
+/// Browser richtet sich dabei nach der Nenngröße, nicht nach der Transformation – also auch die Messung.
 function messHilfen() {
   const c = document.createElement('canvas');
   c.width = c.height = 8;
   const mc = c.getContext('2d');
-  const F = 100;
+  const F = 100;               // nur für Helvetica (ohne optische Größen)
   const grundCache = new Map();
+  const hoeheCache = new Map();
   return {
     messen(font, text) {
-      mc.font = skaliereSchrift(font, F);
+      mc.font = font;
       mc.textBaseline = 'alphabetic';
+      mc.textAlign = 'start';
       const m = mc.measureText(text);
       return {
-        width: m.width / F,
-        actualBoundingBoxAscent: (m.actualBoundingBoxAscent || 0) / F,
-        actualBoundingBoxDescent: (m.actualBoundingBoxDescent || 0) / F,
-        actualBoundingBoxLeft: (m.actualBoundingBoxLeft || 0) / F,
-        actualBoundingBoxRight: (m.actualBoundingBoxRight || m.width) / F,
-        fontBoundingBoxAscent: (m.fontBoundingBoxAscent || 0) / F,
-        fontBoundingBoxDescent: (m.fontBoundingBoxDescent || 0) / F,
+        width: m.width,
+        actualBoundingBoxAscent: m.actualBoundingBoxAscent || 0,
+        actualBoundingBoxDescent: m.actualBoundingBoxDescent || 0,
+        actualBoundingBoxLeft: m.actualBoundingBoxLeft || 0,
+        actualBoundingBoxRight: m.actualBoundingBoxRight || m.width,
+        fontBoundingBoxAscent: m.fontBoundingBoxAscent || 0,
+        fontBoundingBoxDescent: m.fontBoundingBoxDescent || 0,
       };
     },
-    helvetica(groesse, art, text) {
-      const stil = (art === 'kursiv' || art === 'fettkursiv' ? 'italic ' : '') + (art === 'fett' || art === 'fettkursiv' ? 'bold ' : '');
-      mc.font = `${stil}${groesse * F}px Helvetica, Arial, sans-serif`;
-      return mc.measureText(text).width / F;
+    /// Breite (Zahl) bzw. mit tinte = true { breite, links, rechts } der Helvetica bei der Größe groesse
+    helvetica(groesse, art, text, tinte = false) {
+      mc.font = `${helveticaStil(art)}${groesse * F}px Helvetica, Arial, sans-serif`;
+      mc.textBaseline = 'alphabetic';
+      mc.textAlign = 'start';
+      const m = mc.measureText(text);
+      if (!tinte) return m.width / F;
+      return { breite: m.width / F, links: (m.actualBoundingBoxLeft || 0) / F, rechts: (m.actualBoundingBoxRight || m.width) / F };
+    },
+    /// Verhältnis der Versalhöhe am Bildschirm zu der von Helvetica (für die senkrechte Streckung im PDF)
+    versal(font, art) {
+      const schluessel = font + '|' + art;
+      if (hoeheCache.has(schluessel)) return hoeheCache.get(schluessel);
+      mc.textBaseline = 'alphabetic';
+      mc.font = font;
+      const g = leseSchrift(font).groesse;
+      const schirm = mc.measureText('HEX').actualBoundingBoxAscent / g;
+      mc.font = `${helveticaStil(art)}${F}px Helvetica, Arial, sans-serif`;
+      const helv = mc.measureText('HEX').actualBoundingBoxAscent / F;
+      const v = schirm > 0 && helv > 0 ? Math.max(0.7, Math.min(1.4, schirm / helv)) : 1;
+      hoeheCache.set(schluessel, v);
+      return v;
     },
     grundlinie(font, baseline) {
       const schluessel = font + '|' + baseline;
       if (grundCache.has(schluessel)) return grundCache.get(schluessel);
-      mc.font = skaliereSchrift(font, F);
+      mc.font = font;
       mc.textBaseline = 'alphabetic';
       const a1 = mc.measureText('Hg').actualBoundingBoxAscent;
       mc.textBaseline = baseline;
       const a2 = mc.measureText('Hg').actualBoundingBoxAscent;
       mc.textBaseline = 'alphabetic';
-      const d = (a1 - a2) / F;
+      const d = a1 - a2;
       grundCache.set(schluessel, d);
       return d;
     },
@@ -15648,26 +15763,28 @@ function messHilfen() {
       mc.fillStyle = css;
       return mc.fillStyle;
     },
-    /// Text als 1-Bit-Bildmaske (0 = malen), Kasten in Kontexteinheiten relativ zur Grundlinie
+    /// Text als 1-Bit-Bildmaske (0 = malen), Kasten in Kontexteinheiten relativ zur Grundlinie. Gezeichnet wird
+    /// mit der Original-Schriftangabe unter einer Vergrößerung (gleiche optische Größe wie am Bildschirm).
     textBild(text, font, groessePt) {
       const { groesse } = leseSchrift(font);
       const fontPx = Math.max(24, Math.min(400, groessePt * TEXT_DPI / 72));
       const s = fontPx / groesse;
       const cv = document.createElement('canvas');
       const tc = cv.getContext('2d');
-      tc.font = skaliereSchrift(font, s);
+      tc.font = font;
       tc.textBaseline = 'alphabetic';
       const m = tc.measureText(text);
       const pad = 2;
-      const links = Math.ceil(m.actualBoundingBoxLeft || 0), rechts = Math.ceil(m.actualBoundingBoxRight || m.width);
-      const auf = Math.ceil(m.actualBoundingBoxAscent || fontPx * 0.8), ab = Math.ceil(m.actualBoundingBoxDescent || fontPx * 0.2);
+      const links = Math.ceil((m.actualBoundingBoxLeft || 0) * s), rechts = Math.ceil((m.actualBoundingBoxRight || m.width) * s);
+      const auf = Math.ceil((m.actualBoundingBoxAscent || groesse * 0.8) * s), ab = Math.ceil((m.actualBoundingBoxDescent || groesse * 0.2) * s);
       const b = Math.max(1, links + rechts + 2 * pad), h = Math.max(1, auf + ab + 2 * pad);
       cv.width = b;
       cv.height = h;
-      tc.font = skaliereSchrift(font, s);
+      tc.setTransform(s, 0, 0, s, pad + links, pad + auf);
+      tc.font = font;
       tc.textBaseline = 'alphabetic';
       tc.fillStyle = '#000';
-      tc.fillText(text, pad + links, pad + auf);
+      tc.fillText(text, 0, 0);
       const px = tc.getImageData(0, 0, b, h).data;
       const zeile = Math.ceil(b / 8);
       const daten = new Uint8Array(zeile * h).fill(0xff);
@@ -15682,6 +15799,10 @@ function messHilfen() {
       };
     },
   };
+}
+
+function helveticaStil(art) {
+  return (art === 'kursiv' || art === 'fettkursiv' ? 'italic ' : '') + (art === 'fett' || art === 'fettkursiv' ? 'bold ' : '');
 }
 
 /// PDF aller (oder der gewählten) Seiten. opt: { format, rand (mm), seitenzahl, seiten: [Index], papier, raster }
@@ -18034,6 +18155,7 @@ const { drehe } = __hole('js/kern/geometrie.js');
 const { zahl, winkelGrad, liesZahl } = __hole('js/kern/zahlformat.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
 const { sprache } = __hole('js/i18n.js');
+const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 
 const BOGEN = Math.PI / 180;
 const SCHRIFT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -18287,6 +18409,7 @@ function zahlEingabe(k, { sx, sy, wert, einheit, titel, bei }) {
     background: 'var(--akzent)', color: 'var(--akzent-schrift)', border: '0', borderRadius: 'var(--radius)',
   });
   form.append(feld, nach, ok);
+  schuetzeKnoepfe(form);        // Geisterklick des öffnenden Tipps schickt nichts ab
   for (const art of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
     form.addEventListener(art, (ev) => ev.stopPropagation(), { passive: true });
   }
@@ -19545,6 +19668,7 @@ const { zeichneBogen, zeichneKreis } = __hole('js/ansicht/zeichner-geo.js');
 const { laengeCm, winkelGrad, zahl, liesZahl } = __hole('js/kern/zahlformat.js');
 const { symbol } = __hole('js/oberflaeche/symbole.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
+const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 
 const ID = 'zirkel';
 const GRAD = 180 / Math.PI;
@@ -20126,6 +20250,7 @@ function oeffneEingabe(z, k) {
   const nein = knopf('button', 'schliessen', k.t('zirkel.abbrechen'));
   nein.addEventListener('click', schliesseEingabe);
   form.append(vor, feld, nach, ok, nein);
+  schuetzeKnoepfe(form);        // Geisterklick des öffnenden Tipps trifft weder OK noch Abbrechen
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const cm = liesZahl(feld.value);

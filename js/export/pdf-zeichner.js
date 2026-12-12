@@ -2,7 +2,7 @@
 // Zeichner der Tafel benutzen, und schreibt sie als Vektorbefehle in eine PDF-Seite (js/export/pdf.js).
 // Dieselben Zeichenfunktionen wie am Bildschirm (zeichneRaster, zeichneObjekte) zeichnen so direkt ins PDF.
 //
-//   const ctx = pdfKontext(pdf, seite, { basis, messen?, helvetica?, grundlinie?, textBild?, farbeAufloesen? });
+//   const ctx = pdfKontext(pdf, seite, { basis, messen?, helvetica?, versal?, grundlinie?, textBild?, farbeAufloesen? });
 //
 // basis = [a, b, c, d, e, f]: Abbildung der Kontext-Einheit (Pixel) auf PDF-Punkte der Seite (mit Spiegelung der
 // y-Achse, denn im PDF zeigt y nach oben). Alle Punkte werden schon beim Bauen des Pfads in Seitenkoordinaten
@@ -14,8 +14,9 @@
 // translate, rotate, scale, resetTransform, getTransform, lineWidth, lineCap, lineJoin, miterLimit, setLineDash,
 // lineDashOffset, strokeStyle/fillStyle als Farbe, globalAlpha, font, textAlign, textBaseline, fillText,
 // strokeText, measureText, drawImage (3, 5 oder 9 Argumente).
-// Text: Helvetica (Standardschrift, WinAnsi). Die Breite jedes Textstücks wird mit Tz auf die am Bildschirm gemessene
-// Breite gestreckt, damit Ausrichtung und Abstände wie am Bildschirm stehen. Zeichen außerhalb von WinAnsi
+// Text: Helvetica (Standardschrift, WinAnsi). Jedes Textstück wird mit Tz auf die Tintenbreite der Bildschirmschrift
+// gestreckt, an deren linker Tintenkante ausgerichtet und senkrecht auf ihre Versalhöhe gestreckt, damit Größe, Ausrichtung und Abstände wie am Bildschirm
+// stehen; gemessen wird bei der tatsächlichen Schriftgröße (optische Größen der Systemschrift). Zeichen außerhalb von WinAnsi
 // (griechische Buchstaben, Ω, ①, √ …) und Text in Formelschriften (KaTeX) zeichnet textBild() als 1-Bit-Bildmaske
 // in hoher Auflösung (600 dpi), die mit der
 // Füllfarbe malt – Vektorumrisse sind im Browser nicht zugänglich (keine Schnittstelle für Glyphenpfade), und eine
@@ -466,9 +467,22 @@ class Aufzeichner {
       const bs = this.messe(st.text).width;
       vor += st.text;
       if (st.ansi) {
-        const hb = this.opt.helvetica ? this.opt.helvetica(groesse, art, st.text) : bs;
-        const tz = hb > 0 ? Math.max(1, Math.min(1000, 100 * bs / hb)) : 100;
-        const m = mal(t0, [groesse, 0, 0, -groesse, xs, yb]);
+        // waagrecht (Tz) auf die Tinte der Bildschirmschrift strecken und an ihrer linken Kante ausrichten (sonst auf
+        // die Vorschubbreite), senkrecht auf ihre Versalhöhe
+        let tz = 100, xa = xs;
+        const ms = this.messe(st.text);
+        let h = this.opt.helvetica ? this.opt.helvetica(groesse, art, st.text, true) : null;
+        if (typeof h === 'number') h = { breite: h, links: 0, rechts: 0 };     // Messer ohne Tintenmaße
+        const ts = (ms.actualBoundingBoxLeft || 0) + (ms.actualBoundingBoxRight || 0);
+        const th = h ? h.links + h.rechts : 0;
+        if (h && ts > 0 && th > 0 && /\S/.test(st.text)) {
+          tz = Math.max(1, Math.min(1000, 100 * ts / th));
+          xa = xs - (ms.actualBoundingBoxLeft || 0) + h.links * tz / 100;
+        } else if (h && h.breite > 0) {
+          tz = Math.max(1, Math.min(1000, 100 * bs / h.breite));
+        }
+        const sy = this.opt.versal ? this.opt.versal(this.z.font, art) : 1;
+        const m = mal(t0, [groesse, 0, 0, -groesse * sy, xa, yb]);
         let s = `q ${farbe}`;
         if (strich) s += ` ${zahl(this.z.lineWidth * this.faktor())} w 1 j`;
         s += `\nBT /${schrift} 1 Tf ${zahl(tz)} Tz ${strich ? 1 : 0} Tr ${m.map(zahl).join(' ')} Tm ${kodiereWinAnsi(st.text)} Tj ET Q`;
@@ -659,43 +673,66 @@ async function bildDef(img, quelle, pressen) {
   return def;
 }
 
-/// Hilfen, die echte Schriftmaße aus einer Leinwand holen (Layout wie am Bildschirm)
+/// Hilfen, die echte Schriftmaße aus einer Leinwand holen (Layout wie am Bildschirm).
+/// Gemessen wird immer mit der tatsächlich verwendeten Schriftangabe (z. B. 3,5px in Weltkoordinaten): Die
+/// Systemschrift hat optische Größen und läuft bei kleinen Nenngrößen bis zu 18 % breiter als bei großen. Der
+/// Browser richtet sich dabei nach der Nenngröße, nicht nach der Transformation – also auch die Messung.
 function messHilfen() {
   const c = document.createElement('canvas');
   c.width = c.height = 8;
   const mc = c.getContext('2d');
-  const F = 100;
+  const F = 100;               // nur für Helvetica (ohne optische Größen)
   const grundCache = new Map();
+  const hoeheCache = new Map();
   return {
     messen(font, text) {
-      mc.font = skaliereSchrift(font, F);
+      mc.font = font;
       mc.textBaseline = 'alphabetic';
+      mc.textAlign = 'start';
       const m = mc.measureText(text);
       return {
-        width: m.width / F,
-        actualBoundingBoxAscent: (m.actualBoundingBoxAscent || 0) / F,
-        actualBoundingBoxDescent: (m.actualBoundingBoxDescent || 0) / F,
-        actualBoundingBoxLeft: (m.actualBoundingBoxLeft || 0) / F,
-        actualBoundingBoxRight: (m.actualBoundingBoxRight || m.width) / F,
-        fontBoundingBoxAscent: (m.fontBoundingBoxAscent || 0) / F,
-        fontBoundingBoxDescent: (m.fontBoundingBoxDescent || 0) / F,
+        width: m.width,
+        actualBoundingBoxAscent: m.actualBoundingBoxAscent || 0,
+        actualBoundingBoxDescent: m.actualBoundingBoxDescent || 0,
+        actualBoundingBoxLeft: m.actualBoundingBoxLeft || 0,
+        actualBoundingBoxRight: m.actualBoundingBoxRight || m.width,
+        fontBoundingBoxAscent: m.fontBoundingBoxAscent || 0,
+        fontBoundingBoxDescent: m.fontBoundingBoxDescent || 0,
       };
     },
-    helvetica(groesse, art, text) {
-      const stil = (art === 'kursiv' || art === 'fettkursiv' ? 'italic ' : '') + (art === 'fett' || art === 'fettkursiv' ? 'bold ' : '');
-      mc.font = `${stil}${groesse * F}px Helvetica, Arial, sans-serif`;
-      return mc.measureText(text).width / F;
+    /// Breite (Zahl) bzw. mit tinte = true { breite, links, rechts } der Helvetica bei der Größe groesse
+    helvetica(groesse, art, text, tinte = false) {
+      mc.font = `${helveticaStil(art)}${groesse * F}px Helvetica, Arial, sans-serif`;
+      mc.textBaseline = 'alphabetic';
+      mc.textAlign = 'start';
+      const m = mc.measureText(text);
+      if (!tinte) return m.width / F;
+      return { breite: m.width / F, links: (m.actualBoundingBoxLeft || 0) / F, rechts: (m.actualBoundingBoxRight || m.width) / F };
+    },
+    /// Verhältnis der Versalhöhe am Bildschirm zu der von Helvetica (für die senkrechte Streckung im PDF)
+    versal(font, art) {
+      const schluessel = font + '|' + art;
+      if (hoeheCache.has(schluessel)) return hoeheCache.get(schluessel);
+      mc.textBaseline = 'alphabetic';
+      mc.font = font;
+      const g = leseSchrift(font).groesse;
+      const schirm = mc.measureText('HEX').actualBoundingBoxAscent / g;
+      mc.font = `${helveticaStil(art)}${F}px Helvetica, Arial, sans-serif`;
+      const helv = mc.measureText('HEX').actualBoundingBoxAscent / F;
+      const v = schirm > 0 && helv > 0 ? Math.max(0.7, Math.min(1.4, schirm / helv)) : 1;
+      hoeheCache.set(schluessel, v);
+      return v;
     },
     grundlinie(font, baseline) {
       const schluessel = font + '|' + baseline;
       if (grundCache.has(schluessel)) return grundCache.get(schluessel);
-      mc.font = skaliereSchrift(font, F);
+      mc.font = font;
       mc.textBaseline = 'alphabetic';
       const a1 = mc.measureText('Hg').actualBoundingBoxAscent;
       mc.textBaseline = baseline;
       const a2 = mc.measureText('Hg').actualBoundingBoxAscent;
       mc.textBaseline = 'alphabetic';
-      const d = (a1 - a2) / F;
+      const d = a1 - a2;
       grundCache.set(schluessel, d);
       return d;
     },
@@ -704,26 +741,28 @@ function messHilfen() {
       mc.fillStyle = css;
       return mc.fillStyle;
     },
-    /// Text als 1-Bit-Bildmaske (0 = malen), Kasten in Kontexteinheiten relativ zur Grundlinie
+    /// Text als 1-Bit-Bildmaske (0 = malen), Kasten in Kontexteinheiten relativ zur Grundlinie. Gezeichnet wird
+    /// mit der Original-Schriftangabe unter einer Vergrößerung (gleiche optische Größe wie am Bildschirm).
     textBild(text, font, groessePt) {
       const { groesse } = leseSchrift(font);
       const fontPx = Math.max(24, Math.min(400, groessePt * TEXT_DPI / 72));
       const s = fontPx / groesse;
       const cv = document.createElement('canvas');
       const tc = cv.getContext('2d');
-      tc.font = skaliereSchrift(font, s);
+      tc.font = font;
       tc.textBaseline = 'alphabetic';
       const m = tc.measureText(text);
       const pad = 2;
-      const links = Math.ceil(m.actualBoundingBoxLeft || 0), rechts = Math.ceil(m.actualBoundingBoxRight || m.width);
-      const auf = Math.ceil(m.actualBoundingBoxAscent || fontPx * 0.8), ab = Math.ceil(m.actualBoundingBoxDescent || fontPx * 0.2);
+      const links = Math.ceil((m.actualBoundingBoxLeft || 0) * s), rechts = Math.ceil((m.actualBoundingBoxRight || m.width) * s);
+      const auf = Math.ceil((m.actualBoundingBoxAscent || groesse * 0.8) * s), ab = Math.ceil((m.actualBoundingBoxDescent || groesse * 0.2) * s);
       const b = Math.max(1, links + rechts + 2 * pad), h = Math.max(1, auf + ab + 2 * pad);
       cv.width = b;
       cv.height = h;
-      tc.font = skaliereSchrift(font, s);
+      tc.setTransform(s, 0, 0, s, pad + links, pad + auf);
+      tc.font = font;
       tc.textBaseline = 'alphabetic';
       tc.fillStyle = '#000';
-      tc.fillText(text, pad + links, pad + auf);
+      tc.fillText(text, 0, 0);
       const px = tc.getImageData(0, 0, b, h).data;
       const zeile = Math.ceil(b / 8);
       const daten = new Uint8Array(zeile * h).fill(0xff);
@@ -738,6 +777,10 @@ function messHilfen() {
       };
     },
   };
+}
+
+function helveticaStil(art) {
+  return (art === 'kursiv' || art === 'fettkursiv' ? 'italic ' : '') + (art === 'fett' || art === 'fettkursiv' ? 'bold ' : '');
 }
 
 /// PDF aller (oder der gewählten) Seiten. opt: { format, rand (mm), seitenzahl, seiten: [Index], papier, raster }

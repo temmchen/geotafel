@@ -384,3 +384,44 @@ test('Bildschirmfotos hell und dunkel: alles lesbar, nichts überlappt', async (
   }
   expect(fehler).toEqual([]);
 });
+
+test('echter Touch: der Tipp, der das Feld öffnet, löst danach nichts Ungewolltes aus', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'nur mit echtem Touch (iPhone)');
+  const fehler = sammleFehler(page);
+  const [cx, cy] = await bereit(page);
+  await lege(page, [{ id: 's', typ: 'strecke', von: [cx - 20, cy + 25], bis: [cx + 20, cy + 25], stil }]);
+  await werkzeug(page, 'text');
+  // Klicks nach dem Öffnen mitschreiben (was liegt unter dem Finger, bekommt es den nachgeschickten Klick?)
+  await page.evaluate(() => {
+    window.__klicks = [];
+    // am Fenster mitschreiben: sieht jeden Klick, bevor die Sperre des Feldes (am Dokument) ihn schluckt
+    window.addEventListener('click', (e) => window.__klicks.push(e.target.className || e.target.tagName), true);
+  });
+  // neuer Text
+  const [x, y] = await ort(page, cx - 20, cy);
+  await page.touchscreen.tap(x, y);
+  await expect(feld(page)).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(feld(page)).toBeFocused();
+  expect(await feld(page).inputValue()).toBe('');
+  await page.keyboard.type('Hallo');
+  // Beschriftung der Strecke: Tipp schließt erst das Feld (ein Objekt), der nächste öffnet die Beschriftung
+  const [sx, sy] = await ort(page, cx, cy + 25);
+  await page.touchscreen.tap(sx, sy);
+  await expect(feld(page)).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await page.touchscreen.tap(sx, sy);
+  await expect(feld(page)).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(feld(page)).toBeFocused();
+  expect(await feld(page).inputValue()).toBe('');
+  await page.keyboard.type('a');
+  await page.keyboard.press('Escape');
+  const o = await objekte(page);
+  expect(o.map((v) => v.typ)).toEqual(['strecke', 'text']);
+  expect(o[1].text).toBe('Hallo');
+  expect(o[0].beschriftung.text).toBe('a');
+  // nachgeschickte Klicks treffen höchstens das Feld selbst, nie einen Knopf oder die Tafel
+  expect((await page.evaluate(() => window.__klicks)).filter((k) => k !== 'gt-texteingabe')).toEqual([]);
+  expect(fehler).toEqual([]);
+});

@@ -415,3 +415,41 @@ for (const [thema, suche] of [['hell', '?lang=de&thema=hell&tafel=weiss'], ['dun
     expect(fehler).toEqual([]);
   });
 }
+
+// MARK: Geisterklick nach echtem Touch
+
+test('Geodreieck: echter Tipp auf die Plakette – der nachgeschickte Klick übernimmt nichts, ein echter Tipp auf OK wirkt', async ({ page }, info) => {
+  test.skip(!['iphone', 'display4k'].includes(info.project.name), 'nur Touch-Projekte iphone und display4k');
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await einblenden(page, 'geodreieck');
+  await setze(page, 'geodreieck', { winkel: 20 });
+  const feld = page.locator('form[role="dialog"] input');
+  const breite = await page.evaluate(() => window.innerWidth);
+  // Plakette links, in der Mitte und rechts: das Feld liegt je nach Rand anders unter dem Finger
+  for (const ziel of [0.15, 0.5, 0.88]) {
+    let l = await lage(page, 'geodreieck');
+    await setze(page, 'geodreieck', { x: l.z.x + (breite * ziel - l.zellen.plakette.x) / l.px });
+    l = await lage(page, 'geodreieck');
+    const p = l.zellen.plakette;
+    await page.touchscreen.tap(p.x, p.y);
+    await expect(feld).toBeVisible();
+    await page.waitForTimeout(450);           // der Geisterklick kommt kurz nach dem Tipp
+    await expect(feld, `Feld bei x = ${Math.round(p.x)} geschlossen`).toBeVisible();
+    expect((await lage(page, 'geodreieck')).z.winkel).toBe(20);
+    await feld.press('Escape');
+    await expect(feld).toHaveCount(0);
+  }
+  // ein echter Tipp auf OK übernimmt den Wert
+  const l = await lage(page, 'geodreieck');
+  await page.touchscreen.tap(l.zellen.plakette.x, l.zellen.plakette.y);
+  await expect(feld).toBeVisible();
+  await page.waitForTimeout(450);
+  await feld.fill('33');
+  const ok = await page.locator('form[role="dialog"] button[type="submit"]').boundingBox();
+  await page.touchscreen.tap(ok.x + ok.width / 2, ok.y + ok.height / 2);
+  await expect(feld).toHaveCount(0);
+  expect((await lage(page, 'geodreieck')).z.winkel).toBe(33);
+  expect(await objekte(page)).toHaveLength(0);
+  expect(fehler).toEqual([]);
+});

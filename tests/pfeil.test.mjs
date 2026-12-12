@@ -88,5 +88,5 @@ run('Zählpfeile: Nummern und Beschriftung', () => {
   check(naechsterZaehlIndex([u1, i1], 'strom') === 2, 'Strom zählt getrennt');
   check(gleich(ankerPunkt(u1), [0, 10]), 'Anker in der Mitte des Pfeils');
   const ort = beschriftungsOrt(u1);
-  check(ort[0] > 0 && nahe(ort[1], 10), 'senkrechter Spannungspfeil: Beschriftung rechts daneben');
+  check(ort[0] < -1.5 && nahe(ort[1], 10), 'senkrechter Spannungspfeil: Beschriftung links daneben, nicht auf dem Pfeil');
 });

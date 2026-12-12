@@ -436,3 +436,39 @@ test('Stick: Formel gesetzt, gezeichnet und exportierbar über file://', async (
   expect(fremd).toEqual([]);
   expect(fehler).toEqual([]);
 });
+
+// MARK: Geisterklick nach echtem Touch
+
+test('Formel: echter Tipp öffnet das Fenster, der nachgeschickte Klick fügt keinen Baustein ein', async ({ page }, info) => {
+  test.skip(!['iphone', 'display4k'].includes(info.project.name), 'nur Touch-Projekte iphone und display4k');
+  const fehler = sammleFehler(page);
+  await netzSperren(page);
+  await oeffne(page, '?lang=de');
+  await setzeWerkzeug(page, 'formel');
+  const r = await page.evaluate(() => { const b = document.getElementById('flaeche').getBoundingClientRect(); return { x: b.left, y: b.top, b: b.width, h: b.height }; });
+  // 15 Stellen (5 × 3) im freien Teil der Tafel, auch dort, wo das Fenster aufgeht
+  const stellen = [];
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 5; i++) stellen.push([r.x + r.b * (0.1 + 0.2 * i), r.y + 110 + (r.h - 360) * (j / 2)]);
+  }
+  const befunde = [];
+  for (const [x, y] of stellen) {
+    await page.touchscreen.tap(x, y);
+    await expect(fenster(page)).toBeVisible();
+    await page.waitForTimeout(450);        // der Geisterklick kommt kurz nach dem Tipp
+    const wert = await feld(page).inputValue();
+    if (wert !== '') befunde.push(`${Math.round(x)}|${Math.round(y)}: ${wert}`);
+    await feld(page).press('Escape');
+    await expect(fenster(page)).toBeHidden();
+  }
+  expect(befunde).toEqual([]);
+  expect((await objekte(page)).length).toBe(0);
+  // ein echter Tipp auf einen Knopf wirkt weiterhin (auch gleich nach dem Öffnen)
+  await page.touchscreen.tap(stellen[0][0], stellen[0][1]);
+  await expect(fenster(page)).toBeVisible();
+  await page.waitForTimeout(450);
+  const k = await baustein(page, 'Bruch').boundingBox();
+  await page.touchscreen.tap(k.x + k.width / 2, k.y + k.height / 2);
+  await expect(feld(page)).toHaveValue('\\frac{}{}');
+  expect(fehler).toEqual([]);
+});

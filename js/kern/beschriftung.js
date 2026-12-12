@@ -2,7 +2,8 @@
 //   Feld am Objekt: beschriftung { text, lage?: [dx, dy] (mm relativ zum Ankerpunkt), groesse? (mm), farbe? }
 //   ankerPunkt(o)        → [x, y] Bezugspunkt am Objekt (Punkt: der Punkt; Strecke: Mitte; Winkel: auf der
 //                          Winkelhalbierenden; Kreis: Rand oben rechts …); null = Typ wird nicht beschriftet
-//   standardLage(o)      → [dx, dy] Lage einer neuen Beschriftung (neben dem Objekt, nicht darauf)
+//   standardLage(o)      → [dx, dy] Lage einer neuen Beschriftung (neben dem Objekt, nicht darauf; Linien:
+//                          um halbe Kastenausdehnung + Rand senkrecht versetzt, oben bzw. links)
 //   beschriftungsOrt(o)  → [x, y] Mitte der Beschriftung; beschriftungsKasten(o) → { x, y, b, h } (Mitte, Größe)
 //   beschriftungBei(objekte, x, y, tol) → oberstes Objekt, dessen Beschriftung den Punkt trifft (oder null)
 //   registriereAnker(typ, { anker(o), lage?(o) }) für spätere Typen (Vektor, Zeiger, Kurve)
@@ -174,14 +175,31 @@ export function registriereAnker(typ, def) {
 
 const mitte = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
-/// Lage neben einer Strecke a–b: senkrecht zur Richtung, auf der oberen Seite (bei senkrechten Strecken rechts)
-export function lageNebenStrecke(a, b, abstand = ABSTAND) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
-  if (l < 1e-9) return [abstand * 0.7, -abstand * 0.7];
-  let nx = -dy / l, ny = dx / l;
-  if (ny > 1e-6 || (Math.abs(ny) <= 1e-6 && nx < 0)) { nx = -nx; ny = -ny; }
-  return [nx * abstand, ny * abstand];
+const RAND = 1.5;                          // mm Luft zwischen Linie und Textkasten
+
+/// Breite und Höhe (mm) der Beschriftung eines Objekts (ohne Text: 0 × Zeilenhöhe)
+export function beschriftungsMasse(o, opt = {}) {
+  const b = (o && o.beschriftung) || {};
+  const g = b.groesse || BESCHRIFTUNG_GROESSE;
+  return { b: b.text ? formelBreite(zerlegeFormel(b.text, opt), g) : 0, h: g * 1.25 };
 }
+
+/// Lage (Mitte des Textkastens) neben einer Linie a–b: senkrecht zur Richtung so weit versetzt, dass der Kasten
+/// (breite × hoehe) die Linie nicht berührt – auf der oberen Seite, bei senkrechten Linien links.
+export function lageNebenStrecke(a, b, breite = 0, hoehe = BESCHRIFTUNG_GROESSE * 1.25, rand = RAND) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+  let nx = 0, ny = -1;
+  if (l >= 1e-9) {
+    nx = -dy / l; ny = dx / l;
+    if (ny > 1e-6 || (Math.abs(ny) <= 1e-6 && nx > 0)) { nx = -nx; ny = -ny; }
+  }
+  // halbe Ausdehnung des Kastens in Richtung der Normalen
+  const d = Math.abs(nx) * breite / 2 + Math.abs(ny) * hoehe / 2 + rand;
+  return [nx * d, ny * d];
+}
+
+/// Lage neben der Linie a–b für die Beschriftung von o
+const nebenLinie = (o, a, b) => { const m = beschriftungsMasse(o); return lageNebenStrecke(a, b, m.b, m.h); };
 
 /// gezeigter Winkelbogen (wie winkelBogen in typen-geo.js): { start, ende } im Bogenmaß
 function winkelBogen(o) {
@@ -201,10 +219,12 @@ registriereAnker('punkt', {
   lage: () => [3, -3],
 });
 
-registriereAnker('strecke', {
-  anker: (o) => mitte(o.von, o.bis),
-  lage: (o) => lageNebenStrecke(o.von, o.bis),
-});
+for (const typ of ['strecke', 'gerade', 'halbgerade']) {
+  registriereAnker(typ, {
+    anker: (o) => mitte(o.von, o.bis),
+    lage: (o) => nebenLinie(o, o.von, o.bis),
+  });
+}
 
 registriereAnker('winkel', {
   anker: (o) => punktBeiWinkel(o.scheitel, o.radius || WINKEL_RADIUS, winkelMitte(o)),
@@ -260,7 +280,8 @@ registriereAnker('rechteck', {
     const w = o.drehung || 0, mx = o.x + o.b / 2, my = o.y + o.h / 2, dy = -o.h / 2;
     return [mx + dy * Math.sin(w), my + dy * Math.cos(w)];
   },
-  lage: (o) => { const w = o.drehung || 0; return [-ABSTAND * Math.sin(w), -ABSTAND * Math.cos(w)]; },
+  // über der oberen Seite (deren Richtung: von links oben nach rechts oben, gedreht)
+  lage: (o) => { const w = o.drehung || 0; return nebenLinie(o, [0, 0], [Math.cos(w), -Math.sin(w)]); },
 });
 
 /// Ankerpunkt der Beschriftung; null, wenn der Typ keine Beschriftung trägt (Freihand, Text, Maß, Stempel …)

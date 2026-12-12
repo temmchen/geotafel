@@ -29,6 +29,7 @@ import { drehe } from '../kern/geometrie.js';
 import { zahl, winkelGrad, liesZahl } from '../kern/zahlformat.js';
 import { meldung } from '../oberflaeche/meldung.js';
 import { sprache } from '../i18n.js';
+import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 
 const BOGEN = Math.PI / 180;
 const SCHRIFT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -282,6 +283,7 @@ export function zahlEingabe(k, { sx, sy, wert, einheit, titel, bei }) {
     background: 'var(--akzent)', color: 'var(--akzent-schrift)', border: '0', borderRadius: 'var(--radius)',
   });
   form.append(feld, nach, ok);
+  schuetzeKnoepfe(form);        // Geisterklick des öffnenden Tipps schickt nichts ab
   for (const art of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
     form.addEventListener(art, (ev) => ev.stopPropagation(), { passive: true });
   }

@@ -1,6 +1,6 @@
 // export.spec.js – Bilder (Datei, Ziehen, Zwischenablage, Zuschneiden, Drehen, Sperren), Export als PNG und PDF,
-// Druckansicht, .geotafel mit Bildern hin und zurück, Bildvergleich Export ↔ Bildschirm (Abnahme F16).
-// Solange app.js die Module noch nicht selbst verdrahtet, holt verdrahte() das nach (einrichten ist mehrfach sicher).
+// Druckansicht, .geotafel mit Bildern hin und zurück, Bildvergleich Export ↔ Bildschirm (Abnahme F16), dazu der
+// örtliche Vergleich PDF ↔ PNG je Objekt (Größe und Lage der Tinte, auch kleiner Beschriftungen).
 import { test, expect } from '@playwright/test';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -8,21 +8,11 @@ import { inflateSync } from 'node:zlib';
 import { oeffne, ort, ziehe, sammleFehler, objekte } from './hilfen.js';
 import { pruefePdf } from '../../js/export/pdf.js';
 
-/// Export-Fenster und Bildwerkzeug verdrahten, Stylesheets nachladen
+/// Kern der Tafel und einen Modul-Lader für die Szenarien bereitstellen
 async function verdrahte(page) {
   await page.evaluate(async () => {
     const imp = (p) => import(new URL(p, document.baseURI).href);
-    const { k } = await imp('js/app.js');
-    for (const css of ['css/export.css', 'css/druck.css']) {
-      if (document.querySelector(`link[href="${css}"]`)) continue;
-      const l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = css;
-      document.head.append(l);
-      await new Promise((r) => { l.onload = r; l.onerror = r; });
-    }
-    (await imp('js/panels/export.js')).einrichten(k);
-    window.__k = k;
+    window.__k = (await imp('js/app.js')).k;
     window.__imp = imp;
   });
 }
@@ -422,12 +412,135 @@ async function vergleiche(page, a, b) {
   }, { a, b });
 }
 
-test('Abnahme: Export sieht aus wie am Bildschirm (PNG ↔ Bildschirmfoto, PDF ↔ PNG)', async ({ page }, info) => {
+/// Abnahme-Seite: jede Objektart in einer eigenen Zelle (ZELLE_B × ZELLE_H mm), damit sich die Tinte je Objekt
+/// vergleichen lässt. Liefert die Zellen [{ name, x, y }] in Weltkoordinaten (linke obere Ecke).
+const ZELLE_B = 46, ZELLE_H = 34, SPALTEN = 6;
+async function zellenSeite(page) {
+  const datei = await bildDatei(page, { b: 300, h: 200 });
+  return page.evaluate(async ({ b64, ZB, ZH, SP }) => {
+    const k = window.__k;
+    const bm = await window.__imp('js/speicher/bilder.js');
+    const quelle = await bm.legeAb('data:image/png;base64,' + b64);
+    await bm.lade(quelle);
+    const s = (farbe, staerke = 0.5, extra = {}) => ({ farbe, staerke, art: 'voll', ...extra });
+    const sp = (anfang, ende) => ({ anfang, ende });
+    const seite = k.seite();
+    k.fuehreAus({ art: 'seite_aendern', id: seite.id, felder: { papier: 'leer', tafel: 'weiss' } });
+    const vorlagen = [
+      ['strich', (x, y) => [{ typ: 'strich', punkte: [x, y + 12, x + 10, y + 4, x + 20, y + 18, x + 32, y + 8], druck: [0.3, 0.9, 0.5, 0.7], stil: s('tinte', 0.8) }]],
+      ['marker', (x, y) => [{ typ: 'strich', punkte: [x, y + 12, x + 32, y + 12], marker: true, stil: s('gelb', 5) }]],
+      ['text', (x, y) => [{ typ: 'text', x, y: y + 6, text: 'Text Äöü 5 € (x)', groesse: 5, stil: s('tinte') }]],
+      ['text-klein', (x, y) => [{ typ: 'text', x, y: y + 6, text: 'klein 3 mm, fett', groesse: 3, fett: true, stil: s('blau') }]],
+      ['text-griechisch', (x, y) => [{ typ: 'text', x, y: y + 6, text: 'Ω = 4,7 kΩ; α + β', groesse: 4, stil: s('tinte') }]],
+      ['text-gedreht', (x, y) => [{ typ: 'text', x: x + 4, y: y + 22, text: 'gedreht', groesse: 5, drehung: 0.5, kursiv: true, stil: s('violett') }]],
+      ['formel', (x, y) => [{ typ: 'formel', x, y: y + 4, latex: '\\frac{a}{b}=\\sqrt{x^2+1}', groesse: 6, stil: { farbe: 'tinte' } }]],
+      ['punkte', (x, y) => [
+        { typ: 'punkt', x: x + 6, y: y + 18, name: 'A', form: 'punkt', stil: s('rot') },
+        { typ: 'punkt', x: x + 24, y: y + 18, name: 'B', form: 'kreuz', stil: s('blau') }]],
+      ['strecke-beschriftet', (x, y) => [{ typ: 'strecke', von: [x, y + 18], bis: [x + 34, y + 18], stil: s('tinte'), beschriftung: { text: 'a = 5,0 cm', lage: [0, -4] } }]],
+      ['winkel', (x, y) => [
+        { typ: 'strecke', von: [x + 4, y + 28], bis: [x + 36, y + 28], stil: s('tinte') },
+        { typ: 'winkel', scheitel: [x + 4, y + 28], a: [x + 36, y + 28], b: [x + 20, y + 4], name: 'α', stil: s('rot') }]],
+      ['mass', (x, y) => [{ typ: 'mass', art: 'laenge', punkte: [x, y + 24, x + 30, y + 24], versatz: 6, einheit: 'cm', stellen: 1, stil: s('tinte', 0.25) }]],
+      ['pfeil-einfach', (x, y) => [{ typ: 'pfeil', art: 'einfach', von: [x, y + 20], bis: [x + 32, y + 8], spitzen: sp('keine', 'pfeil'), stil: s('tinte') }]],
+      ['pfeil-doppel', (x, y) => [{ typ: 'pfeil', art: 'doppel', von: [x, y + 16], bis: [x + 32, y + 16], spitzen: sp('pfeil', 'pfeil'), stil: s('blau') }]],
+      ['pfeil-mass', (x, y) => [{ typ: 'pfeil', art: 'mass', von: [x, y + 20], bis: [x + 32, y + 20], spitzen: sp('pfeil', 'pfeil'), stil: s('tinte'), beschriftung: { text: 'X_L = 4,7 kΩ', lage: [0, -3.5] } }]],
+      ['pfeil-gebogen', (x, y) => [{ typ: 'pfeil', art: 'gebogen', von: [x, y + 22], bis: [x + 32, y + 22], mitte: [x + 16, y + 8], spitzen: sp('keine', 'pfeil'), stil: s('gruen') }]],
+      ['pfeil-spannung', (x, y) => [{ typ: 'pfeil', art: 'spannung', von: [x + 12, y + 4], bis: [x + 12, y + 28], spitzen: sp('keine', 'pfeil'), stil: s('blau'), beschriftung: { text: 'U_1', lage: [5, 0] } }]],
+      ['pfeil-strom', (x, y) => [
+        { typ: 'strecke', von: [x, y + 20], bis: [x + 34, y + 20], stil: s('tinte') },
+        { typ: 'pfeil', art: 'strom', von: [x + 12, y + 20], bis: [x + 20, y + 20], spitzen: sp('keine', 'pfeil'), stil: s('rot'), beschriftung: { text: 'I_1', lage: [0, -5] } }]],
+      ['pfeil-callout', (x, y) => [{ typ: 'pfeil', art: 'callout', von: [x + 14, y + 8], bis: [x + 34, y + 28], spitzen: sp('keine', 'pfeil'), text: 'Hinweis\nzweizeilig', groesse: 3.5, stil: s('orange') }]],
+      ['stempel-1', (x, y) => ['haken', 'kreuz', 'frage'].map((a, i) => ({ typ: 'stempel', art: a, x: x + 6 + i * 11, y: y + 16, groesse: 8, stil: s('rot') }))],
+      ['stempel-2', (x, y) => [
+        { typ: 'stempel', art: 'ausruf', x: x + 6, y: y + 16, groesse: 8, stil: s('rot') },
+        { typ: 'stempel', art: 'nummer', nummer: 7, x: x + 17, y: y + 16, groesse: 8, stil: s('blau') },
+        { typ: 'stempel', art: 'rechterwinkel', x: x + 26, y: y + 24, groesse: 6, drehung: 0.3, stil: s('tinte') }]],
+      ['gruppe', (x, y) => [{ typ: 'gruppe', stil: s('tinte', 0.5, { deckkraft: 0.8 }), objekte: [
+        { id: 'g1', typ: 'kreis', mitte: [x + 10, y + 16], r: 8, stil: s('violett') },
+        { id: 'g2', typ: 'strecke', von: [x + 18, y + 16], bis: [x + 34, y + 8], stil: s('tinte') },
+        { id: 'g3', typ: 'text', x: x + 20, y: y + 18, text: 'Gruppe', groesse: 4, stil: s('tinte') }] }]],
+      ['schraffur-linien', (x, y) => [{ typ: 'polygon', punkte: [x, y + 4, x + 30, y + 4, x + 22, y + 28], geschlossen: true, stil: s('gruen', 0.5, { schraffur: 'linien' }) }]],
+      ['schraffur-kreuz', (x, y) => [{ typ: 'kreis', mitte: [x + 16, y + 16], r: 12, stil: s('orange', 0.5, { schraffur: 'kreuz' }) }]],
+      ['schraffur-punkte', (x, y) => [{ typ: 'rechteck', x, y: y + 6, b: 30, h: 18, drehung: 0.2, stil: s('blau', 0.5, { schraffur: 'punkte', fuellung: 'blau' }) }]],
+      ['flaechen', (x, y) => [
+        { typ: 'polygon', punkte: [x, y + 4, x + 16, y + 4, x + 8, y + 26], geschlossen: true, stil: s('gruen', 0.5, { fuellung: 'gruen' }) },
+        { typ: 'ellipse', mitte: [x + 26, y + 16], rx: 8, ry: 5, drehung: 0.4, stil: s('rosa') }]],
+      ['linienarten', (x, y) => [
+        { typ: 'strecke', von: [x, y + 6], bis: [x + 34, y + 6], stil: s('tinte', 0.5, { art: 'strich' }) },
+        { typ: 'strecke', von: [x, y + 14], bis: [x + 34, y + 14], stil: s('tinte', 0.5, { art: 'punkt' }) },
+        { typ: 'strecke', von: [x, y + 22], bis: [x + 34, y + 22], stil: s('tinte', 0.5, { art: 'strichpunkt' }) },
+        { typ: 'bogen', mitte: [x + 17, y + 30], r: 6, start: 0, ende: 3, stil: s('tuerkis') }]],
+      ['bild', (x, y) => [{ typ: 'bild', x: x + 2, y: y + 4, b: 30, h: 20, drehung: 0.2, zuschnitt: [0.1, 0, 1, 0.9], quelle, stil: s('tinte', 0.01) }]],
+    ];
+    const zellen = [];
+    const ops = [];
+    let n = 0;
+    vorlagen.forEach(([name, fn], i) => {
+      const x = (i % SP) * ZB + 4, y = Math.floor(i / SP) * ZH + 2;
+      zellen.push({ name, x: x - 4, y: y - 2 });
+      for (const o of fn(x, y)) ops.push({ art: 'hinzufuegen', seite: seite.id, objekt: { id: 'z' + (n++), ...o } });
+    });
+    k.fuehreAus({ art: 'gruppe', ops });
+    k.setzeAuswahl([]);
+    k.ansicht.einpassen();
+    return zellen;
+  }, { b64: datei.buffer.toString('base64'), ZB: ZELLE_B, ZH: ZELLE_H, SP: SPALTEN });
+}
+
+/// Begrenzungsrahmen der Tinte je Zelle in zwei gleich großen Bildern (data:-URLs) vergleichen.
+/// px: Bildpunkte je mm; ursprung: Weltpunkt der linken oberen Bildecke.
+async function zellenVergleich(page, a, b, zellen, px, ursprung) {
+  return page.evaluate(async ({ a, b, zellen, px, ursprung, ZB, ZH }) => {
+    const lade = (u) => new Promise((r, f) => { const i = new Image(); i.onload = () => r(i); i.onerror = f; i.src = u; });
+    const [ia, ib] = await Promise.all([lade(a), lade(b)]);
+    const B = ia.naturalWidth, H = ia.naturalHeight;
+    const pixel = (img) => {
+      const c = document.createElement('canvas');
+      c.width = B; c.height = H;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, B, H);
+      x.drawImage(img, 0, 0, B, H);
+      return x.getImageData(0, 0, B, H).data;
+    };
+    const rahmen = (d, x0, y0, x1, y1) => {
+      let r = null;
+      for (let y = Math.max(0, y0); y < Math.min(H, y1); y++) {
+        for (let x = Math.max(0, x0); x < Math.min(B, x1); x++) {
+          const i = (y * B + x) * 4;
+          if (255 - Math.min(d[i], d[i + 1], d[i + 2]) < 90) continue;
+          if (!r) r = [x, y, x, y];
+          else { r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x); r[3] = Math.max(r[3], y); }
+        }
+      }
+      return r;
+    };
+    const pa = pixel(ia), pb = pixel(ib);
+    return zellen.map((z) => {
+      const x0 = Math.round((z.x - ursprung[0]) * px), y0 = Math.round((z.y - ursprung[1]) * px);
+      const x1 = Math.round(x0 + ZB * px), y1 = Math.round(y0 + ZH * px);
+      const ra = rahmen(pa, x0, y0, x1, y1), rb = rahmen(pb, x0, y0, x1, y1);
+      if (!ra || !rb) return { name: z.name, fehlt: !ra ? 'png' : 'pdf' };
+      const ba = ra[2] - ra[0] + 1, ha = ra[3] - ra[1] + 1, bb = rb[2] - rb[0] + 1, hb = rb[3] - rb[1] + 1;
+      return {
+        name: z.name,
+        groesse: Math.max(Math.abs(bb - ba) / ba, Math.abs(hb - ha) / ha) * 100,          // %
+        groessePx: Math.max(Math.abs(bb - ba), Math.abs(hb - ha)),
+        png: ra, pdf: rb,
+        dx: (rb[0] + rb[2] - ra[0] - ra[2]) / 2 / px, dy: (rb[1] + rb[3] - ra[1] - ra[3]) / 2 / px,   // mm
+        lage: Math.hypot((rb[0] + rb[2] - ra[0] - ra[2]) / 2, (rb[1] + rb[3] - ra[1] - ra[3]) / 2) / px,   // mm
+      };
+    });
+  }, { a, b, zellen, px, ursprung, ZB: ZELLE_B, ZH: ZELLE_H });
+}
+
+test('Abnahme: Export sieht aus wie am Bildschirm (PNG ↔ Bildschirmfoto, PDF ↔ PNG je Objekt)', async ({ page }, info) => {
   test.skip(!['mac', 'display4k'].includes(info.project.name), 'Bildvergleich auf mac und display4k');
   const fehler = sammleFehler(page);
   await start(page);
-  await alleObjekte(page);
-  await page.evaluate(() => window.__k.setzeAuswahl([]));
+  const zellen = await zellenSeite(page);
+  await page.waitForTimeout(300);
   // 1. PNG der Ansicht (Faktor = Gerätepixel) gegen ein Bildschirmfoto der Tafel ohne Leisten und aktive Ebene
   const dpr = await page.evaluate(() => window.devicePixelRatio || 1);
   const png = await page.evaluate(async (f) => {
@@ -447,7 +560,7 @@ test('Abnahme: Export sieht aus wie am Bildschirm (PNG ↔ Bildschirmfoto, PDF �
   expect(v1.mittel).toBeLessThan(1.5);
   expect(v1.stark).toBeLessThan(0.5);
 
-  // 2. PDF (passend, ohne Rand und Seitenzahl) gerendert gegen den PNG-Export derselben Seite
+  // 2. PDF (passend, ohne Rand und Seitenzahl) gerendert gegen den PNG-Export derselben Seite (12 Bildpunkte je mm)
   const r = await page.evaluate(async () => {
     const z = await window.__imp('js/export/pdf-zeichner.js');
     const p = await window.__imp('js/export/png.js');
@@ -455,9 +568,11 @@ test('Abnahme: Export sieht aus wie am Bildschirm (PNG ↔ Bildschirmfoto, PDF �
     const pdf = await z.pdfErzeugen(k, { format: 'passend', rand: 0, seitenzahl: false });
     let s = '';
     for (const x of pdf.bytes) s += String.fromCharCode(x);
-    const bild = await p.pngErzeugen(k, { art: 'seite', faktor: 2 });
+    const bs = p.bereichSeite(k, k.seite());
+    const faktor = 12 / bs.massstab;
+    const bild = await p.pngErzeugen(k, { art: 'seite', faktor });
     const url = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(bild.blob); });
-    return { pdf: btoa(s), png: url, b: bild.breite, gerastert: pdf.gerastert };
+    return { pdf: btoa(s), png: url, b: bild.breite, h: bild.hoehe, gerastert: pdf.gerastert, ursprung: [bs.bereich[0], bs.bereich[1]], px: bild.breite / (bs.bereich[2] - bs.bereich[0]) };
   });
   expect(r.gerastert).toEqual([]);
   const pdfDatei = info.outputPath('seite.pdf');
@@ -467,14 +582,35 @@ test('Abnahme: Export sieht aus wie am Bildschirm (PNG ↔ Bildschirmfoto, PDF �
   mkdirSync(ordner, { recursive: true });
   let gerendert = null;
   try {
-    execFileSync('/usr/bin/qlmanage', ['-t', '-s', String(r.b), '-o', ordner, pdfDatei], { stdio: 'ignore', timeout: 30000 });
+    execFileSync('/usr/bin/qlmanage', ['-t', '-s', String(Math.max(r.b, r.h)), '-o', ordner, pdfDatei], { stdio: 'ignore', timeout: 30000 });
     const datei = `${ordner}/seite.pdf.png`;
     if (existsSync(datei)) gerendert = 'data:image/png;base64,' + readFileSync(datei).toString('base64');
   } catch (e) { gerendert = null; }
   test.skip(!gerendert, 'qlmanage nicht verfügbar');
   const v2 = await vergleiche(page, r.png, gerendert);
   console.log(`[Abnahme ${info.project.name}] PDF (qlmanage) ↔ PNG-Export: mittlere Abweichung ${v2.mittel}/255, Pixel > 64: ${v2.stark} % (${v2.b}×${v2.h} ↔ ${v2.b2}×${v2.h2})`);
+  expect(Math.abs(v2.b2 - v2.b)).toBeLessThanOrEqual(1);     // Rundung beim Rastern
+  expect(Math.abs(v2.h2 - v2.h)).toBeLessThanOrEqual(1);
   expect(v2.mittel).toBeLessThan(10);
-  expect(v2.stark).toBeLessThan(5);
+
+  // 3. örtlich: Tinte je Zelle. Der Rasterer verschiebt das ganze Blatt um Bruchteile eines Millimeters (gleich für
+  //    alle Zellen) – diese Verschiebung (Median) wird abgezogen und begrenzt. Danach je Objekt: Breite und Höhe des
+  //    Tintenrahmens < 2 % (zuzüglich 0,15 mm Kantenglättung beider Rasterer), Lage der Mitte < 0,3 mm.
+  const ergebnis = await zellenVergleich(page, r.png, gerendert, zellen, r.px, r.ursprung);
+  const median = (l) => { const a = l.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+  const da = ergebnis.filter((e) => !e.fehlt);
+  const vx = median(da.map((e) => e.dx)), vy = median(da.map((e) => e.dy));
+  const KANTE = 0.15 * r.px;
+  for (const e of da) {
+    e.lage = Math.hypot(e.dx - vx, e.dy - vy);
+    const [ba, ha, bb, hb] = [e.png[2] - e.png[0] + 1, e.png[3] - e.png[1] + 1, e.pdf[2] - e.pdf[0] + 1, e.pdf[3] - e.pdf[1] + 1];
+    e.zuGross = Math.abs(bb - ba) > 0.02 * ba + KANTE || Math.abs(hb - ha) > 0.02 * ha + KANTE;
+  }
+  const zeile = (e) => e.fehlt ? `${e.name}: fehlt im ${e.fehlt}` : `${e.name}: Größe ${e.groesse.toFixed(1)} % (${e.groessePx} px), Lage ${e.lage.toFixed(2)} mm (roh ${e.dx.toFixed(2)} | ${e.dy.toFixed(2)}) [${e.png}] ↔ [${e.pdf}]`;
+  writeFileSync(info.outputPath('zellen.txt'), `Blattverschiebung ${vx.toFixed(2)} | ${vy.toFixed(2)} mm, ${r.px.toFixed(1)} px/mm\n` + ergebnis.map(zeile).join('\n') + '\n');
+  const gross = Math.max(...da.map((e) => e.groesse)), lage = Math.max(...da.map((e) => e.lage));
+  console.log(`[Abnahme ${info.project.name}] PDF ↔ PNG je Objekt (${ergebnis.length} Zellen): Größe max ${gross.toFixed(1)} %, Lage max ${lage.toFixed(2)} mm (Blattverschiebung ${vx.toFixed(2)} | ${vy.toFixed(2)} mm)`);
+  expect(Math.hypot(vx, vy)).toBeLessThan(0.6);
+  expect(ergebnis.filter((e) => e.fehlt || e.zuGross || e.lage >= 0.3).map(zeile)).toEqual([]);
   expect(fehler).toEqual([]);
 });

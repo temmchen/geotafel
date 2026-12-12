@@ -22,6 +22,7 @@ export const TEXT_STIL = { farbe: 'tinte', groesse: TEXT_GROESSE, fett: false, k
 const TIPP_PX = 8;
 const TREFFER_PX = 8;
 const TREFFER_FINGER_PX = 14;
+const NACHKLICK_MS = 700;      // so lange nach dem Öffnen gilt ein Klick als von Touch nachgeschickt
 const MIN_SCHRIFT_PX = 16;      // kleiner zoomt iOS beim Fokussieren die Seite: Feld größer setzen und skalieren
 
 const P = (d) => `<path d="${d}"/>`;
@@ -160,6 +161,18 @@ export function oeffneEingabe(k, s) {
     sitzung.weg.push(() => { vv.removeEventListener('resize', fn); vv.removeEventListener('scroll', fn); });
   }
   sitzung.weg.push(k.an('kamera', () => stelle(k)));
+  // Touch schickt nach dem Loslassen noch mousedown/click an dieselbe Stelle: kurz nach dem Öffnen darf das nur
+  // das Feld selbst treffen – nichts darunter oder daneben (kein Knopf, kein Fokusverlust)
+  const bis = performance.now() + NACHKLICK_MS;
+  const schlucke = (ev) => {
+    if (performance.now() > bis || ev.target === ta) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  for (const n of ['mousedown', 'mouseup', 'click']) {
+    document.addEventListener(n, schlucke, true);
+    sitzung.weg.push(() => document.removeEventListener(n, schlucke, true));
+  }
   ta.focus({ preventScroll: true });
   ta.setSelectionRange(ta.value.length, ta.value.length);
   k.plane('inhalt');
@@ -198,7 +211,7 @@ function ergebnis(k, s, text) {
       const alt = o.beschriftung;
       if (leer) return alt ? { art: 'aendern', seite, id: o.id, felder: { beschriftung: null } } : null;
       if (alt && alt.text === text) return null;
-      const lage = alt && Array.isArray(alt.lage) ? alt.lage : standardLage(o);
+      const lage = alt && Array.isArray(alt.lage) ? alt.lage : standardLage({ ...o, beschriftung: { ...(alt || {}), text } });
       return { art: 'aendern', seite, id: o.id, felder: { beschriftung: { ...(alt || {}), text, lage } } };
     }
     case 'callout':

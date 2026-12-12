@@ -201,3 +201,34 @@ test('Radius am Bleistiftschenkel greift eine Strecke ab; gesperrter Radius blei
   expect(await objekte(page)).toHaveLength(1);
   expect(fehler).toEqual([]);
 });
+
+// MARK: Geisterklick nach echtem Touch
+
+test('Zirkel: echter Tipp auf die Radiusanzeige – der nachgeschickte Klick schließt und übernimmt nichts, ein echter Tipp auf OK wirkt', async ({ page }, info) => {
+  test.skip(!['iphone', 'display4k'].includes(info.project.name), 'nur Touch-Projekte iphone und display4k');
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await einblenden(page);
+  const vorher = (await zirkel(page)).z.radius;
+  const feld = page.locator('.zirkel-eingabe input');
+  for (let i = 0; i < 3; i++) {
+    const { teile } = await zirkel(page);
+    await page.touchscreen.tap(teile.anzeige[0], teile.anzeige[1]);
+    await expect(feld).toBeVisible();
+    await page.waitForTimeout(450);          // der Geisterklick kommt kurz nach dem Tipp
+    await expect(feld).toBeVisible();
+    expect((await zirkel(page)).z.radius).toBe(vorher);
+    await feld.press('Escape');
+    await expect(feld).toHaveCount(0);
+  }
+  const { teile } = await zirkel(page);
+  await page.touchscreen.tap(teile.anzeige[0], teile.anzeige[1]);
+  await expect(feld).toBeVisible();
+  await page.waitForTimeout(450);
+  await feld.fill('4');
+  const ok = await page.locator('.zirkel-eingabe button[type="submit"]').boundingBox();
+  await page.touchscreen.tap(ok.x + ok.width / 2, ok.y + ok.height / 2);
+  await expect(feld).toHaveCount(0);
+  expect((await zirkel(page)).z.radius).toBeCloseTo(40, 6);
+  expect(fehler).toEqual([]);
+});

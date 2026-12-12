@@ -48,6 +48,7 @@ const FILES = [
   'js/ansicht/zeichner.js',
   'js/app.js',
   'js/eingabe/fangen.js',
+  'js/eingabe/geisterklick.js',
   'js/eingabe/tastatur.js',
   'js/eingabe/zeiger-ereignisse.js',
   'js/export/drucken.js',

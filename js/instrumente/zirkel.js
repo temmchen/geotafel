@@ -21,6 +21,7 @@ import { zeichneBogen, zeichneKreis } from '../ansicht/zeichner-geo.js';
 import { laengeCm, winkelGrad, zahl, liesZahl } from '../kern/zahlformat.js';
 import { symbol } from '../oberflaeche/symbole.js';
 import { meldung } from '../oberflaeche/meldung.js';
+import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 
 const ID = 'zirkel';
 const GRAD = 180 / Math.PI;
@@ -602,6 +603,7 @@ function oeffneEingabe(z, k) {
   const nein = knopf('button', 'schliessen', k.t('zirkel.abbrechen'));
   nein.addEventListener('click', schliesseEingabe);
   form.append(vor, feld, nach, ok, nein);
+  schuetzeKnoepfe(form);        // Geisterklick des öffnenden Tipps trifft weder OK noch Abbrechen
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const cm = liesZahl(feld.value);

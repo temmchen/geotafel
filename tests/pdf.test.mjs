@@ -168,6 +168,18 @@ run('PDF-Kontext: Text und Rasterbedarf', () => {
   ctx.fillText('ab α', 50, 20);
   const z = seite.inhalt.join('\n');
   check(z.includes('/F1 1 Tf 125 Tz 0 Tr 10 0 0 10 40 72 Tm (ab ) Tj'), 'Text gestreckt und ausgerichtet: ' + z);
+  // mit Tintenmaßen: Tz auf die Tintenbreite, linke Tintenkante ausgerichtet, senkrecht auf die Versalhöhe
+  const seiteT = pdf.neueSeite(100, 100);
+  const ctxT = pdfKontext(pdf, seiteT, {
+    basis: [1, 0, 0, -1, 0, 100],
+    messen: (font, text) => ({ width: 20, actualBoundingBoxLeft: -1, actualBoundingBoxRight: 19 }),
+    helvetica: (g, art, text, tinte) => (tinte ? { breite: 25, links: -2, rechts: 22 } : 25),
+    versal: () => 1.1,
+  });
+  ctxT.font = '10px Arial';
+  ctxT.fillText('Ab', 10, 50);
+  const zT = seiteT.inhalt.join('\n');
+  check(zT.includes(' 1 Tf 90 Tz 0 Tr 10 0 0 11 9.2 50 Tm (Ab) Tj'), 'Tinte und Versalhöhe: ' + zT);
   check(pdf.schriften.get('fettkursiv') === 'F1', 'Schnitt fett kursiv');
   check(z.includes('/Im1 Do') && z.includes('0.071 0.204 0.337 rg'), 'Zeichen ohne WinAnsi als Bildmaske in der Füllfarbe');
   check(pdf.bilder[0].def.bildmaske === true, 'Bildmaske angelegt');

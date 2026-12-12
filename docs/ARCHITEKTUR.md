@@ -148,3 +148,24 @@ Sätze). Zahlen für die Anzeige immer über `js/kern/zahlformat.js` (`zahl`, `m
 Einheitentests in `tests/*.test.mjs` mit `tests/harness.mjs` (`run`, `check`, `near`), Start:
 `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/run.mjs`.
 Nur Module ohne DOM testen (`js/kern/`, `js/modell/`, `js/ansicht/kamera.js`, `js/i18n.js`).
+
+## Vektoren, Zeiger, Diagramme (P4, Vertrag vorab festgelegt)
+
+Winkel im Modell immer in Bogenmaß, mathematisch positiv wie am Bildschirm gesehen (y nach unten beachten:
+Richtung (dx, dy) hat den Winkel `atan2(−dy, dx)`). Längen auf der Tafel in mm.
+
+- `vektor { von: [x, y], bis: [x, y], name?, anzeige?: { spalte, betrag, winkel, komponenten, ortsvektor },
+  massstab?: { mm, wert, einheit } (Kräfte: 10 mm ≙ 10 N), verknuepft?: <Kennung der Gruppe verknüpfter
+  Repräsentanten>, stil }`. Alle Repräsentanten mit gleichem `verknuepft` haben dieselben Komponenten
+  (bis − von); wer einen ändert, ändert alle in EINER Operation (Gruppe).
+- `zeiger { ursprung: [x, y], betrag, winkel, groesse: 'spannung' | 'strom' | 'impedanz' | 'leistung' | 'leitwert'
+  | 'sonst', name, einheit, komplex?: true (unterstrichen), wert: 'effektiv' | 'scheitel', massstab: <Name>,
+  verknuepft?, stil }` – `betrag` in der Einheit der Größe (V, A, Ω …), NICHT in mm; die Länge auf der Tafel ist
+  `betrag / massstab.wert * massstab.mm`. Maßstäbe je Seite: `seite.massstaebe = { <Name>: { mm, wert, einheit,
+  groesse } }` (Operation `seite_aendern`). Zeiger ohne passenden Maßstab: 10 mm ≙ 1 Einheit.
+- `diagramm { x, y, b, h, achsen: { x: { von, bis, teilung, formel, einheit, log? }, y: { … } }, gitter,
+  quadranten: 1 | 4, quellen: [ { art: 'sinus', scheitel, f | T, phi, gleich, name, farbe, einheit }
+  | { art: 'funktion', term, name, farbe } | { art: 'werte', punkte: [[x, y]], darstellung, ausgleich? }
+  | { art: 'kennlinie', vorlage, … } | { art: 'impuls', signale: [{ name, werte: [0|1] }] } ],
+  markierungen?, legende?, stil }` – Koordinaten der Quellen in Achseneinheiten; der Zeichner rechnet in mm um.
+  Der rotierende Zeiger fügt sein Standbild als `zeiger`-Objekte plus ein `diagramm` mit `sinus`-Quellen ein.

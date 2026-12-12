@@ -89,8 +89,11 @@ run('Beschriftung: Anker je Typ', () => {
   check(gleich(ankerPunkt(s), [20, 0]), 'Strecke: Mitte');
   const l = standardLage(s);
   check(nahe(l[0], 0) && l[1] < 0, 'waagrechte Strecke: Beschriftung oberhalb');
-  const ls = lageNebenStrecke([0, 0], [0, 30]);
-  check(ls[0] > 0 && nahe(ls[1], 0), 'senkrechte Strecke: rechts daneben');
+  const ls = lageNebenStrecke([0, 0], [0, 30], 10, 5);
+  check(nahe(ls[0], -(5 + 1.5)) && nahe(ls[1], 0), 'senkrechte Strecke: links daneben, halbe Breite + Rand');
+  const lw0 = lageNebenStrecke([0, 0], [30, 0], 10, 5);
+  check(nahe(lw0[0], 0) && nahe(lw0[1], -(2.5 + 1.5)), 'waagrecht: oben, halbe Höhe + Rand');
+  check(gleich(ankerPunkt({ typ: 'gerade', von: [0, 0], bis: [10, 4] }), [5, 2]) && beschriftbar({ typ: 'halbgerade' }), 'Gerade und Halbgerade beschriftbar');
   const w = { id: 'w', typ: 'winkel', scheitel: [0, 0], a: [10, 0], b: [0, -10], stil };
   const aw = ankerPunkt(w);
   check(nahe(aw[0], 9 * Math.SQRT1_2) && nahe(aw[1], -9 * Math.SQRT1_2), 'Winkel: auf der Halbierenden im Radius: ' + aw);
@@ -106,6 +109,29 @@ run('Beschriftung: Anker je Typ', () => {
   const pg = { id: 'q', typ: 'polygon', punkte: [0, 0, 10, 0, 10, 10], geschlossen: true, stil };
   check(gleich(ankerPunkt(pg), [5, 5]), 'Polygon: Mitte');
   check(!beschriftbar({ typ: 'strich', punkte: [0, 0, 1, 1] }) && !beschriftbar({ typ: 'text' }), 'Freihand und Text tragen keine Beschriftung');
+});
+
+run('Beschriftung: Standardlage nie auf der Linie (jede Richtung)', () => {
+  for (const typ of ['strecke', 'gerade', 'halbgerade']) {
+    for (let grad = 0; grad < 360; grad += 15) {
+      const w = grad * Math.PI / 180;
+      const o = { id: 'x', typ, von: [0, 0], bis: [40 * Math.cos(w), -40 * Math.sin(w)], stil, beschriftung: { text: 'a = 4,5 cm' } };
+      const k = beschriftungsKasten(o);
+      // Abstand der vier Ecken von der Geraden durch die Linie: alle auf derselben Seite, mindestens 1,4 mm
+      const ex = Math.cos(w), ey = -Math.sin(w);
+      const ab = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+        const px = k.x + sx * k.b / 2, py = k.y + sy * k.h / 2;
+        return px * ey - py * ex;
+      });
+      const alle = ab.every((d) => d >= 1.4) || ab.every((d) => d <= -1.4);
+      check(alle, `${typ} ${grad}°: Kasten neben der Linie (${ab.map((d) => d.toFixed(2))})`);
+      const l = standardLage(o);
+      check(l[1] < -1e-9 || (Math.abs(l[1]) < 1e-9 && l[0] < 0), `${typ} ${grad}°: oben bzw. links`);
+    }
+  }
+  const r = { id: 'r', typ: 'rechteck', x: 0, y: 0, b: 20, h: 10, stil, beschriftung: { text: 'A = 2 cm^2' } };
+  const kr = beschriftungsKasten(r);
+  check(kr.y + kr.h / 2 <= -1.4, 'Rechteck: Kasten ganz über der oberen Seite');
 });
 
 run('Beschriftung: Ort, Treffer, wandert mit', () => {

@@ -7,7 +7,7 @@
 //   text, groesse: Inhalt und Schrifthöhe (mm) des Kastens beim Callout
 import { registriereTyp, abbilde, zerlege, fangLinien } from './objekte.js';
 import { abstandPunktZug } from '../kern/geometrie.js';
-import { registriereAnker, lageNebenStrecke, textBreite } from '../kern/beschriftung.js';
+import { registriereAnker, lageNebenStrecke, beschriftungsMasse, textBreite } from '../kern/beschriftung.js';
 
 export const PFEIL_ARTEN = ['einfach', 'doppel', 'mass', 'gebogen', 'spannung', 'strom', 'callout'];
 export const CALLOUT_GROESSE = 4.5;
@@ -167,9 +167,12 @@ registriereAnker('pfeil', {
     if (gebogen(o)) {
       const s = [(o.von[0] + o.bis[0]) / 2, (o.von[1] + o.bis[1]) / 2];
       const dx = o.mitte[0] - s[0], dy = o.mitte[1] - s[1], l = Math.hypot(dx, dy);
-      if (l > 0.5) return [dx / l * 4, dy / l * 4];
+      const m = beschriftungsMasse(o);
+      const d = Math.abs(dx / l) * m.b / 2 + Math.abs(dy / l) * m.h / 2 + 1.5;
+      if (l > 0.5) return [dx / l * d, dy / l * d];
     }
-    return lageNebenStrecke(o.von, o.bis, o.art === 'strom' ? 4.5 : 4);
+    const m = beschriftungsMasse(o);
+    return lageNebenStrecke(o.von, o.bis, m.b, m.h);
   },
 });
 

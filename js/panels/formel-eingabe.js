@@ -5,6 +5,7 @@
 //   schliesseFormelEingabe(), formelEingabeOffen(), uebernimmFormelEingabe()
 import { t, beiSprachwechsel } from '../i18n.js';
 import { symbol } from '../oberflaeche/symbole.js';
+import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import {
   ladeKatex, katexOptionen, vorbereiteLatex, mitPlatzhaltern, KNOEPFE, GRIECHISCH, fuegeGeruestEin,
   tabZiel, fehlerText,
@@ -16,6 +17,8 @@ let auftrag = null;       // aktueller Aufruf von oeffneFormelEingabe
 let anker = { x: 0, y: 0 };
 let katex = null;
 let marke = { von: 0, bis: 0 };
+let schutz = null;        // Schutz vor dem Geisterklick nach dem Tipp, der das Fenster öffnet
+
 
 export function formelEingabeOffen() { return !!(el && !el.hidden); }
 
@@ -132,6 +135,9 @@ function baue() {
   el.append(kopf, leiste, griechisch, feld, vorschau, meldung, fuss);
   teile = { feld, vorschau, meldung, griechisch, loeschen };
 
+  // Geisterklick nach dem öffnenden Tipp verwerfen (js/eingabe/geisterklick.js)
+  schutz = schuetzeKnoepfe(el);
+
   // nichts zur Tafel durchlassen; Buchstaben lösen keine Tastenkürzel aus
   for (const art of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'touchstart', 'touchmove', 'dblclick']) {
     el.addEventListener(art, (e) => e.stopPropagation(), { passive: true });
@@ -239,6 +245,7 @@ export function oeffneFormelEingabe(k, opt) {
   teile.griechisch.hidden = true;
   const gr = el.querySelector('[data-knopf="griechisch"]');
   if (gr) gr.setAttribute('aria-expanded', 'false');
+  schutz.geoeffnet();
   el.hidden = false;
   aktualisiere();
   lege();
