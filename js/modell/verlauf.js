@@ -16,11 +16,19 @@ export class Verlauf {
     return s;
   }
 
-  /// führt eine Operation aus und merkt sich die Umkehrung; liefert die Umkehr-Operation
-  ausfuehren(op) {
+  /// führt eine Operation aus und merkt sich die Umkehrung; liefert die Umkehr-Operation.
+  /// kette: Operationen mit derselben Kennung direkt nacheinander (z. B. ein Radierzug) bilden einen Schritt.
+  ausfuehren(op, kette = null) {
     const umkehr = anwenden(this.dok, op);
     const s = this._stapel(verlaufSeite(op));
-    s.rueck.push({ nr: ++this.nr, op: umkehr });
+    const oben = s.rueck[s.rueck.length - 1];
+    if (kette && oben && oben.kette === kette && oben.nr === this.nr) {
+      oben.op = { art: 'gruppe', ops: [umkehr, ...(oben.op.art === 'gruppe' && oben.verkettet ? oben.op.ops : [oben.op])] };
+      oben.verkettet = true;
+      s.vor.length = 0;
+      return umkehr;
+    }
+    s.rueck.push({ nr: ++this.nr, op: umkehr, kette });
     if (s.rueck.length > this.tiefe) s.rueck.shift();
     s.vor.length = 0;
     return umkehr;

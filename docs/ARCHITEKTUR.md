@@ -49,13 +49,16 @@ Jede Änderung ist eine Operation (`modell/operationen.js`): `hinzufuegen`, `ent
 `dok_aendern`, `gruppe`. `fuehreAus(op)` aus `zustand.js` wendet sie an, legt die Umkehrung in den Verlauf
 (je Seite ein Stapel, mindestens 200 Schritte) und meldet die Ereignisse. **Das Dokument nie direkt verändern.**
 Mehrere Änderungen, die ein Schritt sein sollen, als `gruppe` ausführen. Während des Ziehens nur in der aktiven Ebene
-zeichnen und am Ende eine Operation ausführen.
+zeichnen und am Ende eine Operation ausführen. Wo das Dokument schon während des Ziehens geändert werden muss
+(Radieren), `fuehreAus(op, kette)` mit derselben `kette` (z. B. `neueId()` je Zug) aufrufen – direkt aufeinander
+folgende Operationen einer Kette sind ein einziger Rückgängig-Schritt.
 
 ## Ereignisse (`an(name, fn)`, `melde(name, daten)`)
 
 `dokument`, `operation { op, umkehr, quelle }`, `objekte { seite }`, `seiten`, `seite`, `werkzeug { alt, neu }`,
 `stil { werkzeug }`, `auswahl`, `einstellungen { name, wert }`, `kamera`, `kontextmenue (Eingabeereignis)`,
-`doppeltipp (Eingabeereignis)`, `sprache`.
+`doppeltipp (Eingabeereignis)`, `sprache`. Wünsche an die Oberfläche: `seitenleiste`, `tafeln-oeffnen`,
+`einstellungen-oeffnen`, `hilfe`, `koppeln` (jeweils ohne Daten; das zuständige Fenster öffnet oder schließt sich).
 
 ## Kontext `k`
 
@@ -77,6 +80,11 @@ Einstellungen stehen in `zustand.einstellungen` (Namen und Standardwerte in `zus
 `registriereWerkzeug({ id, gruppe, taste?, einfach?, optionen?, farben?, stil?, zeiger?, beginn(e, k), zug(e, k),
 ende(e, k), abbruch(k), schweben(e, k), tipp(e, k), zeichneAktiv(ctx, u, k), aktiviert(k), deaktiviert(k) })`.
 `registriereAktion({ id, gruppe, taste?, einfach?, ausfuehren(k), aktiv?(k) })` für Knöpfe ohne Modus.
+`optionen` nennt die Standardregler der Kontextleiste (`'farbe'`, `'staerke'`, `'art'`); der Stil dazu steht in
+`k.stil(id, def.stil)` und wird mit `k.setzeStil(id, felder)` geändert. Weitere Regler liefert
+`eigeneOptionen(k) → [{ art: 'wahl' | 'regler' | 'schalter' | 'knopf', id, text (Sprachschlüssel),
+werte?: [{ wert, text, symbol? }], min?, max?, schritt?, lies(k), setze(k, wert) }]` (bei `'knopf'` ruft die Leiste
+`setze(k)` auf).
 Eingabeereignis `e = { id, art: 'stift' | 'finger' | 'maus', sx, sy, x, y, druck, t, umschalt, alt, strg, gross,
 punkte: [{ x, y, druck, t }] }` (x, y in mm). In `zeichneAktiv` steht `ctx` in CSS-Pixeln; `u.inWelt(ctx)` stellt
 auf Weltkoordinaten um. Vorrang vor dem Werkzeug (Instrumente): Funktion in `k.eingabe.vorrang` eintragen, die zu
@@ -89,6 +97,8 @@ einem Ereignis einen Griff `{ zug(e), ende(e), abbruch(), geste?() }` oder `null
 - Fenster: `fenster({ id, titel, inhalt, breite?, hoehe?, klasse? })` aus `js/oberflaeche/fenster.js` liefert
   `{ el, inhalt, oeffnen(), schliessen(), umschalten(), offen }` – verschiebbar, einklappbar, andockbar; Lage und
   Größe werden je `id` gemerkt. `titel` ist ein Sprachschlüssel.
+- Kontextmenü: `zeigeMenue(sx, sy, punkte)` aus `js/oberflaeche/menue.js` mit
+  `punkte = [{ text (fertiger Text), symbol?, fn, gefaehrlich?, aus? }]` (sx, sy relativ zum Fenster).
 - Meldungen: `meldung(text, { dauer?, aktion?: { text, fn } })` und
   `frage({ titel, text, ja, nein?, gefaehrlich? }) → Promise<boolean>` aus `js/oberflaeche/meldung.js`.
 - Farben der Oberfläche als CSS-Variablen aus `css/themen.css` (am `<html>` steht `data-thema="hell|dunkel"`,

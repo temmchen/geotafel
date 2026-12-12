@@ -122,8 +122,9 @@ function nachOperation(op, umkehr, quelle) {
 }
 
 /// führt eine Operation aus (mit Verlauf) – der einzige Weg, das Dokument zu ändern
-export function fuehreAus(op) {
-  const umkehr = zustand.verlauf.ausfuehren(op);
+/// kette: gleiche Kennung bei aufeinanderfolgenden Aufrufen = ein gemeinsamer Rückgängig-Schritt
+export function fuehreAus(op, kette = null) {
+  const umkehr = zustand.verlauf.ausfuehren(op, kette);
   nachOperation(op, umkehr, 'lokal');
   return umkehr;
 }

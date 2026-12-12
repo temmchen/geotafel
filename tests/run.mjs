@@ -5,6 +5,7 @@ import { results, report } from './harness.mjs';
 
 const files = [
   './version.test.mjs',   // Versionsnummer
+  './kern-start.test.mjs', // Verlauf mit Kette
 ];
 
 for (const f of files) {
