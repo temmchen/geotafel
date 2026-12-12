@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Geotafel: Geodreieck mit Zirkelbogen auf Tafelgrund (© 2026 Tom Bleyer, MIT) -->
+  <defs>
+    <linearGradient id="grund" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a5444"/>
+      <stop offset="1" stop-color="#173328"/>
+    </linearGradient>
+  </defs>
+  <rect id="flaeche" x="0" y="0" width="512" height="512" rx="112" fill="url(#grund)"/>
+  <g id="motiv">
+    <!-- Zirkelbogen (Kreide) um den Mittelpunkt des Geodreiecks -->
+    <path d="M 70 300 A 196 196 0 0 1 442 300" fill="none" stroke="#f3cf5a" stroke-width="16" stroke-linecap="round"/>
+    <path d="M 58 286 l 24 28 M 82 286 l -24 28" stroke="#f3cf5a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M 430 286 l 24 28 M 454 286 l -24 28" stroke="#f3cf5a" stroke-width="9" stroke-linecap="round"/>
+    <!-- Geodreieck: rechter Winkel oben, lange Kante unten -->
+    <path d="M 96 372 L 256 212 L 416 372 Z" fill="#eaf3ee" fill-opacity="0.94" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Winkelskala -->
+    <path d="M 184 372 A 72 72 0 0 1 328 372" fill="none" stroke="#2a5444" stroke-width="5"/>
+    <path d="M 256 300 L 256 286 M 205.1 321.1 L 195.2 311.2 M 306.9 321.1 L 316.8 311.2 M 223.4 305.5 L 218.2 292.6 M 288.6 305.5 L 293.8 292.6 M 190 342.9 L 177.1 337.6 M 322 342.9 L 334.9 337.6"
+          stroke="#2a5444" stroke-width="4" stroke-linecap="round"/>
+    <!-- Teilung an der langen Kante -->
+    <path d="M 128 372 v -14 M 160 372 v -22 M 192 372 v -14 M 224 372 v -14 M 288 372 v -14 M 320 372 v -14 M 352 372 v -22 M 384 372 v -14"
+          stroke="#2a5444" stroke-width="4" stroke-linecap="round"/>
+    <!-- Nullpunkt -->
+    <path d="M 240 372 A 16 16 0 0 1 272 372 Z" fill="#2a5444"/>
+    <circle cx="256" cy="372" r="9" fill="#f3cf5a"/>
+  </g>
+</svg>

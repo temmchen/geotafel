@@ -1,0 +1,295 @@
+/* werkzeugleiste.css – Werkzeugleiste, Kontextleiste, Dauerleiste und Aufklapper (js/oberflaeche/leiste.js,
+   kontextleiste.js). Lage nach html[data-leiste]: der Stapel (Werkzeug- und Kontextleiste) am gewählten Rand,
+   die Dauerleiste in der Ecke gegenüber. Nur Variablen aus themen.css. */
+
+/* MARK: Stapel am Rand */
+
+.gt-stapel {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;           /* nur die Leisten selbst nehmen Eingaben an */
+  --rand-o: calc(env(safe-area-inset-top, 0px) + 8px);
+  --rand-u: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  --rand-l: calc(env(safe-area-inset-left, 0px) + 8px);
+  --rand-r: calc(env(safe-area-inset-right, 0px) + 8px);
+}
+.gt-stapel > * { pointer-events: auto; }
+
+html:not([data-leiste]) .gt-stapel,
+html[data-leiste="unten"] .gt-stapel { left: var(--rand-l); right: var(--rand-r); bottom: var(--rand-u); flex-direction: column-reverse; }
+html[data-leiste="oben"] .gt-stapel { left: var(--rand-l); right: var(--rand-r); top: var(--rand-o); flex-direction: column; }
+html[data-leiste="links"] .gt-stapel { top: var(--rand-o); bottom: var(--rand-u); left: var(--rand-l); flex-direction: row; }
+html[data-leiste="rechts"] .gt-stapel { top: var(--rand-o); bottom: var(--rand-u); right: var(--rand-r); flex-direction: row-reverse; }
+
+/* gemeinsame Fläche der Leisten */
+.gt-werkzeugleiste, .gt-kontextleiste, .gt-dgruppe, .gt-dauerleiste > .gt-dk, .gt-aufklapper {
+  background: var(--flaeche);
+  color: var(--schrift);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+
+/* Fokusring innerhalb scrollender Leisten nach innen, sonst wird er abgeschnitten */
+.gt-werkzeugleiste :focus-visible, .gt-kontextleiste :focus-visible, .gt-dauerleiste :focus-visible,
+.gt-aufklapper :focus-visible { outline-offset: -3px; }
+
+.gt-text { font-size: 0.72rem; line-height: 1.15; white-space: nowrap; }
+
+/* MARK: Werkzeugleiste */
+
+.gt-werkzeugleiste {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+  flex: none;
+}
+html[data-leiste="links"] .gt-werkzeugleiste,
+html[data-leiste="rechts"] .gt-werkzeugleiste {
+  flex-direction: column;
+  max-width: none;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.gt-abschnitt { display: flex; gap: 2px; flex: none; }
+html[data-leiste="links"] .gt-abschnitt, html[data-leiste="rechts"] .gt-abschnitt { flex-direction: column; }
+
+/* Trennlinie zwischen den Gruppen */
+.gt-werkzeugleiste > * + * { border-left: var(--randbreite) solid var(--rand); padding-left: 4px; }
+html[data-leiste="links"] .gt-werkzeugleiste > * + *,
+html[data-leiste="rechts"] .gt-werkzeugleiste > * + * { border-left: 0; padding-left: 0; border-top: var(--randbreite) solid var(--rand); padding-top: 4px; }
+
+.gt-wz, .gt-gruppe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: calc(var(--ziel) * 1.3);
+  padding: 4px 6px;
+  background: transparent;
+  border-color: transparent;
+  flex: none;
+}
+.gt-wz .gt-text, .gt-gruppe .gt-text { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; }
+.gt-wz[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.gt-gruppe { color: var(--schrift-leise); min-width: var(--ziel); }
+.gt-gruppe[aria-expanded="true"] { background: var(--flaeche-2); color: var(--schrift); }
+
+/* kleiner Pfeil am Gruppenknopf zeigt, wohin die Gruppe aufklappt */
+.gt-pfeil { position: absolute; top: 1px; right: 1px; width: 14px; height: 14px; }
+.gt-pfeil .symbol { width: 14px; height: 14px; transform: rotate(180deg); }
+html[data-leiste="oben"] .gt-pfeil .symbol { transform: none; }
+html[data-leiste="links"] .gt-pfeil .symbol { transform: rotate(-90deg); }
+html[data-leiste="rechts"] .gt-pfeil .symbol { transform: rotate(90deg); }
+
+/* Einklappen: Symbol zeigt zum Rand der Leiste */
+.gt-klapp { color: var(--schrift-leise); min-width: var(--ziel); }
+html[data-leiste="oben"] .gt-klapp .symbol { transform: rotate(180deg); }
+html[data-leiste="links"] .gt-klapp .symbol { transform: rotate(90deg); }
+html[data-leiste="rechts"] .gt-klapp .symbol { transform: rotate(-90deg); }
+
+/* MARK: Aufklapper (Gruppe, Menü) */
+
+.gt-aufklapper {
+  position: fixed;
+  z-index: 1000;
+  padding: 8px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.gt-aufklapper-titel { font-size: 0.8rem; font-weight: 600; color: var(--schrift-leise); padding: 2px 6px 6px; }
+.gt-raster { display: flex; flex-wrap: wrap; gap: 4px; max-width: calc((var(--ziel) * 1.8 + 4px) * 4); }
+.gt-wz-gross { width: calc(var(--ziel) * 1.8); min-height: calc(var(--ziel) * 1.45); background: var(--flaeche-2); border-color: transparent; }
+.gt-wz-gross .gt-text { max-width: none; white-space: normal; text-align: center; font-size: 0.8rem; }
+
+.gt-menueliste { display: flex; flex-direction: column; gap: 2px; min-width: 15em; }
+.gt-menuepunkt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75em;
+  width: 100%;
+  background: transparent;
+  border-color: transparent;
+  text-align: left;
+}
+.gt-menuepunkt .gt-text { font-size: 1rem; }
+
+/* MARK: Dauerleiste */
+
+.gt-dauerleiste {
+  position: absolute;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+html[data-leiste="oben"] .gt-dauerleiste { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+html[data-leiste="rechts"] .gt-dauerleiste { right: auto; left: calc(env(safe-area-inset-left, 0px) + 8px); }
+
+.gt-dgruppe { display: flex; gap: 2px; padding: 3px; }
+.gt-dk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 4px;
+  background: transparent;
+  border-color: transparent;
+}
+.gt-dauerleiste > .gt-dk { padding: 3px 7px; }
+.gt-dk .gt-text { display: none; }
+.gt-dk.gt-zahl { flex-direction: row; gap: 0.35em; min-width: 3.8em; }
+.gt-dk.gt-zahl .gt-text { display: inline; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.gt-ohne-symbol .symbol { display: none; }
+.gt-dk.gt-system { box-shadow: inset 0 0 0 2px var(--akzent); color: var(--akzent); }
+
+/* Beschriftung unter den Symbolen, wo der Platz reicht (großes Display) */
+@media (min-width: 1400px) and (min-height: 760px) {
+  .gt-dk .gt-text { display: block; }
+  .gt-dk { min-width: calc(var(--ziel) * 1.2); }
+}
+
+/* seltene Knöpfe wandern auf schmalen Bildschirmen ins Menü */
+.gt-menueliste .gt-nur-schmal-2, .gt-menueliste .gt-nur-schmal-3 { display: none; }
+@media (max-width: 719px) {
+  .gt-dauerleiste .gt-prio-2 { display: none; }
+  .gt-menueliste .gt-nur-schmal-2 { display: flex; }
+}
+@media (max-width: 979px) {
+  .gt-dauerleiste .gt-prio-3 { display: none; }
+  .gt-menueliste .gt-nur-schmal-3 { display: flex; }
+}
+@media (max-width: 899px) {
+  html[data-beamer] .gt-dauerleiste .gt-prio-2 { display: none; }
+  html[data-beamer] .gt-menueliste .gt-nur-schmal-2 { display: flex; }
+}
+@media (max-width: 1239px) {
+  html[data-beamer] .gt-dauerleiste .gt-prio-3 { display: none; }
+  html[data-beamer] .gt-menueliste .gt-nur-schmal-3 { display: flex; }
+}
+
+/* MARK: Kontextleiste */
+
+.gt-kontextleiste {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+  flex: none;
+}
+.gt-kontextleiste[hidden], html[data-eingeklappt] .gt-kontextleiste { display: none; }
+html[data-leiste="links"] .gt-kontextleiste,
+html[data-leiste="rechts"] .gt-kontextleiste {
+  flex-direction: column;
+  max-width: none;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 6px 4px;
+}
+
+.gt-kl-titel {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0 6px;
+  color: var(--schrift-leise);
+  flex: none;
+}
+.gt-kl-titel .gt-text { font-size: 0.85rem; font-weight: 600; }
+html[data-leiste="links"] .gt-kl-titel, html[data-leiste="rechts"] .gt-kl-titel { flex-direction: column; padding: 2px 0 4px; }
+
+.gt-kl-abschnitt { display: flex; align-items: center; gap: 2px; flex: none; }
+.gt-kontextleiste > * + * { border-left: var(--randbreite) solid var(--rand); padding-left: 6px; }
+html[data-leiste="links"] .gt-kl-abschnitt, html[data-leiste="rechts"] .gt-kl-abschnitt {
+  flex-wrap: wrap;
+  justify-content: center;
+  width: calc(var(--ziel) * 2 + 4px);
+}
+html[data-leiste="links"] .gt-kontextleiste > * + *,
+html[data-leiste="rechts"] .gt-kontextleiste > * + * { border-left: 0; padding-left: 0; border-top: var(--randbreite) solid var(--rand); padding-top: 6px; }
+
+/* Farbfelder: der Fleck sitzt auf der Farbe der Tafel, damit man sieht, wie er dort wirkt */
+.gt-farbe {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: var(--ziel);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  border-radius: calc(var(--radius) * 0.66);
+  box-sizing: border-box;
+  min-height: var(--ziel);
+  cursor: pointer;
+}
+.gt-farbe > * { grid-area: 1 / 1; }
+.gt-farbfleck {
+  width: calc(var(--ziel) * 0.5);
+  height: calc(var(--ziel) * 0.5);
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--ziel) * 0.07) var(--tafelgrund, #FFFFFF), 0 0 0 calc(var(--ziel) * 0.07 + var(--randbreite)) var(--rand);
+}
+button.gt-farbe[aria-pressed="true"], .gt-eigen.gt-an { background: transparent; box-shadow: inset 0 0 0 3px var(--akzent); }
+.gt-eigen { display: inline-grid; border: var(--randbreite) solid transparent; }
+.gt-eigen .gt-farbfleck { display: none; }
+.gt-eigen.gt-an .gt-farbfleck { display: block; }
+.gt-eigen.gt-an .symbol { display: none; }
+.gt-eigen input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; cursor: pointer; }
+.gt-eigen:focus-within { outline: 3px solid var(--akzent); outline-offset: -3px; }
+
+.gt-staerke, .gt-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0 4px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.gt-regler { display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+.gt-regler input { width: calc(var(--ziel) * 2.4); }
+.gt-regler-wert { min-width: 4.2em; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--schrift-leise); white-space: nowrap; }
+html[data-leiste="links"] .gt-regler, html[data-leiste="rechts"] .gt-regler { flex-direction: column; gap: 0; }
+html[data-leiste="links"] .gt-regler input, html[data-leiste="rechts"] .gt-regler input { width: calc(var(--ziel) * 1.9); }
+html[data-leiste="links"] .gt-regler-wert, html[data-leiste="rechts"] .gt-regler-wert { min-width: 0; }
+
+.gt-kl-name { font-size: 0.8rem; color: var(--schrift-leise); padding: 0 4px; white-space: nowrap; }
+html[data-leiste="links"] .gt-kl-name, html[data-leiste="rechts"] .gt-kl-name { width: 100%; text-align: center; padding: 0; }
+.gt-kl-knopf { display: flex; align-items: center; gap: 0.4em; padding: 0 0.7em; }
+.gt-kl-knopf .gt-text { font-size: 0.85rem; }
+.gt-schalter .symbol { opacity: 0.25; }
+.gt-schalter[aria-pressed="true"] .symbol { opacity: 1; }

@@ -1,0 +1,107 @@
+/* themen.css – Farben und Maße der Oberfläche als CSS-Variablen (siehe docs/ARCHITEKTUR.md), Grundstil der
+   Bedienelemente. Am <html>: data-thema="hell|dunkel", data-beamer (größere Ziele und Schrift), data-einfach.
+   Zusätzlich zu den Variablen der Architektur: --randbreite (1 px, im Beamer-Modus 2 px), --symbol (Symbolgröße). */
+
+html {
+  --radius: 12px;
+  --ziel: 48px;
+  --randbreite: 1px;
+  --symbol: 24px;
+  font-size: 16px;
+}
+
+html, html[data-thema="hell"] {
+  color-scheme: light;
+  --flaeche: #FFFFFF;
+  --flaeche-2: #ECEEF2;
+  --schrift: #15171B;
+  --schrift-leise: #545A65;
+  --rand: #BCC2CC;
+  --akzent: #1A5BC4;
+  --akzent-schrift: #FFFFFF;
+  --gefahr: #C2261F;
+  --schatten: 0 2px 10px rgba(16, 22, 34, 0.16), 0 0 0 1px rgba(16, 22, 34, 0.07);
+}
+
+html[data-thema="dunkel"] {
+  color-scheme: dark;
+  --flaeche: #1D2026;
+  --flaeche-2: #2B2F38;
+  --schrift: #F2F3F5;
+  --schrift-leise: #A9AFBA;
+  --rand: #4A505C;
+  --akzent: #7AAEFF;
+  --akzent-schrift: #0B1322;
+  --gefahr: #FF7468;
+  --schatten: 0 2px 14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+/* Beamer und großes Board: größere Ziele, größere Schrift, kräftigere Ränder */
+html[data-beamer] {
+  --ziel: 64px;
+  --randbreite: 2px;
+  --symbol: 30px;
+  --radius: 14px;
+  font-size: 20px;
+}
+html[data-beamer][data-thema="hell"] { --rand: #8E95A1; --schrift-leise: #3F4550; }
+html[data-beamer][data-thema="dunkel"] { --rand: #6A717E; --schrift-leise: #C3C8D1; }
+
+/* Fokus nur bei Tastaturbedienung, dann deutlich */
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+
+/* Symbole */
+.symbol { width: var(--symbol); height: var(--symbol); flex: none; display: block; pointer-events: none; }
+
+/* Knöpfe */
+button {
+  font: inherit;
+  color: var(--schrift);
+  background: var(--flaeche-2);
+  border: var(--randbreite) solid var(--rand);
+  border-radius: calc(var(--radius) * 0.66);
+  min-height: var(--ziel);
+  min-width: var(--ziel);
+  padding: 0 0.8em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button:disabled { opacity: 0.38; cursor: default; }
+button[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+@media (hover: hover) {
+  button:not(:disabled):not([aria-pressed="true"]):hover { background: var(--flaeche); border-color: var(--schrift-leise); }
+}
+
+/* Eingabefelder */
+input[type="text"], input[type="number"], input[type="search"], input[type="email"], input[type="url"], select, textarea {
+  font: inherit;
+  color: var(--schrift);
+  background: var(--flaeche);
+  border: var(--randbreite) solid var(--rand);
+  border-radius: calc(var(--radius) * 0.5);
+  min-height: var(--ziel);
+  padding: 0 0.6em;
+  box-sizing: border-box;
+  -webkit-user-select: text;
+  user-select: text;
+}
+textarea { padding: 0.5em 0.6em; }
+input::placeholder, textarea::placeholder { color: var(--schrift-leise); }
+
+/* Regler, Schalter, Farbwahl */
+input[type="range"] { accent-color: var(--akzent); min-height: var(--ziel); margin: 0; cursor: pointer; touch-action: none; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--akzent); width: 1.4em; height: 1.4em; }
+input[type="color"] { cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

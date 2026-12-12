@@ -6,6 +6,16 @@ import { results, report } from './harness.mjs';
 const files = [
   './version.test.mjs',   // Versionsnummer
   './kern-start.test.mjs', // Verlauf mit Kette
+  './modell.test.mjs',     // Operationen, Verlauf, Grundtypen
+  './kamera.test.mjs',     // Ausschnitt und Zoom
+  './glaetten.test.mjs',   // Freihand glätten und vereinfachen
+  './radieren.test.mjs',   // Teilradierer
+  './zahlformat.test.mjs', // Zahlen und Einheiten
+  './raster.test.mjs',     // Papierarten
+  './vorlagen.test.mjs',   // Seitenvorlagen
+  './format.test.mjs',     // Dateiformat und Migration
+  './auswahl.test.mjs',    // Auswahl, Verschieben, Duplizieren
+  './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 
 for (const f of files) {

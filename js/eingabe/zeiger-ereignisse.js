@@ -45,7 +45,7 @@ export class Eingabe {
     });
     el.addEventListener('gestureend', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !istEingabefeld(e.target)) { this.leertaste = true; if (!e.repeat) el.classList.add('schieben'); e.preventDefault(); }
+      if (e.code === 'Space' && !istEingabefeld(e.target) && !istKnopf(e.target)) { this.leertaste = true; if (!e.repeat) el.classList.add('schieben'); e.preventDefault(); }
     });
     window.addEventListener('keyup', (e) => {
       if (e.code === 'Space') { this.leertaste = false; el.classList.remove('schieben'); }
@@ -257,4 +257,9 @@ export function istEingabefeld(el) {
   if (!el || !el.tagName) return false;
   const n = el.tagName;
   return n === 'INPUT' || n === 'TEXTAREA' || n === 'SELECT' || el.isContentEditable;
+}
+
+/// Knöpfe und Verweise lösen mit der Leertaste selbst aus
+function istKnopf(el) {
+  return !!(el && el.closest && el.closest('button, a, [role="button"], summary'));
 }

@@ -1,0 +1,108 @@
+/* seiten.css – Seitenleiste mit Miniaturen, Papier, Tafelfarbe, Vorlagen und Papierkorb. */
+.seitenleiste {
+  position: absolute; top: 0; bottom: 0; left: 0; z-index: 30;
+  width: 300px; max-width: 86vw;
+  display: flex; flex-direction: column;
+  background: var(--flaeche); color: var(--schrift);
+  border-right: 1px solid var(--rand); box-shadow: var(--schatten);
+  padding-left: env(safe-area-inset-left);
+}
+html[data-leiste="links"] .seitenleiste {
+  left: auto; right: 0; border-right: 0; border-left: 1px solid var(--rand);
+  padding-left: 0; padding-right: env(safe-area-inset-right);
+}
+.seitenleiste[hidden], .sl-hintergrund[hidden], .sl-lineatur[hidden], .sl-korb-liste[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .seitenleiste { animation: sl-herein 160ms ease-out; }
+  html[data-leiste="links"] .seitenleiste { animation-name: sl-herein-rechts; }
+}
+@keyframes sl-herein { from { transform: translateX(-24px); opacity: 0; } }
+@keyframes sl-herein-rechts { from { transform: translateX(24px); opacity: 0; } }
+
+.sl-hintergrund {
+  position: absolute; inset: 0; z-index: 29; border: 0; padding: 0; margin: 0;
+  background: var(--schrift); opacity: 0.25; cursor: default;
+}
+
+.sl-kopf {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--rand);
+  padding-top: max(6px, env(safe-area-inset-top));
+}
+.sl-titel { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.sl-zahl { flex: 1; color: var(--schrift-leise); font-size: 0.85rem; }
+
+.sl-rumpf { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 10px 10px max(16px, env(safe-area-inset-bottom)); }
+
+/* gemeinsame Knöpfe */
+.seitenleiste button {
+  font: inherit; color: var(--schrift); background: var(--flaeche-2);
+  border: 1px solid var(--rand); border-radius: var(--radius);
+  min-width: var(--ziel); min-height: var(--ziel); padding: 4px 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; touch-action: manipulation;
+}
+.seitenleiste button:focus-visible, .sl-hintergrund:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.seitenleiste button:disabled { opacity: 0.4; cursor: default; }
+.seitenleiste button svg { width: 22px; height: 22px; flex: none; }
+.seitenleiste button[aria-pressed="true"] { border-color: var(--akzent); box-shadow: inset 0 0 0 2px var(--akzent); }
+.sl-zu { background: transparent !important; border-color: transparent !important; }
+
+/* Miniaturen */
+.sl-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sl-eintrag { position: relative; display: flex; align-items: stretch; gap: 4px; border-radius: var(--radius); }
+.sl-eintrag .sl-mini {
+  position: relative; flex: 1; padding: 4px; touch-action: pan-y;
+  background: var(--flaeche-2); -webkit-touch-callout: none;
+}
+.sl-mini canvas { display: block; border-radius: calc(var(--radius) / 2); border: 1px solid var(--rand); }
+.sl-nr {
+  position: absolute; left: 8px; bottom: 8px; min-width: 1.5em; padding: 0 5px;
+  font-size: 0.8rem; font-weight: 600; line-height: 1.5; text-align: center;
+  background: var(--flaeche); color: var(--schrift); border: 1px solid var(--rand); border-radius: 999px;
+}
+.sl-eintrag.aktuell .sl-mini { border-color: var(--akzent); box-shadow: inset 0 0 0 2px var(--akzent); }
+.sl-eintrag.aktuell .sl-nr { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.sl-eintrag .sl-griff { padding: 0; min-width: 36px; width: 36px; touch-action: none; cursor: grab; background: transparent; }
+.sl-eintrag.zieht { z-index: 2; opacity: 0.9; box-shadow: var(--schatten); }
+.sl-eintrag.zieht .sl-griff { cursor: grabbing; }
+.sl-eintrag.ziel-vor::before, .sl-eintrag.ziel-nach::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--akzent);
+}
+.sl-eintrag.ziel-vor::before { top: -6px; }
+.sl-eintrag.ziel-nach::after { bottom: -6px; }
+
+.sl-knoepfe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 12px 0 4px; }
+.sl-knoepfe .sl-knopf { flex-direction: column; gap: 2px; padding: 4px 2px; min-width: 0; font-size: 0.72rem; }
+.sl-gefahr { color: var(--gefahr) !important; }
+
+/* Diese Seite */
+.sl-diese { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rand); }
+.sl-ueber { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
+.sl-unter { margin: 12px 0 6px; font-size: 0.85rem; font-weight: 600; color: var(--schrift-leise); }
+.sl-hinweis { margin: 0 0 6px; font-size: 0.8rem; color: var(--schrift-leise); }
+.sl-papiere { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sl-papiere .sl-papier { flex-direction: column; gap: 3px; padding: 4px; font-size: 0.72rem; min-width: 0; }
+.sl-papier canvas { display: block; border-radius: 3px; border: 1px solid var(--rand); }
+.sl-papier span { line-height: 1.15; text-align: center; }
+.sl-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+.sl-tafeln { display: grid; grid-template-columns: repeat(5, 1fr); }
+.sl-tafeln .sl-tafel { flex-direction: column; gap: 3px; padding: 4px 2px; min-width: 0; font-size: 0.68rem; }
+.sl-feld { width: 28px; height: 22px; border-radius: 4px; border: 1px solid var(--rand); }
+.sl-tafel span:last-child { line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.sl-vorlagen { display: flex; flex-direction: column; gap: 6px; }
+.sl-vorlagen .sl-vorlage { justify-content: flex-start; text-align: left; }
+
+/* Papierkorb */
+.sl-korb { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--rand); }
+.sl-korb-kopf { width: 100%; justify-content: flex-start !important; }
+.sl-korb-liste { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sl-korb-eintrag { display: flex; align-items: center; gap: 8px; }
+.sl-korb-info { flex: 1; font-size: 0.82rem; }
+.sl-korb-leer { font-size: 0.85rem; color: var(--schrift-leise); }
+
+/* Handy: Leiste als Überlagerung über die ganze Höhe */
+@media (max-width: 640px) {
+  .seitenleiste { width: min(320px, 86vw); z-index: 40; }
+  .sl-hintergrund { z-index: 39; }
+}

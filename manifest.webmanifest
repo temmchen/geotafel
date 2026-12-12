@@ -1,0 +1,23 @@
+{
+  "name": "Geotafel · Tom Bleyer",
+  "short_name": "Geotafel",
+  "version": "0.1.0",
+  "description": "Digitale Tafel für Mathematik und Elektrotechnik: Zeichnen, Konstruieren mit Geodreieck und Zirkel, Vektoren, Zeigerdiagramme und Liniendiagramme – auch offline.",
+  "lang": "de",
+  "dir": "ltr",
+  "id": "/geotafel/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#173328",
+  "theme_color": "#173328",
+  "categories": ["education", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

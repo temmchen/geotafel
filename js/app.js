@@ -15,6 +15,20 @@ import { gesamtGrenzen } from './modell/objekte.js';
 import { kannRueck, kannVor } from './zustand.js';
 import './werkzeuge/stift.js';
 import './werkzeuge/hand.js';
+import './werkzeuge/radierer.js';
+import './sprachen/alle.js';
+import { einrichten as auswahlEinrichten } from './werkzeuge/auswahl.js';
+import { einrichten as tastaturEinrichten } from './eingabe/tastatur.js';
+import { einrichten as themaEinrichten } from './oberflaeche/thema.js';
+import { einrichten as leisteEinrichten } from './oberflaeche/leiste.js';
+import { einrichten as kontextEinrichten } from './oberflaeche/kontextleiste.js';
+import { einrichten as seitenEinrichten } from './panels/seiten.js';
+import { einrichten as einstellungenEinrichten } from './panels/einstellungen.js';
+import { einrichten as hilfeEinrichten } from './panels/hilfe.js';
+import { einrichten as koppelnEinrichten } from './panels/koppeln.js';
+import { einrichten as tafelnEinrichten } from './panels/tafeln.js';
+import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
+import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
 
 ladeEinstellungen();
 
@@ -150,5 +164,23 @@ an('einstellungen', ({ name, wert }) => {
 flaeche.style.cursor = (werkzeug(zustand.werkzeug) || {}).zeiger || 'default';
 ladeAusschnitt();
 
-const el = document.getElementById('version');
-if (el) el.textContent = VERSION;
+// MARK: Oberfläche und Speicher
+
+themaEinrichten(k);
+auswahlEinrichten(k);
+tastaturEinrichten(k);
+leisteEinrichten(k);
+kontextEinrichten(k);
+seitenEinrichten(k);
+einstellungenEinrichten(k);
+hilfeEinrichten(k);
+koppelnEinrichten(k);
+try {
+  await speichernEinrichten(k);     // lädt die zuletzt geöffnete Tafel
+} catch (e) {
+  console.error(e);
+}
+tafelnEinrichten(k);
+aktualisierungEinrichten(k);
+
+window.geotafelBereit = true;

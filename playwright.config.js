@@ -1,0 +1,28 @@
+// playwright.config.js – Browser-Szenarien (tests/browser). Start: npx playwright test
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 8741;
+
+export default defineConfig({
+  testDir: 'tests/browser',
+  outputDir: 'tests/browser/ausgabe',
+  timeout: 30000,
+  fullyParallel: true,
+  reporter: [['list']],
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}/`,
+    serviceWorkers: 'block',
+  },
+  webServer: {
+    command: `python3 -m http.server ${PORT} --bind 127.0.0.1`,
+    url: `http://127.0.0.1:${PORT}/index.html`,
+    reuseExistingServer: true,
+  },
+  projects: [
+    { name: 'mac', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    // interaktives Display: 3840 × 2160 Gerätepixel, Touch
+    { name: 'display4k', use: { browserName: 'chromium', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2, hasTouch: true } },
+    { name: 'iphone', use: { ...devices['iPhone 15'] } },
+    { name: 'safari', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
+  ],
+});

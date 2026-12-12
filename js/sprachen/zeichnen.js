@@ -1,0 +1,66 @@
+// zeichnen.js – Texte der Zeichenwerkzeuge Stift, Textmarker, Hand und Radierer.
+
+const de = {
+  'werkzeug.stift': 'Stift',
+  'werkzeug.stift.hilfe': 'Freihand schreiben und zeichnen. Mit einem Stift wirkt der Druck auf die Strichstärke.',
+  'werkzeug.marker': 'Textmarker',
+  'werkzeug.marker.hilfe': 'Halbtransparent hervorheben, die Schrift bleibt darüber lesbar. Mit Umschalt wird die Linie gerade.',
+  'werkzeug.hand': 'Hand',
+  'werkzeug.hand.hilfe': 'Tafel verschieben. Mit zwei Fingern verschieben und zoomen geht mit jedem Werkzeug.',
+  'werkzeug.radierer': 'Radierer',
+  'werkzeug.radierer.hilfe': 'Über Striche wischen, um sie wegzuradieren. Der Teilradierer schneidet Freihandstriche, der Objektradierer entfernt ganze Objekte.',
+  'zeichnen.radierer.art': 'Radierart',
+  'zeichnen.radierer.teil': 'Teil',
+  'zeichnen.radierer.objekt': 'Objekt',
+  'zeichnen.radierer.groesse': 'Größe',
+  'zeichnen.radierer.wisch': 'Handfläche radiert',
+  'zeichnen.leeren': 'Seite leeren',
+  'zeichnen.leeren.titel': 'Seite leeren?',
+  'zeichnen.leeren.text': '{0} Objekte werden entfernt. Gesperrte Objekte bleiben. Rückgängig ist möglich.',
+  'zeichnen.leeren.ja': 'Leeren',
+  'zeichnen.leeren.nein': 'Abbrechen',
+};
+
+const fr = {
+  'werkzeug.stift': 'Stylo',
+  'werkzeug.stift.hilfe': 'Écrire et dessiner à main levée. Avec un stylet, la pression agit sur l’épaisseur du trait.',
+  'werkzeug.marker': 'Surligneur',
+  'werkzeug.marker.hilfe': 'Surligner en transparence, l’écriture reste lisible. Avec Maj, le trait devient droit.',
+  'werkzeug.hand': 'Main',
+  'werkzeug.hand.hilfe': 'Déplacer le tableau. Avec deux doigts, on déplace et on zoome avec n’importe quel outil.',
+  'werkzeug.radierer': 'Gomme',
+  'werkzeug.radierer.hilfe': 'Passer sur les traits pour les effacer. La gomme partielle coupe les traits à main levée, la gomme d’objet supprime des objets entiers.',
+  'zeichnen.radierer.art': 'Type de gomme',
+  'zeichnen.radierer.teil': 'Partielle',
+  'zeichnen.radierer.objekt': 'Objet',
+  'zeichnen.radierer.groesse': 'Taille',
+  'zeichnen.radierer.wisch': 'Effacer avec la paume',
+  'zeichnen.leeren': 'Vider la page',
+  'zeichnen.leeren.titel': 'Vider la page ?',
+  'zeichnen.leeren.text': '{0} objets seront supprimés. Les objets verrouillés restent. L’annulation est possible.',
+  'zeichnen.leeren.ja': 'Vider',
+  'zeichnen.leeren.nein': 'Annuler',
+};
+
+const en = {
+  'werkzeug.stift': 'Pen',
+  'werkzeug.stift.hilfe': 'Write and draw freehand. With a stylus, pressure changes the line width.',
+  'werkzeug.marker': 'Highlighter',
+  'werkzeug.marker.hilfe': 'Highlight semi-transparently; writing stays readable on top. Hold Shift for a straight line.',
+  'werkzeug.hand': 'Hand',
+  'werkzeug.hand.hilfe': 'Move the board. Two fingers move and zoom with any tool.',
+  'werkzeug.radierer': 'Eraser',
+  'werkzeug.radierer.hilfe': 'Wipe over strokes to erase them. The partial eraser cuts freehand strokes, the object eraser removes whole objects.',
+  'zeichnen.radierer.art': 'Eraser type',
+  'zeichnen.radierer.teil': 'Partial',
+  'zeichnen.radierer.objekt': 'Object',
+  'zeichnen.radierer.groesse': 'Size',
+  'zeichnen.radierer.wisch': 'Palm erases',
+  'zeichnen.leeren': 'Clear page',
+  'zeichnen.leeren.titel': 'Clear page?',
+  'zeichnen.leeren.text': '{0} objects will be removed. Locked objects stay. You can undo this.',
+  'zeichnen.leeren.ja': 'Clear',
+  'zeichnen.leeren.nein': 'Cancel',
+};
+
+export default { de, fr, en };

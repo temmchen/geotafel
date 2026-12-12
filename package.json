@@ -1,0 +1,13 @@
+{
+  "name": "geotafel",
+  "private": true,
+  "type": "module",
+  "description": "Nur für die Tests: Die App selbst braucht keinen Build-Schritt und keine Pakete.",
+  "scripts": {
+    "test": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/run.mjs && node tests/sw-liste.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

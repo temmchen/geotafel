@@ -44,7 +44,9 @@ export class Verlauf {
     const b = this._stapel('*')[feld];
     const ea = a[a.length - 1], eb = b[b.length - 1];
     if (!ea && !eb) return null;
-    if (!eb || (ea && ea.nr > eb.nr)) return { stapel: this._stapel(seite) };
+    // Rückgängig nimmt den jüngsten Schritt, Wiederholen den zuletzt zurückgenommenen (kleinste Nummer)
+    const erster = feld === 'rueck' ? (ea && eb && ea.nr > eb.nr) : (ea && eb && ea.nr < eb.nr);
+    if (!eb || erster) return { stapel: this._stapel(seite) };
     return { stapel: this._stapel('*') };
   }
 

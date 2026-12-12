@@ -63,6 +63,7 @@ export const zustand = {
   tafelId: null,            // Kennung der gespeicherten Tafel
 };
 zustand.verlauf = new Verlauf(zustand.dok);
+zustand.seitenId = zustand.dok.seiten[0].id;
 
 const SCHLUESSEL = 'geotafel.einstellungen';
 const speicher = (typeof localStorage !== 'undefined') ? localStorage : null;
@@ -96,6 +97,7 @@ export function setzeDokument(dok, tafelId = null) {
   zustand.dok = dok;
   zustand.verlauf = new Verlauf(dok);
   zustand.seitenIndex = 0;
+  zustand.seitenId = dok.seiten[0].id;
   zustand.tafelId = tafelId;
   zustand.auswahl.clear();
   melde('dokument');
@@ -106,7 +108,11 @@ export function setzeDokument(dok, tafelId = null) {
 
 function nachOperation(op, umkehr, quelle) {
   const b = betroffen(op);
-  if (zustand.seitenIndex >= zustand.dok.seiten.length) zustand.seitenIndex = zustand.dok.seiten.length - 1;
+  // die geöffnete Seite über ihre Kennung festhalten (Seiten können verschoben oder entfernt worden sein)
+  const wo = zustand.dok.seiten.findIndex((x) => x.id === zustand.seitenId);
+  if (wo >= 0) zustand.seitenIndex = wo;
+  else if (zustand.seitenIndex >= zustand.dok.seiten.length) zustand.seitenIndex = zustand.dok.seiten.length - 1;
+  zustand.seitenId = zustand.dok.seiten[zustand.seitenIndex].id;
   const seite = aktuelleSeite();
   // Auswahl bereinigen (entfernte Objekte)
   if (zustand.auswahl.size) {
@@ -154,6 +160,7 @@ export function geheZuSeite(index) {
   const i = Math.max(0, Math.min(zustand.dok.seiten.length - 1, index));
   if (i === zustand.seitenIndex) return;
   zustand.seitenIndex = i;
+  zustand.seitenId = zustand.dok.seiten[i].id;
   zustand.auswahl.clear();
   melde('seite');
   melde('auswahl');

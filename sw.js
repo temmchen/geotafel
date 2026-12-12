@@ -1,0 +1,189 @@
+// sw.js – Service Worker der Geotafel: lädt beim Installieren alle Dateien einer Version vorab (offline im
+// Klassenraum) und liefert sie danach aus diesem versionierten Zwischenspeicher.
+// Muster aus eigener App temmchen/fx991 (sw.js, MIT), angepasst: Eine neue Version (VERSION erhöhen) wird im
+// Hintergrund komplett geladen und wartet. Sie übernimmt erst, wenn kein Fenster der App mehr offen ist – die
+// laufende Seite wird nie neu geladen (kein skipWaiting, solange eine Seite offen ist).
+// Auf temmchen.github.io teilen sich mehrere Apps den Ursprung: nur Zwischenspeicher mit „geotafel-“ anfassen
+// und nur Anfragen innerhalb des eigenen Bereichs (scope) beantworten.
+// Die Dateiliste pflegt `node tests/sw-liste.mjs --schreiben`.
+const VERSION = '0.1.0';
+const PREFIX = 'geotafel-';
+const CACHE = PREFIX + VERSION;
+
+/// Alle Dateien der App (relativ zu sw.js)
+const FILES = [
+  './',
+  // DATEIEN-ANFANG
+  'index.html',
+  'manifest.webmanifest',
+  'css/app.css',
+  'css/panels.css',
+  'css/seiten.css',
+  'css/tafeln.css',
+  'css/themen.css',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-32.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon.svg',
+  'icons/maskable-512.png',
+  'js/ansicht/kamera.js',
+  'js/ansicht/raster.js',
+  'js/ansicht/stile.js',
+  'js/ansicht/zeichner-basis.js',
+  'js/ansicht/zeichner.js',
+  'js/app.js',
+  'js/eingabe/tastatur.js',
+  'js/eingabe/zeiger-ereignisse.js',
+  'js/i18n.js',
+  'js/kern/auswahl.js',
+  'js/kern/geometrie.js',
+  'js/kern/glaetten.js',
+  'js/kern/radieren.js',
+  'js/kern/zahlformat.js',
+  'js/modell/dokument.js',
+  'js/modell/format.js',
+  'js/modell/objekte.js',
+  'js/modell/operationen.js',
+  'js/modell/typen-basis.js',
+  'js/modell/verlauf.js',
+  'js/modell/vorlagen.js',
+  'js/oberflaeche/aktualisierung.js',
+  'js/oberflaeche/fenster.js',
+  'js/oberflaeche/kontextleiste.js',
+  'js/oberflaeche/leiste.js',
+  'js/oberflaeche/meldung.js',
+  'js/oberflaeche/menue.js',
+  'js/oberflaeche/symbole.js',
+  'js/oberflaeche/thema.js',
+  'js/panels/einstellungen.js',
+  'js/panels/hilfe.js',
+  'js/panels/koppeln.js',
+  'js/panels/seiten.js',
+  'js/panels/tafeln.js',
+  'js/speicher/autospeichern.js',
+  'js/speicher/indexeddb.js',
+  'js/sprachen/alle.js',
+  'js/sprachen/auswahl.js',
+  'js/sprachen/panels.js',
+  'js/sprachen/seiten.js',
+  'js/sprachen/speicher.js',
+  'js/sprachen/zeichnen.js',
+  'js/version.js',
+  'js/werkzeuge/auswahl.js',
+  'js/werkzeuge/hand.js',
+  'js/werkzeuge/radierer.js',
+  'js/werkzeuge/register.js',
+  'js/werkzeuge/stift.js',
+  'js/zustand.js',
+  // DATEIEN-ENDE
+];
+
+// MARK: Installieren: alles frisch vom Server holen (am HTTP-Cache vorbei). Scheitert das (Netz weg), bleibt
+// die bisherige Version aktiv. Ist kein Fenster offen (erste Installation, App geschlossen), gleich übernehmen.
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+    const fenster = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!fenster.length) await self.skipWaiting();
+  })());
+});
+
+// MARK: Aktivieren: alte eigene Versionen löschen; noch nicht gesteuerte Seiten (erste Installation) übernehmen,
+// ohne sie neu zu laden
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+// MARK: Anfragen
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(scopePath)) return;          // andere Apps auf demselben Server
+  if (req.headers.has('range')) return;
+
+  if (req.mode === 'navigate') {
+    const rel = url.pathname.slice(scopePath.length);
+    // Start der App (auch ./?lang=fr, ./?beamer=1) → gespeichertes index.html
+    if (rel === '' || rel === 'index.html') event.respondWith(appShell(event));
+    else event.respondWith(networkFirst(event));
+    return;
+  }
+  event.respondWith(cacheFirst(event));
+});
+
+/// index.html dieser Version aus dem Zwischenspeicher (Suchteil ignorieren); fehlt es, aus dem Netz
+async function appShell(event) {
+  const cache = await caches.open(CACHE);
+  const cached = (await cache.match('index.html', { ignoreSearch: true }))
+    || (await cache.match('./', { ignoreSearch: true }));
+  if (cached) return plain(cached);
+  try {
+    const res = await fetch('index.html', { cache: 'no-cache' });
+    if (res && res.ok) {
+      if (res.type === 'basic') event.waitUntil(cache.put('index.html', res.clone()).catch(() => {}));
+      return plain(res);
+    }
+  } catch (e) { /* weiter unten */ }
+  try {
+    return await fetch(event.request);
+  } catch (e) {
+    return offlinePage();
+  }
+}
+
+/// Dateien dieser Version aus dem Zwischenspeicher; nur was fehlt, kommt aus dem Netz (und wird eingelagert)
+async function cacheFirst(event) {
+  const req = event.request;
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(req, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    const res = await fetch(req);
+    if (res && res.ok && res.type === 'basic') event.waitUntil(cache.put(req, res.clone()).catch(() => {}));
+    return res;
+  } catch (e) {
+    return Response.error();
+  }
+}
+
+/// andere Seiten im Bereich: Netz zuerst, sonst Zwischenspeicher
+async function networkFirst(event) {
+  try {
+    return await fetch(event.request);
+  } catch (e) {
+    const cache = await caches.open(CACHE);
+    return (await cache.match(event.request, { ignoreSearch: true })) || offlinePage();
+  }
+}
+
+/// Safari liefert umgeleitete Antworten nicht für Navigationen aus → ohne „redirected“ neu verpacken
+function plain(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+function offlinePage() {
+  const html = '<!doctype html><html lang="de"><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+    + '<title>Geotafel · offline</title>'
+    + '<body style="margin:0;padding:48px 20px;font:17px/1.45 -apple-system,system-ui,sans-serif;background:#1d2b25;color:#f2f4ef">'
+    + '<h1 style="font-size:22px">Geotafel</h1>'
+    + '<p>Bitte einmal mit Internetverbindung öffnen. Danach funktioniert die Tafel auch ohne Netz.</p>'
+    + '<p lang="fr">Veuillez l’ouvrir une fois avec une connexion Internet. Ensuite, le tableau fonctionne aussi hors ligne.</p>'
+    + '<p lang="en">Please open it once with an internet connection. After that, the board also works offline.</p>'
+    + '</body></html>';
+  return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}

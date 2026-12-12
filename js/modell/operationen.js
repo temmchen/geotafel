@@ -35,7 +35,13 @@ export function anwenden(dok, op) {
   switch (op.art) {
     case 'gruppe': {
       const umkehr = [];
-      for (const o of op.ops) umkehr.push(anwenden(dok, o));
+      try {
+        for (const o of op.ops) umkehr.push(anwenden(dok, o));
+      } catch (e) {
+        // ganz oder gar nicht: bisherige Teilschritte zurücknehmen
+        for (let i = umkehr.length - 1; i >= 0; i--) anwenden(dok, umkehr[i]);
+        throw e;
+      }
       return { art: 'gruppe', ops: umkehr.reverse() };
     }
     case 'hinzufuegen': {
