@@ -70,7 +70,9 @@ button {
   -webkit-user-select: none;
   user-select: none;
 }
-button:disabled { opacity: 0.38; cursor: default; }
+/* deaktiviert: Beschriftung bleibt lesbar (leise Schrift, Kontrast über 3:1), nur das Symbol wird blass */
+button:disabled { color: var(--schrift-leise); background: transparent; border-style: dashed; cursor: default; }
+button:disabled .symbol { opacity: 0.45; }
 button[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
 @media (hover: hover) {
   button:not(:disabled):not([aria-pressed="true"]):hover { background: var(--flaeche); border-color: var(--schrift-leise); }

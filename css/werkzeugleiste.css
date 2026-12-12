@@ -24,6 +24,35 @@ html[data-leiste="oben"] .gt-stapel { left: var(--rand-l); right: var(--rand-r);
 html[data-leiste="links"] .gt-stapel { top: var(--rand-o); bottom: var(--rand-u); left: var(--rand-l); flex-direction: row; }
 html[data-leiste="rechts"] .gt-stapel { top: var(--rand-o); bottom: var(--rand-u); right: var(--rand-r); flex-direction: row-reverse; }
 
+/* Hülle um scrollende Leisten mit Hinweis „es geht weiter“ an der abgeschnittenen Seite */
+.gt-huelle { position: relative; display: flex; flex: none; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; }
+.gt-huelle[hidden], html[data-eingeklappt] .gt-kl-huelle { display: none; }
+html[data-leiste="links"] .gt-huelle, html[data-leiste="rechts"] .gt-huelle { flex-direction: column; }
+.gt-huelle > .gt-werkzeugleiste, .gt-huelle > .gt-kontextleiste { flex: 0 1 auto; min-width: 0; min-height: 0; }
+.gt-hinweis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--ziel) * 0.85);
+  display: flex;
+  align-items: center;
+  color: var(--akzent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.gt-hinweis.gt-sichtbar { opacity: 1; }
+.gt-hinweis-anfang { left: 0; justify-content: flex-start; border-radius: var(--radius) 0 0 var(--radius);
+  background: linear-gradient(to right, var(--flaeche) 35%, color-mix(in srgb, var(--flaeche) 0%, transparent)); }
+.gt-hinweis-ende { right: 0; justify-content: flex-end; border-radius: 0 var(--radius) var(--radius) 0;
+  background: linear-gradient(to left, var(--flaeche) 35%, color-mix(in srgb, var(--flaeche) 0%, transparent)); }
+.gt-senkrecht .gt-hinweis { left: 0; right: 0; width: auto; height: calc(var(--ziel) * 0.85); justify-content: center; }
+.gt-senkrecht .gt-hinweis-anfang { top: 0; bottom: auto; align-items: flex-start; border-radius: var(--radius) var(--radius) 0 0;
+  background: linear-gradient(to bottom, var(--flaeche) 35%, color-mix(in srgb, var(--flaeche) 0%, transparent)); }
+.gt-senkrecht .gt-hinweis-ende { top: auto; bottom: 0; align-items: flex-end; border-radius: 0 0 var(--radius) var(--radius);
+  background: linear-gradient(to top, var(--flaeche) 35%, color-mix(in srgb, var(--flaeche) 0%, transparent)); }
+.gt-senkrecht .gt-hinweis .symbol { transform: rotate(90deg); }
+
 /* nie breiter als das Fenster: in der Breite scrollen statt überstehen */
 html:not([data-leiste]) .gt-stapel > *, html[data-leiste="unten"] .gt-stapel > *, html[data-leiste="oben"] .gt-stapel > * {
   max-width: min(100%, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
@@ -150,6 +179,8 @@ html[data-leiste="rechts"] .gt-klapp .symbol { transform: rotate(-90deg); }
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   right: calc(env(safe-area-inset-right, 0px) + 8px);
   max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 html[data-leiste="oben"] .gt-dauerleiste { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
 html[data-leiste="rechts"] .gt-dauerleiste { right: auto; left: calc(env(safe-area-inset-left, 0px) + 8px); }
@@ -213,7 +244,7 @@ html[data-leiste="rechts"] .gt-dauerleiste { right: auto; left: calc(env(safe-ar
   touch-action: pan-x;
   flex: none;
 }
-.gt-kontextleiste[hidden], html[data-eingeklappt] .gt-kontextleiste { display: none; }
+.gt-kontextleiste[hidden] { display: none; }
 html[data-leiste="links"] .gt-kontextleiste,
 html[data-leiste="rechts"] .gt-kontextleiste {
   flex-direction: column;

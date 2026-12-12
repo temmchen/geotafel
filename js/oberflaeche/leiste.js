@@ -55,6 +55,47 @@ export function setzeText(b, text, label = text) {
   b.title = label;
 }
 
+/// Hülle um eine scrollende Leiste: weicher Verlauf mit Pfeil an jeder Seite, an der es weitergeht
+/// (nur Anzeige, wischen oder Mausrad blättert). Liefert { huelle, pruefe }.
+export function mitHinweisen(el) {
+  const huelle = document.createElement('div');
+  huelle.className = 'gt-huelle';
+  const hinweis = (seite) => {
+    const h = document.createElement('div');
+    h.className = 'gt-hinweis gt-hinweis-' + seite;
+    h.setAttribute('aria-hidden', 'true');
+    h.innerHTML = symbol(seite === 'anfang' ? 'links' : 'rechts');
+    return h;
+  };
+  const anfang = hinweis('anfang'), ende = hinweis('ende');
+  huelle.append(el, anfang, ende);
+  let geplant = false;
+  function pruefe() {
+    if (geplant) return;
+    geplant = true;
+    requestAnimationFrame(() => {
+      geplant = false;
+      const senkrecht = getComputedStyle(el).flexDirection.startsWith('column');
+      huelle.classList.toggle('gt-senkrecht', senkrecht);
+      const pos = senkrecht ? el.scrollTop : el.scrollLeft;
+      const rest = senkrecht ? el.scrollHeight - el.clientHeight - pos : el.scrollWidth - el.clientWidth - pos;
+      anfang.classList.toggle('gt-sichtbar', pos > 2);
+      ende.classList.toggle('gt-sichtbar', rest > 2);
+    });
+  }
+  el.addEventListener('scroll', pruefe, { passive: true });
+  // Mausrad senkrecht blättert eine waagrechte Leiste
+  el.addEventListener('wheel', (e) => {
+    if (getComputedStyle(el).flexDirection.startsWith('column') || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(pruefe).observe(el);
+  if (typeof MutationObserver === 'function') new MutationObserver(pruefe).observe(el, { childList: true, subtree: true });
+  return { huelle, pruefe };
+}
+
 function begrenze(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 let offen = null;             // { pop, anker, schliessen }
@@ -124,7 +165,9 @@ function werkzeugleiste(k) {
   el.className = 'gt-werkzeugleiste';
   el.setAttribute('role', 'toolbar');
   abschirmen(el);
-  stapel(k).prepend(el);
+  const { huelle } = mitHinweisen(el);
+  huelle.classList.add('gt-wz-huelle');
+  stapel(k).prepend(huelle);
 
   let zuletzt = {};
   try { zuletzt = JSON.parse(localStorage.getItem(ZULETZT) || '{}') || {}; } catch (e) { zuletzt = {}; }
@@ -223,6 +266,7 @@ function werkzeugleiste(k) {
     el.setAttribute('aria-orientation', (lage === 'links' || lage === 'rechts') ? 'vertical' : 'horizontal');
     el.setAttribute('aria-label', k.t('ui.werkzeugleiste'));
     const gruppen = eintraege();
+    el.appendChild(verlauf());
 
     if (k.einstellungen.leisteEingeklappt) {
       for (const [g, liste] of gruppen) {
@@ -258,6 +302,24 @@ function werkzeugleiste(k) {
     }));
     zustaende();
     sichtbarMachen();
+  }
+
+  // Rückgängig und Wiederholen stehen immer am Anfang der Leiste (am Board unten in Reichweite)
+  let rueckKnopf = null, vorKnopf = null;
+  function verlauf() {
+    const a = document.createElement('div');
+    a.className = 'gt-abschnitt gt-verlauf';
+    a.setAttribute('role', 'group');
+    a.setAttribute('aria-label', k.t('ui.verlauf'));
+    rueckKnopf = knopf({ klasse: 'gt-wz', sym: 'rueck', text: k.t('ui.rueck'), fn: () => { k.rueckgaengig(); verlaufZustand(); } });
+    vorKnopf = knopf({ klasse: 'gt-wz', sym: 'vor', text: k.t('ui.vor'), fn: () => { k.wiederholen(); verlaufZustand(); } });
+    a.append(rueckKnopf, vorKnopf);
+    verlaufZustand();
+    return a;
+  }
+  function verlaufZustand() {
+    if (rueckKnopf) rueckKnopf.disabled = !k.kannRueck();
+    if (vorKnopf) vorKnopf.disabled = !k.kannVor();
   }
 
   function sichtbarMachen() {
@@ -312,6 +374,7 @@ function werkzeugleiste(k) {
   });
   k.an('sprache', spaeterAnpassen);
   for (const ev of ['operation', 'seite', 'auswahl', 'leiste']) k.an(ev, zustaende);
+  for (const ev of ['operation', 'seite', 'dokument']) k.an(ev, verlaufZustand);
   if (typeof ResizeObserver === 'function') {
     let mass = '';
     new ResizeObserver(() => {
@@ -387,9 +450,10 @@ function dauerleiste(k) {
     return g;
   }
 
-  const gVerlauf = gruppe('verlauf', 1);
-  teil('rueck', 1, 'rueck', () => { k.rueckgaengig(); zustaende(); }, gVerlauf);
-  teil('vor', 1, 'vor', () => { k.wiederholen(); zustaende(); }, gVerlauf);
+  // Rückgängig/Wiederholen stehen auch vorn in der Werkzeugleiste; hier entfallen sie bei Platzmangel
+  const gVerlauf = gruppe('verlauf', 2);
+  teil('rueck', 2, 'rueck', () => { k.rueckgaengig(); zustaende(); }, gVerlauf);
+  teil('vor', 2, 'vor', () => { k.wiederholen(); zustaende(); }, gVerlauf);
 
   const gSeiten = gruppe('seiten', 1);
   teil('seiteZurueck', 1, 'links', () => k.geheZuSeite(k.zustand.seitenIndex - 1), gSeiten);

@@ -7,7 +7,7 @@
 import { werkzeug } from '../werkzeuge/register.js';
 import { STIFT_FARBEN, STAERKEN, farbe, tafel } from '../ansicht/stile.js';
 import { mitEinheit } from '../kern/zahlformat.js';
-import { stapel, abschirmen, knopf, setzeText } from './leiste.js';
+import { stapel, abschirmen, knopf, setzeText, mitHinweisen } from './leiste.js';
 import { symbol } from './symbole.js';
 
 const MARKER_STAERKEN = { fein: 3, mittel: 5, dick: 9 };
@@ -36,7 +36,10 @@ export function einrichten(k) {
   el.setAttribute('role', 'toolbar');
   el.hidden = true;
   abschirmen(el);
-  stapel(k).appendChild(el);
+  const { huelle, pruefe } = mitHinweisen(el);
+  huelle.classList.add('gt-kl-huelle');
+  huelle.hidden = true;
+  stapel(k).appendChild(huelle);
 
   let aktualisierer = [];
   let ziehtRegler = false;
@@ -230,8 +233,10 @@ export function einrichten(k) {
     if (def && typeof def.eigeneOptionen === 'function') {
       try { eig = def.eigeneOptionen(k) || []; } catch (e) { console.error(e); }
     }
-    if (!def || (!opt.length && !eig.length)) { el.hidden = true; return; }
+    if (!def || (!opt.length && !eig.length)) { el.hidden = true; huelle.hidden = true; return; }
     el.hidden = false;
+    huelle.hidden = false;
+    pruefe();
 
     const n = k.t('werkzeug.' + id);
     const name = n === 'werkzeug.' + id ? id : n;
