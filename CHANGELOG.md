@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.1 – 13.12.2026
+
+- Handy-Kopplung eingerichtet: Der Kopplungs-Server läuft, „Handy koppeln“ (Taste Q) zeigt jetzt den QR-Code.
+  Die Stick-Fassung bleibt ohne Kopplung.
+
 ## 1.1.0 – 12.12.2026
 
 - Meine Apps: Fenster mit Kacheln für die eigenen Web-Apps (Liste in `js/meine-apps.json`), App im Fenster oder

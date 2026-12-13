@@ -243,6 +243,12 @@ test.describe('Handy-Kopplung über den Ersatz-Server', () => {
     const page = await context.newPage();
     const fehler = sammleFehler(page);
     await page.addInitScript(() => localStorage.removeItem('geotafel-server'));
+    // Seit die Adresse des Servers eingetragen ist: für diesen Fall die Einstellung mit leerer Adresse ausliefern
+    await context.route('**/js/kopplung/konfig.js', async (route) => {
+      const antwort = await route.fetch();
+      const text = (await antwort.text()).replace(/export const SERVER = '[^']*';/, "export const SERVER = '';");
+      await route.fulfill({ response: antwort, body: text });
+    });
     await oeffne(page, '?lang=de');
     await app(page, (k) => k.melde('koppeln'));
     await expect(page.locator('.koppeln')).toContainText('Anleitung zum Einrichten');

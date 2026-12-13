@@ -4,7 +4,7 @@
 // Für Tests lässt sich die Adresse überschreiben – aber NUR, wenn die Seite von localhost / 127.0.0.1 läuft:
 // localStorage-Schlüssel `geotafel-server` (z. B. 'http://127.0.0.1:8790').
 
-export const SERVER = '';
+export const SERVER = 'https://geotafel-kopplung.temmchen.workers.dev';
 /// Adresse der veröffentlichten App (steht im QR-Link)
 export const OEFFENTLICH = 'https://temmchen.github.io/geotafel/';
 /// Anleitung zum Einrichten des Servers

@@ -18,7 +18,7 @@
 .koppeln-knoepfe .knopf { flex: 1 1 auto; }
 .koppeln-konto { margin-top: 8px; }
 .koppeln-inaktiv { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; }
-.koppeln-inaktiv select, .handy-wahl select { min-height: var(--ziel); font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand-feld); border-radius: var(--radius); padding: 0 8px; }
+.koppeln-inaktiv select, .handy-wahl select { min-height: var(--ziel); height: var(--ziel); -webkit-appearance: menulist-button; appearance: menulist-button; font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand-feld); border-radius: var(--radius); padding: 0 8px; }
 .koppeln select:focus-visible, .handy select:focus-visible, .handy textarea:focus-visible, .handy input:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .datenschutz .ds-abschnitt { margin: 6px 0 10px; }
 .datenschutz .einst-ueberschrift { text-transform: none; letter-spacing: 0; font-size: 1.02em; color: var(--schrift); }

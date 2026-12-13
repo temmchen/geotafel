@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.1.0 · Stick-Fassung · 12.12.2026 -->
+<!-- Geotafel 1.1.1 · Stick-Fassung · 13.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2411,7 +2411,7 @@ html[data-thema="dunkel"] {
 .koppeln-knoepfe .knopf { flex: 1 1 auto; }
 .koppeln-konto { margin-top: 8px; }
 .koppeln-inaktiv { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; }
-.koppeln-inaktiv select, .handy-wahl select { min-height: var(--ziel); font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand-feld); border-radius: var(--radius); padding: 0 8px; }
+.koppeln-inaktiv select, .handy-wahl select { min-height: var(--ziel); height: var(--ziel); -webkit-appearance: menulist-button; appearance: menulist-button; font: inherit; color: var(--schrift); background: var(--flaeche-2); border: var(--randbreite) solid var(--rand-feld); border-radius: var(--radius); padding: 0 8px; }
 .koppeln select:focus-visible, .handy select:focus-visible, .handy textarea:focus-visible, .handy input:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .datenschutz .ds-abschnitt { margin: 6px 0 10px; }
 .datenschutz .einst-ueberschrift { text-transform: none; letter-spacing: 0; font-size: 1.02em; color: var(--schrift); }
@@ -2572,7 +2572,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 };
 
 // ── js/modell/objekte.js ──
@@ -17793,7 +17793,7 @@ __exportiere(__ns, { "istEntwicklung": () => istEntwicklung, "serverAdresse": ()
 // Für Tests lässt sich die Adresse überschreiben – aber NUR, wenn die Seite von localhost / 127.0.0.1 läuft:
 // localStorage-Schlüssel `geotafel-server` (z. B. 'http://127.0.0.1:8790').
 
-const SERVER = '';
+const SERVER = 'https://geotafel-kopplung.temmchen.workers.dev';
 /// Adresse der veröffentlichten App (steht im QR-Link)
 const OEFFENTLICH = 'https://temmchen.github.io/geotafel/';
 /// Anleitung zum Einrichten des Servers
