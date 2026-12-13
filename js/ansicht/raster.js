@@ -14,6 +14,20 @@ export const LINEATUR_STANDARD = 8;
 const SCHRIFT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const MAX_LINIEN = 4000;   // Schutz gegen entgleiste Ausschnitte
 
+// Verkleinerte Abbildung (z. B. externer Monitor an der App: die Ansicht wird größer gelegt und verkleinert gezeigt).
+// abbild = Bildpunkte des Ausgabegeräts je CSS-Pixel; unter 1 wären Rasterlinien dünner als ein Bildpunkt und verschwänden.
+let abbild = 1;
+export function setzeAbbild(f) {
+  abbild = (Number.isFinite(f) && f > 0 && f < 1) ? Math.max(0.1, f) : 1;
+  return abbild;
+}
+export const abbildFaktor = () => abbild;
+
+/// Mindestbreite einer Linie in Gerätepixeln, damit sie nach der Verkleinerung noch einen Bildpunkt breit ist
+export function mindestBreite(d = 1, f = 1) {
+  return f < 1 ? Math.max(1, Math.round(d / f)) : 1;
+}
+
 // MARK: reine Hilfsrechnungen
 
 /// Deckkraft einer Stufe nach dem Linienabstand in Pixeln: unter `ab` unsichtbar, ab `voll` ganz da, dazwischen weich
@@ -103,6 +117,8 @@ function geraet(ctx, a) {
   const m = ctx.getTransform ? ctx.getTransform() : null;
   const d = (m && m.a) || 1;
   const g = { d, ox: m ? m.e : 0, oy: m ? m.f : 0, f: a.massstab * d, b: a.breite * d, h: a.hoehe * d };
+  g.mind = mindestBreite(d, abbild);
+  g.klein = abbild < 1;
   g.X = (wx) => g.ox + (wx - a.x) * g.f;
   g.Y = (wy) => g.oy + (wy - a.y) * g.f;
   return g;
@@ -146,14 +162,14 @@ function schar(ctx, g, a, nx, ny, s, r, lw) {
 
 /// alle Stufen einer Papierart als Linienscharen mit den gegebenen Normalen
 function linienStufen(ctx, g, a, t, liste, normalen) {
-  const sichtbar = sichtbareStufen(liste, a.massstab);
+  const sichtbar = sichtbareStufen(liste, a.massstab * abbild);
   for (let i = 0; i < sichtbar.length; i++) {
     const st = sichtbar[i];
     if (st.deckkraft < 0.02) continue;
     const grob = sichtbar[i + 1];
     const r = grob ? Math.round(grob.schritt / st.schritt) : 0;
-    const lw = geraeteBreite(st.breite, g.d);
-    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
+    const lw = Math.max(g.mind, geraeteBreite(st.breite, g.d));
+    ctx.globalAlpha = Math.min(1, st.deckkraft * (g.klein ? 1.3 : a.beamer ? 1.6 : 1));   // Beamer: kräftigeres Raster
     ctx.strokeStyle = t[st.farbe];
     ctx.lineWidth = lw;
     ctx.beginPath();
@@ -165,7 +181,7 @@ function linienStufen(ctx, g, a, t, liste, normalen) {
 
 function punkteStufen(ctx, g, a, t, liste) {
   const [x0, y0, x1, y1] = sicht(a);
-  const sichtbar = sichtbareStufen(liste, a.massstab);
+  const sichtbar = sichtbareStufen(liste, a.massstab * abbild);
   for (let i = 0; i < sichtbar.length; i++) {
     const st = sichtbar[i];
     if (st.deckkraft < 0.02) continue;
@@ -174,8 +190,8 @@ function punkteStufen(ctx, g, a, t, liste) {
     const [i0, i1] = sichtbareIndizes(x0, x1 - x0, st.schritt);
     const [j0, j1] = sichtbareIndizes(y0, y1 - y0, st.schritt);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 80000) continue;
-    const gr = geraeteBreite(st.breite, g.d);
-    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
+    const gr = Math.max(g.mind, geraeteBreite(st.breite, g.d));
+    ctx.globalAlpha = Math.min(1, st.deckkraft * (g.klein ? 1.3 : a.beamer ? 1.6 : 1));   // Beamer: kräftigeres Raster
     ctx.fillStyle = t[st.farbe];
     ctx.beginPath();                                  // alle Punkte einer Stufe in einem Pfad: eine Füllung
     for (let j = j0; j <= j1; j++) {
@@ -212,7 +228,7 @@ function schrift(ctx, text, x, y, t, d) {
 /// Achsenkreuz durch den Weltursprung mit Pfeilen; namen = [waagrecht, senkrecht]
 function achsenkreuz(ctx, g, t, namen) {
   const d = g.d, ax = g.X(0), ay = g.Y(0);
-  const lw = geraeteBreite(1.4, d);
+  const lw = Math.max(g.mind, geraeteBreite(1.4, d));
   const sx = scharf(ax, lw), sy = scharf(ay, lw);
   const l = 9 * d, w = 4 * d, rand = 2 * d;
   ctx.strokeStyle = t.achse;
@@ -247,7 +263,7 @@ function koordinaten(ctx, g, a, t) {
   const teilung = pxCm >= 5 ? 1 : beschriftungsSchritt(pxCm, 5);
   const zahlen = (g.b >= 240 && g.h >= 160) ? beschriftungsSchritt(pxCm, 34) : Infinity;
   const [x0, y0, x1, y1] = sicht(a);
-  const lw = geraeteBreite(1, d), lt = 4 * d;
+  const lw = Math.max(g.mind, geraeteBreite(1, d)), lt = 4 * d;
   // Teilstriche
   ctx.lineWidth = lw;
   ctx.beginPath();
@@ -314,16 +330,16 @@ function polar(ctx, g, a, t) {
   const kreise = sichtbareStufen([
     { schritt: 10, farbe: 'raster', alpha: 1, breite: 0.6, ab: 3, voll: 7 },
     { schritt: 50, farbe: 'rasterStark', alpha: 0.8, breite: 0.6, fest: true },
-  ], a.massstab);
+  ], a.massstab * abbild);
   for (let i = 0; i < kreise.length; i++) {
     const st = kreise[i];
     if (st.deckkraft < 0.02) continue;
     const r = kreise[i + 1] ? Math.round(kreise[i + 1].schritt / st.schritt) : 0;
     const [k0, k1] = sichtbareIndizes(rMin, rMax - rMin, st.schritt);
     if (k1 - k0 > MAX_LINIEN) continue;
-    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
+    ctx.globalAlpha = Math.min(1, st.deckkraft * (g.klein ? 1.3 : a.beamer ? 1.6 : 1));   // Beamer: kräftigeres Raster
     ctx.strokeStyle = t[st.farbe];
-    ctx.lineWidth = geraeteBreite(st.breite, d);
+    ctx.lineWidth = Math.max(g.mind, geraeteBreite(st.breite, d));
     ctx.beginPath();
     for (let k = Math.max(1, k0); k <= k1; k++) {
       if (r && k % r === 0) continue;
@@ -341,7 +357,7 @@ function polar(ctx, g, a, t) {
     if (anfang >= ende) return;
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = t[farbe];
-    ctx.lineWidth = geraeteBreite(0.6, d);
+    ctx.lineWidth = Math.max(g.mind, geraeteBreite(0.6, d));
     ctx.beginPath();
     for (let w = 0; w < 360; w += grad) {
       if (w % ausser === 0) continue;

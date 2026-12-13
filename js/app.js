@@ -25,7 +25,7 @@ import { setzeVorstufe } from './zustand.js';
 import { freieFlaeche, freieFlaecheNeu } from './instrumente/platte.js';
 import { Kamera, PX_PRO_MM } from './ansicht/kamera.js';
 import { TAFEL_NAMEN } from './ansicht/stile.js';
-import { PAPIERE } from './ansicht/raster.js';
+import { PAPIERE, setzeAbbild } from './ansicht/raster.js';
 import { Zeichner } from './ansicht/zeichner.js';
 import { Eingabe } from './eingabe/zeiger-ereignisse.js';
 import { werkzeug } from './werkzeuge/register.js';
@@ -324,4 +324,7 @@ aktualisierungEinrichten(k);
 
 // Startzeit (ms seit Beginn des Ladens) bis zur ersten bedienbaren Tafel – für die Leistungsmessung (tests/browser/leistung.spec.js)
 window.__bereitMs = Math.round(performance.now());
+// Brücke für die App am externen Monitor: f = Bildpunkte des Monitors je CSS-Pixel (unter 1 = verkleinerte Abbildung),
+// 1 oder nichts = normal. Das Raster bleibt dann mindestens einen Bildpunkt breit und wird kräftiger gezeichnet.
+window.geotafelSetzeAbbild = (f) => { const w = setzeAbbild(Number(f)); zeichner.plane('alles'); return w; };
 window.geotafelBereit = true;

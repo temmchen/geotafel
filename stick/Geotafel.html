@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.1.1 · Stick-Fassung · 13.12.2026 -->
+<!-- Geotafel 1.1.2 · Stick-Fassung · 13.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2572,7 +2572,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 };
 
 // ── js/modell/objekte.js ──
@@ -6848,7 +6848,7 @@ const STAERKEN = { fein: 0.35, mittel: 0.7, dick: 1.4 };
 // ── js/ansicht/raster.js ──
 __def["js/ansicht/raster.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "deckkraft": () => deckkraft, "sichtbareIndizes": () => sichtbareIndizes, "rest": () => rest, "scharf": () => scharf, "geraeteBreite": () => geraeteBreite, "stufen": () => stufen, "sichtbareStufen": () => sichtbareStufen, "beschriftungsSchritt": () => beschriftungsSchritt, "abstandsBereich": () => abstandsBereich, "zeichneRaster": () => zeichneRaster, "PAPIERE": () => PAPIERE, "LINEATUREN": () => LINEATUREN, "LINEATUR_STANDARD": () => LINEATUR_STANDARD });
+__exportiere(__ns, { "setzeAbbild": () => setzeAbbild, "mindestBreite": () => mindestBreite, "deckkraft": () => deckkraft, "sichtbareIndizes": () => sichtbareIndizes, "rest": () => rest, "scharf": () => scharf, "geraeteBreite": () => geraeteBreite, "stufen": () => stufen, "sichtbareStufen": () => sichtbareStufen, "beschriftungsSchritt": () => beschriftungsSchritt, "abstandsBereich": () => abstandsBereich, "zeichneRaster": () => zeichneRaster, "PAPIERE": () => PAPIERE, "LINEATUREN": () => LINEATUREN, "LINEATUR_STANDARD": () => LINEATUR_STANDARD, "abbildFaktor": () => abbildFaktor });
 // raster.js – Papier der Seite: Karo, Kästchen, Millimeter, Linien, Punkte, leer, Koordinaten, Polar, isometrisch.
 // zeichneRaster(ctx, seite, a): ctx in Pixeln (die Skalierung mit devicePixelRatio darf schon gesetzt sein);
 // a = { x, y (Weltpunkt links oben), massstab (Pixel je mm), breite, hoehe (Pixel) }.
@@ -6864,6 +6864,20 @@ const LINEATUR_STANDARD = 8;
 
 const SCHRIFT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const MAX_LINIEN = 4000;   // Schutz gegen entgleiste Ausschnitte
+
+// Verkleinerte Abbildung (z. B. externer Monitor an der App: die Ansicht wird größer gelegt und verkleinert gezeigt).
+// abbild = Bildpunkte des Ausgabegeräts je CSS-Pixel; unter 1 wären Rasterlinien dünner als ein Bildpunkt und verschwänden.
+let abbild = 1;
+function setzeAbbild(f) {
+  abbild = (Number.isFinite(f) && f > 0 && f < 1) ? Math.max(0.1, f) : 1;
+  return abbild;
+}
+const abbildFaktor = () => abbild;
+
+/// Mindestbreite einer Linie in Gerätepixeln, damit sie nach der Verkleinerung noch einen Bildpunkt breit ist
+function mindestBreite(d = 1, f = 1) {
+  return f < 1 ? Math.max(1, Math.round(d / f)) : 1;
+}
 
 // MARK: reine Hilfsrechnungen
 
@@ -6954,6 +6968,8 @@ function geraet(ctx, a) {
   const m = ctx.getTransform ? ctx.getTransform() : null;
   const d = (m && m.a) || 1;
   const g = { d, ox: m ? m.e : 0, oy: m ? m.f : 0, f: a.massstab * d, b: a.breite * d, h: a.hoehe * d };
+  g.mind = mindestBreite(d, abbild);
+  g.klein = abbild < 1;
   g.X = (wx) => g.ox + (wx - a.x) * g.f;
   g.Y = (wy) => g.oy + (wy - a.y) * g.f;
   return g;
@@ -6997,14 +7013,14 @@ function schar(ctx, g, a, nx, ny, s, r, lw) {
 
 /// alle Stufen einer Papierart als Linienscharen mit den gegebenen Normalen
 function linienStufen(ctx, g, a, t, liste, normalen) {
-  const sichtbar = sichtbareStufen(liste, a.massstab);
+  const sichtbar = sichtbareStufen(liste, a.massstab * abbild);
   for (let i = 0; i < sichtbar.length; i++) {
     const st = sichtbar[i];
     if (st.deckkraft < 0.02) continue;
     const grob = sichtbar[i + 1];
     const r = grob ? Math.round(grob.schritt / st.schritt) : 0;
-    const lw = geraeteBreite(st.breite, g.d);
-    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
+    const lw = Math.max(g.mind, geraeteBreite(st.breite, g.d));
+    ctx.globalAlpha = Math.min(1, st.deckkraft * (g.klein ? 1.3 : a.beamer ? 1.6 : 1));   // Beamer: kräftigeres Raster
     ctx.strokeStyle = t[st.farbe];
     ctx.lineWidth = lw;
     ctx.beginPath();
@@ -7016,7 +7032,7 @@ function linienStufen(ctx, g, a, t, liste, normalen) {
 
 function punkteStufen(ctx, g, a, t, liste) {
   const [x0, y0, x1, y1] = sicht(a);
-  const sichtbar = sichtbareStufen(liste, a.massstab);
+  const sichtbar = sichtbareStufen(liste, a.massstab * abbild);
   for (let i = 0; i < sichtbar.length; i++) {
     const st = sichtbar[i];
     if (st.deckkraft < 0.02) continue;
@@ -7025,8 +7041,8 @@ function punkteStufen(ctx, g, a, t, liste) {
     const [i0, i1] = sichtbareIndizes(x0, x1 - x0, st.schritt);
     const [j0, j1] = sichtbareIndizes(y0, y1 - y0, st.schritt);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 80000) continue;
-    const gr = geraeteBreite(st.breite, g.d);
-    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
+    const gr = Math.max(g.mind, geraeteBreite(st.breite, g.d));
+    ctx.globalAlpha = Math.min(1, st.deckkraft * (g.klein ? 1.3 : a.beamer ? 1.6 : 1));   // Beamer: kräftigeres Raster
     ctx.fillStyle = t[st.farbe];
     ctx.beginPath();                                  // alle Punkte einer Stufe in einem Pfad: eine Füllung
     for (let j = j0; j <= j1; j++) {
@@ -7063,7 +7079,7 @@ function schrift(ctx, text, x, y, t, d) {
 /// Achsenkreuz durch den Weltursprung mit Pfeilen; namen = [waagrecht, senkrecht]
 function achsenkreuz(ctx, g, t, namen) {
   const d = g.d, ax = g.X(0), ay = g.Y(0);
-  const lw = geraeteBreite(1.4, d);
+  const lw = Math.max(g.mind, geraeteBreite(1.4, d));
   const sx = scharf(ax, lw), sy = scharf(ay, lw);
   const l = 9 * d, w = 4 * d, rand = 2 * d;
   ctx.strokeStyle = t.achse;
@@ -7098,7 +7114,7 @@ function koordinaten(ctx, g, a, t) {
   const teilung = pxCm >= 5 ? 1 : beschriftungsSchritt(pxCm, 5);
   const zahlen = (g.b >= 240 && g.h >= 160) ? beschriftungsSchritt(pxCm, 34) : Infinity;
   const [x0, y0, x1, y1] = sicht(a);
-  const lw = geraeteBreite(1, d), lt = 4 * d;
+  const lw = Math.max(g.mind, geraeteBreite(1, d)), lt = 4 * d;
   // Teilstriche
   ctx.lineWidth = lw;
   ctx.beginPath();
@@ -7165,16 +7181,16 @@ function polar(ctx, g, a, t) {
   const kreise = sichtbareStufen([
     { schritt: 10, farbe: 'raster', alpha: 1, breite: 0.6, ab: 3, voll: 7 },
     { schritt: 50, farbe: 'rasterStark', alpha: 0.8, breite: 0.6, fest: true },
-  ], a.massstab);
+  ], a.massstab * abbild);
   for (let i = 0; i < kreise.length; i++) {
     const st = kreise[i];
     if (st.deckkraft < 0.02) continue;
     const r = kreise[i + 1] ? Math.round(kreise[i + 1].schritt / st.schritt) : 0;
     const [k0, k1] = sichtbareIndizes(rMin, rMax - rMin, st.schritt);
     if (k1 - k0 > MAX_LINIEN) continue;
-    ctx.globalAlpha = a.beamer ? Math.min(1, st.deckkraft * 1.6) : st.deckkraft;   // Beamer: kräftigeres Raster
+    ctx.globalAlpha = Math.min(1, st.deckkraft * (g.klein ? 1.3 : a.beamer ? 1.6 : 1));   // Beamer: kräftigeres Raster
     ctx.strokeStyle = t[st.farbe];
-    ctx.lineWidth = geraeteBreite(st.breite, d);
+    ctx.lineWidth = Math.max(g.mind, geraeteBreite(st.breite, d));
     ctx.beginPath();
     for (let k = Math.max(1, k0); k <= k1; k++) {
       if (r && k % r === 0) continue;
@@ -7192,7 +7208,7 @@ function polar(ctx, g, a, t) {
     if (anfang >= ende) return;
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = t[farbe];
-    ctx.lineWidth = geraeteBreite(0.6, d);
+    ctx.lineWidth = Math.max(g.mind, geraeteBreite(0.6, d));
     ctx.beginPath();
     for (let w = 0; w < 360; w += grad) {
       if (w % ausser === 0) continue;
@@ -52787,7 +52803,7 @@ const { setzeVorstufe } = __hole('js/zustand.js');
 const { freieFlaeche, freieFlaecheNeu } = __hole('js/instrumente/platte.js');
 const { Kamera, PX_PRO_MM } = __hole('js/ansicht/kamera.js');
 const { TAFEL_NAMEN } = __hole('js/ansicht/stile.js');
-const { PAPIERE } = __hole('js/ansicht/raster.js');
+const { PAPIERE, setzeAbbild } = __hole('js/ansicht/raster.js');
 const { Zeichner } = __hole('js/ansicht/zeichner.js');
 const { Eingabe } = __hole('js/eingabe/zeiger-ereignisse.js');
 const { werkzeug } = __hole('js/werkzeuge/register.js');
@@ -53086,6 +53102,9 @@ aktualisierungEinrichten(k);
 
 // Startzeit (ms seit Beginn des Ladens) bis zur ersten bedienbaren Tafel – für die Leistungsmessung (tests/browser/leistung.spec.js)
 window.__bereitMs = Math.round(performance.now());
+// Brücke für die App am externen Monitor: f = Bildpunkte des Monitors je CSS-Pixel (unter 1 = verkleinerte Abbildung),
+// 1 oder nichts = normal. Das Raster bleibt dann mindestens einen Bildpunkt breit und wird kräftiger gezeichnet.
+window.geotafelSetzeAbbild = (f) => { const w = setzeAbbild(Number(f)); zeichner.plane('alles'); return w; };
 window.geotafelBereit = true;
 };
 

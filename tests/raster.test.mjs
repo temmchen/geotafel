@@ -87,3 +87,15 @@ run('Raster: Abstand vom Ursprung', () => {
   const [e] = abstandsBereich(20, -5, 40, 5);
   near(e, 20, 1e-9, 'Achse schneidet den Ausschnitt');
 });
+
+import { setzeAbbild, abbildFaktor, mindestBreite } from '../js/ansicht/raster.js';
+
+run('Raster: verkleinerte Abbildung (externer Monitor)', () => {
+  check(mindestBreite(3, 1) === 1 && mindestBreite(2, 1.5) === 1, 'ohne Verkleinerung bleibt es bei einem Gerätepixel');
+  check(mindestBreite(3, 0.5) === 6, 'halbe Abbildung bei dreifacher Dichte → 6 Gerätepixel = 1 Bildpunkt');
+  check(mindestBreite(1, 0.25) === 4, 'Viertel-Abbildung → 4 Gerätepixel');
+  check(setzeAbbild(0.5) === 0.5 && abbildFaktor() === 0.5, 'Faktor wird übernommen');
+  check(setzeAbbild(0.01) === 0.1, 'nach unten begrenzt');
+  check(setzeAbbild(2) === 1 && setzeAbbild(NaN) === 1 && setzeAbbild(0) === 1, 'ungültig oder ≥ 1 → normal');
+  check(abbildFaktor() === 1, 'am Ende wieder normal');
+});

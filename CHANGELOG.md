@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.2 – 13.12.2026
+
+- Externer Monitor an der App: Wird die Tafel verkleinert abgebildet, bleibt das Raster mindestens einen Bildpunkt
+  breit und wird etwas kräftiger gezeichnet (vorher verschwand es auf dunkler Tafel). Im Browser ändert sich nichts.
+
 ## 1.1.1 – 13.12.2026
 
 - Handy-Kopplung eingerichtet: Der Kopplungs-Server läuft, „Handy koppeln“ (Taste Q) zeigt jetzt den QR-Code.
