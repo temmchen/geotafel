@@ -2,7 +2,8 @@
 //   ein Zeiger            → Vorrang-Griffe (Instrumente), sonst das aktive Werkzeug
 //   zwei Finger           → Tafel verschieben und zoomen (auf einem Instrument: dessen Geste)
 //   Leertaste/Mitteltaste → Tafel verschieben;  Mausrad → zoomen
-//   langes Drücken        → Ereignis 'kontextmenue';  Doppeltipp → Ereignis 'doppeltipp'
+//   langes Drücken, rechte Maustaste (am Mac auch ctrl + Klick) → Ereignis 'kontextmenue'
+//   Doppeltipp            → Ereignis 'doppeltipp'
 // Ereignis für Werkzeuge: { id, art: 'stift'|'finger'|'maus', sx, sy (Bildschirm), x, y (Welt, mm), druck, t,
 //   umschalt, alt, strg, gross (große Kontaktfläche), punkte: [{ x, y, druck, t }] (alle Zwischenpunkte) }
 // Vorrang-Griff: Funktion (e, k) → null oder { zug(e), ende(e), abbruch(), geste?({ dx, dy, drehung, faktor, sx, sy }) }
@@ -13,6 +14,8 @@ const DOPPEL_MS = 320;
 // Kontaktfläche (Breite/Höhe des Zeigers in CSS-Pixeln), ab der eine Berührung als Handballen gilt. Ein Finger meldet
 // am echten iPhone/iPad oft 40–70 px (im Simulator und in Tests nur 1 px) – daher großzügig.
 const HANDBALLEN_PX = 80;
+// am Mac ist ctrl + Klick der Zweitklick (das System meldet ihn als linke Taste mit ctrl)
+const APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 
 export class Eingabe {
   /// k: { kamera, zeichner, einstellungen, werkzeug: () → aktives Werkzeug, kontext: Kontext für Werkzeuge, melde }
@@ -98,8 +101,8 @@ export class Eingabe {
     const w = k.werkzeug();
 
     if (this.modus === null) {
-      // rechte Maustaste → Kontextmenü
-      if (e.art === 'maus' && pe.button === 2) { k.melde('kontextmenue', e); return; }
+      // rechte Maustaste (am Mac auch ctrl + Klick) → Kontextmenü
+      if (e.art === 'maus' && (pe.button === 2 || (APPLE && pe.button === 0 && pe.ctrlKey && !pe.metaKey))) { k.melde('kontextmenue', e); return; }
       // Handballen
       // Handballen nur verwerfen, wenn mit dem Stift gearbeitet wird (sonst zeichnet der Finger, z. B. am iPhone)
       if (e.gross && this.stiftGesehen && k.einstellungen.handballen && !(w && w.handflaeche && k.einstellungen.wischRadierer)) return;

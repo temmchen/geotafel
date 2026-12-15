@@ -126,7 +126,8 @@ einem Ereignis einen Griff `{ zug(e), ende(e), abbruch(), geste?() }` oder `null
   `{ el, inhalt, oeffnen(), schliessen(), umschalten(), offen }` – verschiebbar, einklappbar, andockbar; Lage und
   Größe werden je `id` gemerkt. `titel` ist ein Sprachschlüssel.
 - Kontextmenü: `zeigeMenue(sx, sy, punkte)` aus `js/oberflaeche/menue.js` mit
-  `punkte = [{ text (fertiger Text), symbol?, fn, gefaehrlich?, aus? }]` (sx, sy relativ zum Fenster).
+  `punkte = [{ text (fertiger Text), symbol?, fn, gefaehrlich?, aus? }]` (sx, sy relativ zum Fenster);
+  `{ trenner: true }` setzt eine Trennlinie zwischen Gruppen.
 - Meldungen: `meldung(text, { dauer?, aktion?: { text, fn } })` und
   `frage({ titel, text, ja, nein?, gefaehrlich? }) → Promise<boolean>` aus `js/oberflaeche/meldung.js`.
 - Farben der Oberfläche als CSS-Variablen aus `css/themen.css` (am `<html>` steht `data-thema="hell|dunkel"`,

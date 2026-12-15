@@ -5,6 +5,9 @@
 // Rechteck oder Lasso: Ein Zug im Leeren zieht ein Rechteck auf; wer eine Schleife zurück zum Anfang zieht, wählt
 // mit dem Lasso (die Vorschau zeigt jeweils, was gilt).
 // Während des Ziehens wird nur in der aktiven Ebene gezeichnet; am Ende folgt genau eine Operation.
+// Aus dem Kontextmenü (Rechtsklick, am Mac auch ctrl + Klick, langes Drücken): „Verschieben“, „Drehen“ und „Kopie
+// verschieben“ – die Auswahl folgt danach dem Zeiger (Maus) bzw. dem nächsten Zug (Finger); Klick oder Loslassen
+// legt sie ab, Esc bricht ab (freier Zug, siehe beginneFrei).
 // Einfache Ansicht: nur Tipp-Auswahl, Verschieben und Löschen.
 import { registriereWerkzeug } from './register.js';
 import { grenzen, gesamtGrenzen, klon, neueId, typDef } from '../modell/objekte.js';
@@ -39,6 +42,7 @@ const DREH_PX = 40;        // Abstand des Drehgriffs über dem Rahmen
 const STIL_PAUSE_MS = 900; // Regler der Stärke: Änderungen innerhalb dieser Pause sind ein Rückgängig-Schritt
 const EINFUEGEN_WARTEN_MS = 80;
 const STIL_FELDER = ['farbe', 'staerke', 'art'];
+const FREI_BEZUG_PX = 24;  // Drehen aus dem Menü: erst ab diesem Abstand von der Mitte zählt der Winkel
 
 registriereSymbol('gruppieren', '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="2.4 2.6"/>' +
   '<rect x="6.5" y="6.5" width="6" height="6" rx="1"/><circle cx="15" cy="15" r="3"/>');
@@ -51,10 +55,15 @@ registriereSymbol('ausblenden', '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-
 registriereSymbol('einblenden', '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>');
 registriereSymbol('hinzufuegen', '<rect x="3.5" y="3.5" width="11" height="11" rx="1" stroke-dasharray="2.4 2.6"/>' +
   '<path d="M17.5 12.5v8M13.5 16.5h8"/>');
+registriereSymbol('verschieben', '<path d="M12 3v18M3 12h18"/><path d="M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5'
+  + 'M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/>');
+registriereSymbol('drehen', '<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7"/><path d="M17.5 2.5v4h-4"/>');
+registriereSymbol('kopie-verschieben', '<rect x="3.5" y="3.5" width="9" height="9" rx="1.5" stroke-dasharray="2.4 2.6"/>'
+  + '<rect x="11.5" y="11.5" width="9" height="9" rx="1.5"/><path d="M6.5 16v2.5a1.5 1.5 0 0 0 1.5 1.5h.5"/>');
 registriereSymbol('ausschneiden', '<circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="17.5" r="2.8"/>' +
   '<path d="M8.5 15.5L18 4M15.5 15.5L6 4"/>');
 
-let ziehen = null;         // laufender Zug (siehe beginn)
+let ziehen = null;         // laufender Zug (siehe beginn); mit frei: true aus dem Kontextmenü (siehe beginneFrei)
 let ablage = null;         // Zwischenablage { objekte, seite, kennung, zaehler: Map Seite → Anzahl Einfügungen }
 let hinzufuegen = false;   // Schalter „Hinzufügen“ (Mehrfachauswahl mit Finger oder Stift)
 let stand = 0;             // zählt Änderungen an Objekten und Auswahl (für den Zwischenspeicher der Fähigkeiten)
@@ -101,8 +110,7 @@ function kann(k) {
 }
 
 /// Rahmen und Griffe der Auswahl in Welt-mm: { g (Inhalt), pad [mm, mm], griffe } oder null
-function rahmenLage(k) {
-  const liste = beweglich(k);
+function rahmenLage(k, liste = beweglich(k)) {
   if (!liste.length) return null;
   const g = gesamtGrenzen(liste);
   if (!g) return null;
@@ -316,6 +324,104 @@ export function oeffneEigenschaften(k) {
   k.melde('eigenschaften-oeffnen', { offen: true });
 }
 
+// MARK: Freier Zug aus dem Kontextmenü (Verschieben, Drehen, Kopie verschieben)
+
+function zeigerForm(k) {
+  if (k.zustand.werkzeug !== 'auswahl') return;
+  k.flaeche.style.cursor = ziehen && ziehen.frei ? (ziehen.art === 'drehen' ? 'grabbing' : 'move') : (auswahl.zeiger || 'default');
+}
+
+/// läuft gerade ein freier Zug aus dem Kontextmenü?
+export function freiAktiv() {
+  return !!(ziehen && ziehen.frei);
+}
+
+/// beginnt einen freien Zug mit der Auswahl: art 'schieben' oder 'drehen'. Mit der Maus (und dem schwebenden Stift)
+/// folgt die Auswahl sofort dem Zeiger, ein Klick legt sie ab; mit dem Finger verschiebt oder dreht der nächste Zug.
+/// ort = [x, y] in mm: dieser Punkt der Auswahl kommt unter den Zeiger (Maus: Ort des Rechtsklicks); ohne ort zählt
+/// die Bewegung ab dem ersten Zeigerort. kopie (nur 'schieben'): Die Auswahl bleibt liegen, am Zeiger hängt eine
+/// Kopie; sie entsteht erst beim Ablegen (auch von gesperrten Objekten) und ist danach gewählt.
+export function beginneFrei(k, art, ort = null, kopie = false) {
+  if (einfach(k)) return false;
+  if (k.zustand.werkzeug !== 'auswahl') {
+    const ids = Array.from(k.zustand.auswahl);
+    k.setzeWerkzeug('auswahl');
+    k.setzeAuswahl(ids);
+  }
+  kopie = kopie && art === 'schieben';
+  const quelle = kopie ? gewaehlte(k).filter((o) => !o.versteckt) : null;
+  const lage = rahmenLage(k, quelle || beweglich(k));
+  if (!lage || (art === 'drehen' && !kann(k).drehen)) return false;
+  const bezug = art === 'schieben' && !!ort;
+  ziehen = {
+    art, frei: true, bezug, lage, quelle, x0: bezug ? ort[0] : 0, y0: bezug ? ort[1] : 0, x: bezug ? ort[0] : 0, y: bezug ? ort[1] : 0,
+    m: EINHEIT, winkel: 0, fx: 1, fy: 1,
+  };
+  zeigerForm(k);
+  k.plane();
+  return true;
+}
+
+/// führt den freien Zug an den Zeigerort e
+function freiNach(z, e, k) {
+  if (z.art === 'drehen') {
+    const { g } = z.lage;
+    if (!z.bezug) {
+      // die Bezugsrichtung gilt erst, wenn der Zeiger weit genug von der Drehmitte entfernt ist
+      const d = Math.hypot(e.x - (g[0] + g[2]) / 2, e.y - (g[1] + g[3]) / 2) * k.kamera.massstab;
+      if (d < FREI_BEZUG_PX) return;
+      z.bezug = true;
+      z.x0 = e.x;
+      z.y0 = e.y;
+    }
+    z.x = e.x;
+    z.y = e.y;
+    z.m = abbildungVon(z, e);
+    z.sxLetzt = e.sx;
+    z.syLetzt = e.sy;
+  } else {
+    if (!z.bezug) { z.bezug = true; z.x0 = e.x; z.y0 = e.y; }
+    z.x = e.x;
+    z.y = e.y;
+  }
+  k.plane();
+}
+
+/// legt die Auswahl am Ende des freien Zugs ab (eine Operation)
+function freiFertig(k) {
+  const z = ziehen;
+  ziehen = null;
+  zeigerForm(k);
+  if (z.bezug) {
+    const dx = z.x - z.x0, dy = z.y - z.y0;
+    if (z.quelle) {
+      // Kopie: ohne Bewegung (Tipp) leicht versetzt wie beim Duplizieren – nie deckungsgleich auf dem Original
+      const neu = (dx || dy) ? duplikate(z.quelle, dx, dy) : duplikate(z.quelle, VERSATZ_MM, VERSATZ_MM);
+      k.fuehreAus(einfuegeOps(k.seite().id, neu));
+      k.setzeAuswahl(neu.map((o) => o.id));
+    } else if (z.art === 'schieben') {
+      const op = verschiebeOps(k.seite().id, beweglich(k), dx, dy);
+      if (op) k.fuehreAus(op);
+    } else if (Math.abs(z.winkel) > 1e-12) {
+      const { op } = transformOps(k.seite().id, beweglich(k), z.m);
+      if (op) k.fuehreAus(op);
+    }
+  }
+  k.plane();
+}
+
+/// bricht einen freien Zug ab (Esc, neues Kontextmenü, Änderung an Auswahl, Seite oder Objekten); true, wenn einer lief
+export function brichFreiAb(k) {
+  if (!freiAktiv()) return false;
+  beendeZiehen(k);
+  return true;
+}
+
+/// hängt eine Kopie der Auswahl an den Zeiger; sie entsteht beim Ablegen (ein Rückgängig-Schritt, Esc: nichts geschieht)
+export function verschiebeKopie(k, ort = null) {
+  return beginneFrei(k, 'schieben', ort, true);
+}
+
 // MARK: Stil der Kontextleiste ↔ Auswahl
 
 /// zeigt in der Kontextleiste den gemeinsamen Stil der Auswahl (gemischte Werte: nichts gedrückt)
@@ -400,9 +506,12 @@ function zeichneRahmen(ctx, u, k, mitGriffen) {
   const schiebt = ziehen && ziehen.art === 'schieben';
   const d = schiebt ? [ziehen.x - ziehen.x0, ziehen.y - ziehen.y0] : [0, 0];
   const grau = u.dunkel ? '#B5B8BF' : '#6E7076';
-  const lage = rahmenLage(k);
+  // „Kopie verschieben“: nur der Rahmen der Kopie am Zeiger (auch von gesperrten Objekten)
+  const kopie = !!(ziehen && ziehen.quelle);
+  const lage = kopie ? ziehen.lage : rahmenLage(k);
   ctx.save();
   for (const o of liste) {
+    if (kopie) break;
     if (!o.gesperrt && lage && liste.length === 1) continue;   // der Gesamtrahmen genügt
     const v = !o.gesperrt;
     rahmen(ctx, u, k, grenzen(o), v ? d[0] : 0, v ? d[1] : 0, o.gesperrt ? grau : akzent(u), 4);
@@ -488,6 +597,7 @@ function plakette(ctx, u, k, text, sx, sy) {
 
 function beendeZiehen(k) {
   ziehen = null;
+  zeigerForm(k);
   k.plane();
 }
 
@@ -609,6 +719,11 @@ export const auswahl = registriereWerkzeug({
 
   abbruch(k) { beendeZiehen(k); },
 
+  /// freier Zug aus dem Kontextmenü: Die Auswahl folgt der Maus (dem schwebenden Stift) ohne Tastendruck
+  schweben(e, k) {
+    if (ziehen && ziehen.frei) freiNach(ziehen, e, k);
+  },
+
   deaktiviert(k) {
     ziehen = null;
     if (k.zustand.auswahl.size) k.setzeAuswahl([]);
@@ -617,7 +732,7 @@ export const auswahl = registriereWerkzeug({
   zeichneAktiv(ctx, u, k) {
     // Vorschau der verschobenen, gedrehten oder skalierten Objekte
     if (ziehen && (ziehen.art === 'schieben' || ziehen.art === 'drehen' || ziehen.art === 'skalieren')) {
-      const liste = beweglich(k);
+      const liste = ziehen.quelle || beweglich(k);
       ctx.save();
       u.inWelt(ctx);
       if (ziehen.art === 'schieben') {
@@ -706,36 +821,46 @@ export const auswahl = registriereWerkzeug({
 // MARK: Kontextmenü, Doppeltipp, Werkzeugwechsel, Zwischenablage
 
 function zeigeKontextmenue(e, k) {
+  brichFreiAb(k);
   const t = k.t;
   const seite = k.seite();
   const o = objektBei(seite.objekte, e.x, e.y, tol(e, k), true);
+  // im Rahmen der Auswahl (auch zwischen den gewählten Objekten) gilt das Menü der Auswahl
+  const inAuswahl = !o && k.zustand.werkzeug === 'auswahl' && !einfach(k) && imRahmen(rahmenLage(k), e.x, e.y);
   const r = k.flaeche.getBoundingClientRect();
   let punkte;
-  if (o) {
-    if (!k.zustand.auswahl.has(o.id)) k.setzeAuswahl([o.id]);
+  if (o || inAuswahl) {
+    if (o && !k.zustand.auswahl.has(o.id)) k.setzeAuswahl([o.id]);
     const liste = gewaehlte(k);
     const frei = liste.filter((x) => !x.gesperrt);
     const alleGesperrt = !frei.length;
+    // Maus: der angeklickte Punkt kommt beim Verschieben unter den Zeiger; Finger: der nächste Zug zählt
+    const ort = e.art === 'maus' ? [e.x, e.y] : null;
     if (einfach(k)) {
       punkte = [{ text: t('auswahl.loeschen'), symbol: 'loeschen', gefaehrlich: true, aus: alleGesperrt, fn: () => loescheAuswahl(k) }];
     } else {
       punkte = [
-        { text: t('auswahl.eigenschaften'), symbol: 'eigenschaften', fn: () => oeffneEigenschaften(k) },
-        { text: t('auswahl.duplizieren'), symbol: 'duplizieren', fn: () => dupliziere(k) },
+        { text: t('auswahl.verschieben'), symbol: 'verschieben', aus: alleGesperrt, fn: () => beginneFrei(k, 'schieben', ort) },
+        { text: t('auswahl.drehen'), symbol: 'drehen', aus: alleGesperrt || !kann(k).drehen, fn: () => beginneFrei(k, 'drehen') },
+        { text: t('auswahl.kopie-verschieben'), symbol: 'kopie-verschieben', fn: () => verschiebeKopie(k, ort) },
+        { trenner: true },
         { text: t('auswahl.kopieren'), symbol: 'kopieren', fn: () => kopiere(k) },
         { text: t('auswahl.ausschneiden'), symbol: 'ausschneiden', aus: alleGesperrt, fn: () => schneideAus(k) },
+        { trenner: true },
+        { text: t('auswahl.eigenschaften'), symbol: 'eigenschaften', fn: () => oeffneEigenschaften(k) },
         frei.length >= 2
           ? { text: t('auswahl.gruppieren'), symbol: 'gruppieren', fn: () => gruppiereAuswahl(k) }
           : null,
         frei.some((x) => x.typ === 'gruppe')
           ? { text: t('auswahl.loesen'), symbol: 'loesen', fn: () => loeseAuswahl(k) }
           : null,
-        o.gesperrt
+        o && o.gesperrt
           ? { text: t('auswahl.entsperren'), symbol: 'entsperren', fn: () => sperreAuswahl(k, false) }
           : { text: t('auswahl.sperren'), symbol: 'sperren', fn: () => sperreAuswahl(k, true) },
         { text: t('auswahl.vorne'), symbol: 'nach-vorne', aus: alleGesperrt, fn: () => ordneAuswahl(k, true) },
         { text: t('auswahl.hinten'), symbol: 'nach-hinten', aus: alleGesperrt, fn: () => ordneAuswahl(k, false) },
         { text: t('auswahl.ausblenden'), symbol: 'ausblenden', aus: alleGesperrt, fn: () => blendeAus(k) },
+        { trenner: true },
         { text: t('auswahl.loeschen'), symbol: 'loeschen', gefaehrlich: true, aus: alleGesperrt, fn: () => loescheAuswahl(k) },
       ].filter(Boolean);
     }
@@ -752,6 +877,7 @@ function zeigeKontextmenue(e, k) {
   // bei anderen Werkzeugen gilt die Auswahl nur für den gewählten Menüpunkt (Eigenschaften wechseln zur Auswahl)
   if (k.zustand.werkzeug !== 'auswahl') {
     for (const p of punkte) {
+      if (p.trenner) continue;
       const fn = p.fn;
       if (p.symbol === 'eigenschaften') {
         p.fn = () => { const ids = Array.from(k.zustand.auswahl); k.setzeWerkzeug('auswahl'); k.setzeAuswahl(ids); fn(); };
@@ -808,9 +934,22 @@ export function einrichten(k) {
   // bei jedem Werkzeugwechsel die Auswahl aufheben (auch eine aus dem Kontextmenü)
   k.an('werkzeug', () => { if (k.zustand.auswahl.size) k.setzeAuswahl([]); });
   // Stil der Auswahl in der Kontextleiste zeigen und von dort ändern
-  k.an('auswahl', () => { stand++; stilAnzeigen(k); });
-  k.an('objekte', () => { stand++; if (k.zustand.auswahl.size) stilAnzeigen(k); });
-  k.an('seite', () => { stand++; });
+  // (ein freier Zug aus dem Kontextmenü endet, sobald sich Auswahl, Objekte oder Seite von anderer Stelle ändern)
+  k.an('auswahl', () => { stand++; brichFreiAb(k); stilAnzeigen(k); });
+  k.an('objekte', () => { stand++; brichFreiAb(k); if (k.zustand.auswahl.size) stilAnzeigen(k); });
+  k.an('seite', () => { stand++; brichFreiAb(k); });
+  // freier Zug: Das Aufsetzen gehört ihm – vor Instrumenten und anderen Griffen. Finger: Der Zug zählt ab dem
+  // Aufsetzen; Maus: Klick (oder Loslassen nach dem Ziehen) legt ab.
+  k.eingabe.vorrang.unshift((e) => {
+    if (!freiAktiv() || k.zustand.werkzeug !== 'auswahl') return null;
+    const z = ziehen;
+    freiNach(z, e, k);
+    return {
+      zug: (ev) => { if (ziehen === z) freiNach(z, ev, k); },
+      ende: (ev) => { if (ziehen === z) { freiNach(z, ev, k); freiFertig(k); } },
+      abbruch: () => { if (ziehen === z) beendeZiehen(k); },
+    };
+  });
   k.an('stil', (d) => { if (!stilSync && d && d.werkzeug === 'auswahl') stilGeaendert(k); });
   letzterStil = { ...k.stil('auswahl', auswahl.stil) };
   zwischenablageEinrichten(k);

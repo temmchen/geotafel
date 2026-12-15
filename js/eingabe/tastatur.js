@@ -8,7 +8,7 @@ import { alleWerkzeuge, alleAktionen, werkzeug } from '../werkzeuge/register.js'
 import { neueId } from '../modell/objekte.js';
 import {
   kopiere, schneideAus, einfuegenPerTaste, dupliziere, loescheAuswahl, waehleAlles, verschiebeAuswahl,
-  gruppiereAuswahl, loeseAuswahl,
+  gruppiereAuswahl, loeseAuswahl, brichFreiAb,
 } from '../werkzeuge/auswahl.js';
 
 const PFEIL_MM = 1;
@@ -52,7 +52,7 @@ export function einrichten(k) {
     const klein = taste.length === 1 ? taste.toLowerCase() : taste;
 
     if (taste === 'Escape') {
-      if (brichAb(k)) { /* nur abbrechen */ }
+      if (brichAb(k) || brichFreiAb(k)) { /* nur abbrechen (auch „Verschieben“/„Drehen“ aus dem Kontextmenü) */ }
       else if (k.zustand.auswahl.size) k.setzeAuswahl([]);
       else if (k.zustand.werkzeug !== 'stift') k.setzeWerkzeug('stift');
       else return;

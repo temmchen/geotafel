@@ -1,5 +1,5 @@
 // menue.js – Kontextmenü an einer Bildschirmstelle (sx, sy relativ zum Fenster).
-// zeigeMenue(sx, sy, [{ text, symbol?, fn, gefaehrlich?, aus? }]); schliesseMenue()
+// zeigeMenue(sx, sy, [{ text, symbol?, fn, gefaehrlich?, aus? } oder { trenner: true }]); schliesseMenue()
 // Schließt bei Tipp daneben, Esc, Größenänderung und nach der Wahl; Pfeiltasten, Pos1/Ende, Enter.
 import { symbol as svg } from './symbole.js';
 
@@ -20,7 +20,7 @@ export function schliesseMenue(fokusZurueck = true) {
 
 export function zeigeMenue(sx, sy, punkte) {
   schliesseMenue(false);
-  if (!punkte || !punkte.length) return;
+  if (!punkte || !punkte.some((p) => !p.trenner)) return;
   const vorher = document.activeElement;
 
   const el = document.createElement('div');
@@ -30,6 +30,16 @@ export function zeigeMenue(sx, sy, punkte) {
 
   const knoepfe = [];
   for (const p of punkte) {
+    if (p.trenner) {
+      // Trennlinie zwischen Gruppen (nie am Anfang, am Ende oder doppelt)
+      if (el.lastChild && el.lastChild.className !== 'menue-trenner') {
+        const tr = document.createElement('div');
+        tr.className = 'menue-trenner';
+        tr.setAttribute('role', 'separator');
+        el.append(tr);
+      }
+      continue;
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'menue-punkt' + (p.gefaehrlich ? ' gefahr' : '');
@@ -47,6 +57,7 @@ export function zeigeMenue(sx, sy, punkte) {
     el.append(b);
     if (!p.aus) knoepfe.push(b);
   }
+  if (el.lastChild && el.lastChild.className === 'menue-trenner') el.lastChild.remove();
 
   for (const art of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'contextmenu']) {
     el.addEventListener(art, (e) => { e.stopPropagation(); if (art === 'contextmenu') e.preventDefault(); }, { passive: art !== 'contextmenu' });

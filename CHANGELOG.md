@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.1.3 – 15.12.2026
+
+- Rechtsklick auf ein Objekt (bei jedem Werkzeug; am Mac auch ctrl + Klick, am Finger langes Drücken): neu im Menü
+  **Verschieben**, **Drehen** und **Kopie verschieben**. Das Objekt hängt danach an der Maus – Verschieben folgt dem
+  Zeiger, Drehen dreht um die Mitte (rastet bei 15°, Winkel wird angezeigt); ein Klick legt ab, Esc bricht ab. Mit dem
+  Finger zählt der nächste Zug, auch neben dem Objekt. Die Kopie entsteht erst beim Ablegen. Je ein Rückgängig-Schritt.
+- Rechtsklick im Rahmen einer Mehrfachauswahl (auch zwischen den Objekten) gilt der ganzen Auswahl.
+- Das Menü ist in Gruppen mit Trennlinien geordnet; „Duplizieren“ bleibt in der Leiste des Auswahl-Werkzeugs und als
+  Strg/⌘ + D.
+
 ## 1.1.2 – 13.12.2026
 
 - Externer Monitor an der App: Wird die Tafel verkleinert abgebildet, bleibt das Raster mindestens einen Bildpunkt

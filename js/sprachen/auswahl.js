@@ -4,7 +4,12 @@ export default {
     'werkzeug.auswahl': 'Auswahl',
     'werkzeug.auswahl.hilfe': 'Objekt antippen wählt es; mehrere mit Umschalt oder dem Schalter „Hinzufügen“. Im Leeren '
       + 'ein Rechteck aufziehen oder eine Schleife (Lasso) ziehen. Innen ziehen verschiebt, der runde Griff oben dreht '
-      + '(rastet bei 15°), die Ecken skalieren. Doppeltipp öffnet die Eigenschaften.',
+      + '(rastet bei 15°), die Ecken skalieren. Doppeltipp öffnet die Eigenschaften. Rechtsklick (am Mac auch ctrl + Klick) '
+      + 'oder langes Drücken auf ein Objekt: Verschieben, Drehen, Kopie verschieben – das Objekt folgt der Maus, ein Klick '
+      + 'legt es ab, Esc bricht ab.',
+    'auswahl.verschieben': 'Verschieben',
+    'auswahl.drehen': 'Drehen',
+    'auswahl.kopie-verschieben': 'Kopie verschieben',
     'auswahl.duplizieren': 'Duplizieren',
     'auswahl.kopieren': 'Kopieren',
     'auswahl.ausschneiden': 'Ausschneiden',
@@ -88,7 +93,12 @@ export default {
     'werkzeug.auswahl': 'Sélection',
     'werkzeug.auswahl.hilfe': 'Touchez un objet pour le sélectionner ; plusieurs avec Maj ou l’interrupteur « Ajouter ». '
       + 'Dans le vide, tracez un rectangle ou une boucle (lasso). Glisser à l’intérieur déplace, la poignée ronde en haut '
-      + 'fait pivoter (crans de 15°), les coins redimensionnent. Un double toucher ouvre les propriétés.',
+      + 'fait pivoter (crans de 15°), les coins redimensionnent. Un double toucher ouvre les propriétés. Clic droit (sur Mac '
+      + 'aussi ctrl + clic) ou appui long sur un objet : Déplacer, Faire pivoter, Déplacer une copie – l’objet suit la '
+      + 'souris, un clic le dépose, Échap annule.',
+    'auswahl.verschieben': 'Déplacer',
+    'auswahl.drehen': 'Faire pivoter',
+    'auswahl.kopie-verschieben': 'Déplacer une copie',
     'auswahl.duplizieren': 'Dupliquer',
     'auswahl.kopieren': 'Copier',
     'auswahl.ausschneiden': 'Couper',
@@ -172,7 +182,11 @@ export default {
     'werkzeug.auswahl': 'Select',
     'werkzeug.auswahl.hilfe': 'Tap an object to select it; add more with Shift or the “Add” switch. On empty space, drag a '
       + 'rectangle or draw a loop (lasso). Drag inside to move, the round handle on top rotates (snaps at 15°), the '
-      + 'corners resize. Double-tap opens the properties.',
+      + 'corners resize. Double-tap opens the properties. Right-click (on a Mac also ctrl-click) or long-press an object: '
+      + 'Move, Rotate, Move a copy – the object follows the mouse, a click drops it, Esc cancels.',
+    'auswahl.verschieben': 'Move',
+    'auswahl.drehen': 'Rotate',
+    'auswahl.kopie-verschieben': 'Move a copy',
     'auswahl.duplizieren': 'Duplicate',
     'auswahl.kopieren': 'Copy',
     'auswahl.ausschneiden': 'Cut',
