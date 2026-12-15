@@ -274,14 +274,15 @@ test('echte Maus: Rechtsklick → Verschieben → Maus bewegen → Klick', async
   const fehler = sammleFehler(page);
   await oeffne(page, '?lang=de');
   await lege(page, [STRECKE]);
-  const a = await ort(page, 70, 70), b = await ort(page, 130, 110);
+  // ganze Pixel: WebKit und Firefox runden die Koordinaten der echten Maus
+  const a = (await ort(page, 70, 70)).map(Math.round), b = (await ort(page, 130, 110)).map(Math.round);
   await page.mouse.click(a[0], a[1], { button: 'right' });
   await punkt(page, 'Verschieben').click();
   await page.mouse.move(b[0], b[1], { steps: 6 });
   await page.mouse.click(b[0], b[1]);
   const [s] = await objekte(page);
-  expect(s.von[0]).toBeCloseTo(100, 1);
-  expect(s.von[1]).toBeCloseTo(110, 1);
+  expect(s.von[0]).toBeCloseTo(100, 0);
+  expect(s.von[1]).toBeCloseTo(110, 0);
   // danach ist das Auswahl-Werkzeug aktiv: Ziehen verschiebt wie gewohnt
   await ziehe(page, [b, [b[0] + 40, b[1]]], 'maus');
   expect((await objekte(page))[0].von[0]).toBeGreaterThan(100);

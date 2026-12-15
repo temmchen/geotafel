@@ -7,7 +7,7 @@ const SOLL = ['fx991', 'rpn42', 'oscilloscope-virtuel', 'dephasage', 'diagramme-
 
 async function platzhalter(page) {
   await page.context().route('https://temmchen.github.io/**', (r) => r.fulfill({
-    contentType: 'text/html',
+    contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><title>Platzhalter</title><body style="font:20px sans-serif"><h1 id="wo"></h1><button id="b" onclick="this.textContent=\'geklickt\'">drück mich</button><script>wo.textContent=location.pathname</script>',
   }));
 }

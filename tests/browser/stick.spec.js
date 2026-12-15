@@ -1,5 +1,5 @@
 // stick.spec.js – Stick-Fassung (stick/Geotafel.html über file://, ohne Webserver) und „Tafel als Datei sichern /
-// öffnen“ in beiden Fassungen. Nur Projekte mac (Chromium) und safari (WebKit).
+// öffnen“ in beiden Fassungen. Nur Projekte mac (Chromium), safari (WebKit) und firefox.
 // Erzeugen vorher: node werkzeug/stick.mjs --schreiben. Andere Datei: GEOTAFEL_STICK=/pfad/Geotafel.html
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ const STICK = process.env.GEOTAFEL_STICK || fileURLToPath(new URL('../../stick/G
 const stickUrl = (suche = '') => pathToFileURL(STICK).href + suche;
 
 test.beforeEach(({}, info) => {
-  test.skip(!['mac', 'safari'].includes(info.project.name), 'nur Projekte mac und safari');
+  test.skip(!['mac', 'safari', 'firefox'].includes(info.project.name), 'nur Projekte mac, safari und firefox');
 });
 
 /// öffnet die Stick-Fassung (jeder Test hat einen frischen Browserkontext, also leeren Speicher)

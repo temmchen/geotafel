@@ -15,7 +15,9 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   webServer: {
-    command: `python3 -m http.server ${PORT} --bind 127.0.0.1`,
+    // HTTP/1.1 hält die Verbindungen offen: Mit HTTP/1.0 öffnet jeder Seitenaufruf über 200 neue, bis dem System
+    // bei vielen Tests kurz die Ports ausgehen (net::ERR_ADDRESS_INVALID, Zeitüberschreitungen)
+    command: `python3 -m http.server ${PORT} --bind 127.0.0.1 --protocol HTTP/1.1`,
     url: `http://127.0.0.1:${PORT}/index.html`,
     reuseExistingServer: true,
   },
@@ -25,5 +27,8 @@ export default defineConfig({
     { name: 'display4k', use: { browserName: 'chromium', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2, hasTouch: true } },
     { name: 'iphone', use: { ...devices['iPhone 15'] } },
     { name: 'safari', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
+    // iPad (WebKit, Touch): nur die Bedienung der Auswahl und des Kontextmenüs
+    { name: 'ipad', use: { ...devices['iPad Pro 11'] }, testMatch: /(kontextmenue|kontextmenue-maus|auswahl|bearbeiten|gesten)\.spec\.js$/ },
   ],
 });

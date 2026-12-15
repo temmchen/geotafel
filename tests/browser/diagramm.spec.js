@@ -151,7 +151,7 @@ test('200 Messwerte einfügen: Feld, Zwischenablage, Strg/⌘ + V; Ausgleichsger
     await page.evaluate((t) => {
       const dt = new DataTransfer();
       dt.setData('text/plain', t);
-      document.getElementById('flaeche').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      document.getElementById('flaeche').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, dataType: 'text/plain', data: dt.getData('text/plain'), bubbles: true, cancelable: true }));
     }, tabelle);
   }
   await expect.poll(async () => (await diagramme(page))[0].quellen[0].punkte.length).toBe(150);

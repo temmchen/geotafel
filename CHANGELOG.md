@@ -9,6 +9,9 @@
 - Rechtsklick im Rahmen einer Mehrfachauswahl (auch zwischen den Objekten) gilt der ganzen Auswahl.
 - Das Menü ist in Gruppen mit Trennlinien geordnet; „Duplizieren“ bleibt in der Leiste des Auswahl-Werkzeugs und als
   Strg/⌘ + D.
+- Geprüft in Safari, Firefox und Chrome/Edge, auch in der Stick-Fassung: Rechtsklick, ctrl + Klick am Mac und der Ablauf
+  mit der echten Maus; das Menü des Browsers bleibt überall aus. Die Browser-Tests laufen jetzt zusätzlich in Firefox
+  und im iPad-Profil.
 
 ## 1.1.2 – 13.12.2026
 

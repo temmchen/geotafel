@@ -205,7 +205,7 @@ test('Kopieren und Einfügen: andere Seite, andere Tafel, System-Zwischenablage 
   await page.evaluate((t) => {
     const dt = new DataTransfer();
     dt.setData('text/plain', t);
-    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, dataType: 'text/plain', data: dt.getData('text/plain'), bubbles: true, cancelable: true }));
   }, text);
   liste = await objekte(page);
   expect(liste).toHaveLength(2);
@@ -216,7 +216,7 @@ test('Kopieren und Einfügen: andere Seite, andere Tafel, System-Zwischenablage 
   await page.evaluate(() => {
     const dt = new DataTransfer();
     dt.setData('text/plain', 'irgendein Text');
-    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, dataType: 'text/plain', data: dt.getData('text/plain'), bubbles: true, cancelable: true }));
   });
   expect(await objekte(page)).toHaveLength(2);
   expect(fehler).toEqual([]);
