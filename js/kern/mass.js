@@ -88,16 +88,52 @@ export function massWert(art, p) {
 export function massText(o, p, opt = {}) {
   const w = massWert(o.art, p);
   const stellen = [0, 1, 2].includes(o.stellen) ? o.stellen : 1;
-  if (o.art === 'winkel') return { zeichen: '', wert: winkelGrad(w, stellen, opt) };
-  const wert = o.einheit === 'mm' ? mitEinheit(w, stellen, 'mm', opt) : mitEinheit(w / 10, stellen, 'cm', opt);
+  const wert = o.art === 'winkel' ? winkelGrad(w, stellen, opt)
+    : o.einheit === 'mm' ? mitEinheit(w, stellen, 'mm', opt) : mitEinheit(w / 10, stellen, 'cm', opt);
+  const name = massName(o);
+  const anzeige = massAnzeige(o);
+  if (name && anzeige === 'name') return { zeichen: name, wert: '' };
+  if (name && anzeige === 'beides') return { zeichen: name, wert };
   const zeichen = o.art === 'radius' ? 'r' : o.art === 'durchmesser' ? 'd' : '';
   return { zeichen, wert };
 }
 
-/// ganzer Text in einer Zeile („r = 4,3 cm“)
+/// Anzeige der Maßzahl: 'wert' (Standard: „4,3 cm“), 'beides' („a = 4,3 cm“) oder 'name' (nur „a“, „φ“, „x_1“)
+export const MASS_ANZEIGEN = ['wert', 'beides', 'name'];
+export function massAnzeige(o) {
+  return o && MASS_ANZEIGEN.includes(o.anzeige) ? o.anzeige : 'wert';
+}
+
+/// Name (Variable) des Maßes, getrimmt; '' ohne Namen
+export function massName(o) {
+  return o && typeof o.name === 'string' ? o.name.trim() : '';
+}
+
+const LATEIN = 'abcdefghklmnpqstuvwxyz'.split('');
+const GRIECHISCH = 'αβγδεθλμφψω'.split('');
+
+/// Vorschlag für den Namen eines neuen Maßes: Radius r, Durchmesser d (mit Index, wenn schon vergeben),
+/// Länge a, b, c …, Winkel α, β, γ … – jeweils der erste, den kein Maß und kein Winkel der Liste trägt
+export function naechsterMassName(art, objekte = []) {
+  const belegt = new Set();
+  for (const o of objekte) if ((o.typ === 'mass' || o.typ === 'winkel') && typeof o.name === 'string') belegt.add(o.name.trim());
+  if (art === 'radius' || art === 'durchmesser') {
+    const z = art === 'radius' ? 'r' : 'd';
+    if (!belegt.has(z)) return z;
+    for (let i = 1; i < 100; i++) if (!belegt.has(`${z}_${i}`)) return `${z}_${i}`;
+    return z;
+  }
+  const liste = art === 'winkel' ? GRIECHISCH : LATEIN;
+  for (const n of liste) if (!belegt.has(n)) return n;
+  for (let i = 1; i < 100; i++) if (!belegt.has(`${liste[0]}_${i}`)) return `${liste[0]}_${i}`;
+  return liste[0];
+}
+
+/// ganzer Text in einer Zeile („r = 4,3 cm“, „a“)
 export function massTextGanz(o, p, opt = {}) {
   const t = massText(o, p, opt);
-  return t.zeichen ? `${t.zeichen} = ${t.wert}` : t.wert;
+  if (t.zeichen && t.wert) return `${t.zeichen} = ${t.wert}`;
+  return t.zeichen || t.wert;
 }
 
 // ---------- Lage der Teile ----------

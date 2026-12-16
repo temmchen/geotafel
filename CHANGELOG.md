@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.1.4 – 16.12.2026
+
+- Bemaßung: neue Wahl **Beschriftung** in der Leiste – **Wert** (wie bisher „5,0 cm“), **Name = Wert** („a = 5,0 cm“)
+  oder **Nur Name** („a“, „φ“, „x₁“). Mit Namen öffnet sich nach dem Ablegen ein kleines Fenster mit Vorschlag
+  (a, b, c … für Längen, α, β … für Winkel, r und d für Radius und Durchmesser), Knöpfen für griechische Buchstaben und
+  Vorschau; Index mit _ (x_1). Enter übernimmt, Esc verwirft das Maß, leerer Name zeigt den Wert. Namen stehen im
+  Formelsatz auf der Tafel (Buchstaben kursiv, Index tiefgestellt).
+- Eigenschaften eines Maßes oder Winkels: Feld **Name** mit Knopf **αβ** (griechische Buchstaben) und Wahl **Anzeige**
+  (Wert, Name = Wert, Nur Name) – auch für schon gezeichnete Maße.
+- Winkel-Werkzeug: Schalter **Nur Name (ohne Grad)** – der Winkel zeigt α, β … statt der Gradzahl.
+- Zeiger: In den Einstellungen unter „Phasenwinkel beschriften“ lässt sich **nur φ** wählen – der Phasenbogen zwischen
+  zwei Zeigern (und in den Vorlagen) zeigt dann φ statt „φ = 45,0°“.
+
 ## 1.1.3 – 15.12.2026
 
 - Rechtsklick auf ein Objekt (bei jedem Werkzeug; am Mac auch ctrl + Klick, am Finger langes Drücken): neu im Menü

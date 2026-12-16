@@ -371,7 +371,7 @@ export function vorlageObjekte(erg, opt = {}) {
   const extra = [];
   if (erg.phase) {
     const [iu, ii] = erg.phase;
-    extra.push(...phasenObjekte(objekte[iu], objekte[ii], { massstaebe, regel: opt.regel }).objekte);
+    extra.push(...phasenObjekte(objekte[iu], objekte[ii], { massstaebe, regel: opt.regel, text: opt.phiText === 'name' ? 'φ' : undefined }).objekte);
   }
   // Beschriftungen kollisionsfrei legen; Ergebnis und Legende mit Abstand unter das Diagramm (samt Beschriftungen)
   ordneBeschriftungen(objekte.concat(extra), massstaebe);

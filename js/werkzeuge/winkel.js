@@ -50,7 +50,9 @@ function fertigesObjekt(w, k) {
   const wert = winkelWert(o);
   if (!(wert >= MIN_GRAD) || gleicherPunkt(o.a, o.scheitel, 1e-6) || gleicherPunkt(o.b, o.scheitel, 1e-6)) return [];
   o.id = neueId();
-  if (stilVon(k).benennen !== false) o.name = naechsterWinkelName(k.seite().objekte);
+  const st = stilVon(k);
+  if (st.benennen !== false || st.nurName) o.name = naechsterWinkelName(k.seite().objekte);
+  if (st.nurName) o.anzeige = 'name';
   return [o];
 }
 
@@ -115,6 +117,11 @@ konstruktionsWerkzeug({
       art: 'schalter', id: 'benennen', text: 'konstruieren.benennen',
       lies: (k) => stilVon(k).benennen !== false,
       setze: (k, w) => k.setzeStil('winkel', { benennen: !!w }),
+    },
+    {
+      art: 'schalter', id: 'nurName', text: 'konstruieren.winkel.nurName',
+      lies: (k) => !!stilVon(k).nurName,
+      setze: (k, w) => k.setzeStil('winkel', { nurName: !!w }),
     },
   ],
 });

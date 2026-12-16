@@ -13,6 +13,8 @@ import { flach } from '../modell/typen-gruppe.js';
 import { stilOps, feldOps, gemeinsam, sperrOps } from '../kern/auswahl.js';
 import { winkelWert, winkelBogen } from '../modell/typen-geo.js';
 import { richtungGrad, winkelBei } from '../kern/geometrie.js';
+import { naechsterMassName } from '../kern/mass.js';
+import { oeffneNamenEingabe } from './namen-eingabe.js';
 
 const EINHEIT_SCHLUESSEL = 'geotafel.eigenschaften.einheit';
 const FUELL_FARBEN = ['gelb', 'gruen', 'tuerkis', 'blau', 'violett', 'rosa', 'rot', 'orange', 'grau', 'tinte'];
@@ -20,7 +22,7 @@ const ARTEN = { voll: '', strich: '5 3.5', punkt: '0.01 4.2', strichpunkt: '7 3.
 const SPITZEN = ['keine', 'pfeil', 'punkt'];
 const SCHRAFFUREN = ['keine', 'linien', 'kreuz', 'punkte'];
 const MIT_PFEILEN = new Set(['strecke', 'strich', 'bogen']);
-const MIT_NAME = new Set(['punkt', 'winkel']);
+const MIT_NAME = new Set(['punkt', 'winkel', 'mass']);
 const MIT_BESCHRIFTUNG = new Set(['strecke', 'gerade', 'halbgerade', 'polygon', 'rechteck', 'kreis', 'bogen', 'ellipse']);
 const MAX_ECKEN = 10;
 const GRAD = Math.PI / 180;
@@ -438,6 +440,12 @@ export function einrichten(k) {
   function beschriftung(o) {
     const s = abschnitt('eig.abschnitt.beschriftung');
     const feld = MIT_NAME.has(o.typ) ? 'name' : 'beschriftung';
+    // Bemaßung: ein neuer Name ersetzt die Maßzahl, solange keine Anzeige gewählt ist
+    const felderFuer = (q, v) => {
+      const f = { [feld]: v || null };
+      if (q.typ === 'mass' && v && !q.anzeige) f.anzeige = 'name';
+      return f;
+    };
     const ein = document.createElement('input');
     ein.type = 'text';
     ein.className = 'eig-feld eig-text';
@@ -448,14 +456,54 @@ export function einrichten(k) {
     ein.addEventListener('focus', () => { kette = neueId(); });
     ein.addEventListener('input', () => aendere((q) => {
       const v = ein.value.trim();
-      return (q[feld] || '') === v ? null : { [feld]: v || null };
+      return (q[feld] || '') === v ? null : felderFuer(q, v);
     }, kette));
     ein.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ein.blur(); } });
-    zeile(s, t('eig.' + feld), ein);
+    // Knopf αβ: Eingabefenster mit griechischen Buchstaben
+    const box = document.createElement('div');
+    box.className = 'eig-namenbox';
+    const gr = document.createElement('button');
+    gr.type = 'button';
+    gr.className = 'knopf klein eig-griechisch';
+    gr.textContent = 'αβ';
+    gr.setAttribute('aria-label', t('namen.griechisch'));
+    gr.title = t('namen.griechisch');
+    gr.addEventListener('click', () => {
+      const r = gr.getBoundingClientRect();
+      const q0 = ziel()[0];
+      oeffneNamenEingabe({
+        name: (q0 && q0[feld]) || '', sx: r.left, sy: r.bottom,
+        titel: o.typ === 'mass' ? 'namen.titel.mass' : o.typ === 'winkel' ? 'namen.titel.winkel' : 'namen.titel',
+        uebernehmen: (v) => aendere((q) => ((q[feld] || '') === v ? null : felderFuer(q, v))),
+      });
+    });
+    box.append(ein, gr);
+    zeile(s, t('eig.' + feld), box);
+    // die Beschriftung der Zeile gehört zum Textfeld, nicht zur Hülle
+    ein.setAttribute('aria-labelledby', box.getAttribute('aria-labelledby'));
+    box.removeAttribute('aria-labelledby');
     aktualisierer.push(() => {
       const q = ziel()[0];
       if (q && document.activeElement !== ein) ein.value = q[feld] || '';
     });
+    if (o.typ === 'mass' || o.typ === 'winkel') {
+      const anzeigeVon = (q) => {
+        if (q.anzeige === 'wert' || q.anzeige === 'beides' || q.anzeige === 'name') return q.anzeige;
+        return q.typ === 'winkel' && q.name ? 'beides' : 'wert';
+      };
+      const gem = gemischtEl();
+      zeile(s, t('eig.anzeige'), segment(['wert', 'beides', 'name'].map((w) => ({ wert: w, text: t('eig.anzeige.' + w) })),
+        () => { const q = ziel()[0]; return { wert: q ? anzeigeVon(q) : 'wert', gemischt: false }; },
+        (w) => aendere((q) => {
+          if (anzeigeVon(q) === w) return null;
+          const f = { anzeige: w };
+          if (q.typ === 'winkel' && w === 'beides') f.anzeige = null;
+          if (w !== 'wert' && !(q.name || '').trim()) {
+            f.name = q.typ === 'mass' ? naechsterMassName(q.art, k.seite().objekte) : naechsterMassName('winkel', k.seite().objekte);
+          }
+          return f;
+        })), gem, true);
+    }
   }
 
   function werte(o) {

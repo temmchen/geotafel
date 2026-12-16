@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.1.3 · Stick-Fassung · 15.12.2026 -->
+<!-- Geotafel 1.1.4 · Stick-Fassung · 16.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -1305,6 +1305,12 @@ button.tafeln-oeffnen { cursor: pointer; }
 .gt-formel-loeschen { margin-right: auto; color: var(--gefahr) !important; }
 .gt-formel-ja { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift) !important; font-weight: 600; }
 
+/* Namensfenster (Bemaßung, Winkel): einzeiliges Feld, Vorschau in Serifenschrift */
+.gt-namen-feld { font: 18px/1.3 "Times New Roman", "STIX Two Math", serif; resize: none; }
+.gt-namen-griechisch { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.gt-namen-vorschau { font-family: "Times New Roman", "STIX Two Math", serif; min-height: 2em; }
+.gt-namen-vorschau sub, .gt-namen-vorschau sup { font-size: 0.7em; }
+
 @keyframes gt-formel-auf { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .gt-formel { animation: none; } }
   </style>
@@ -1447,6 +1453,9 @@ button.tafeln-oeffnen { cursor: pointer; }
 .eig-feld:focus-visible, .eig-feld:focus { outline: 3px solid var(--akzent); outline-offset: 1px; }
 .eig-feld[aria-invalid="true"] { border-color: var(--gefahr); box-shadow: 0 0 0 1px var(--gefahr); }
 .eig-text { width: auto; flex: 1 1 10em; text-align: left; }
+.eig-namenbox { display: flex; align-items: center; gap: 6px; flex: 1 1 10em; min-width: 0; }
+.eig-namenbox .eig-text { min-width: 0; }
+.eig-griechisch { flex: none; min-width: calc(var(--ziel) * 0.85); font-family: "Times New Roman", serif; font-size: 1.1em; }
 
 @media (prefers-reduced-motion: reduce) {
   .eig * { transition: none !important; }
@@ -2573,7 +2582,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.1.3';
+const VERSION = '1.1.4';
 };
 
 // ── js/modell/objekte.js ──
@@ -4826,7 +4835,7 @@ function liesZahl(text) {
 // ── js/kern/mass.js ──
 __def["js/kern/mass.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "bezugsLinie": () => bezugsLinie, "punkteAusBezug": () => punkteAusBezug, "winkelSpanne": () => winkelSpanne, "massWert": () => massWert, "massText": () => massText, "massTextGanz": () => massTextGanz, "lesbarerWinkel": () => lesbarerWinkel, "massLage": () => massLage, "textEcken": () => textEcken, "lageGrenzen": () => lageGrenzen, "lageTreffer": () => lageTreffer, "punkteVerschoben": () => punkteVerschoben, "MASS_ARTEN": () => MASS_ARTEN, "MASS_TEXT": () => MASS_TEXT, "PFEIL_LAENGE": () => PFEIL_LAENGE, "PFEIL_BREITE": () => PFEIL_BREITE, "VERSATZ": () => VERSATZ, "WINKEL_RADIUS": () => WINKEL_RADIUS });
+__exportiere(__ns, { "bezugsLinie": () => bezugsLinie, "punkteAusBezug": () => punkteAusBezug, "winkelSpanne": () => winkelSpanne, "massWert": () => massWert, "massText": () => massText, "massAnzeige": () => massAnzeige, "massName": () => massName, "naechsterMassName": () => naechsterMassName, "massTextGanz": () => massTextGanz, "lesbarerWinkel": () => lesbarerWinkel, "massLage": () => massLage, "textEcken": () => textEcken, "lageGrenzen": () => lageGrenzen, "lageTreffer": () => lageTreffer, "punkteVerschoben": () => punkteVerschoben, "MASS_ARTEN": () => MASS_ARTEN, "MASS_TEXT": () => MASS_TEXT, "PFEIL_LAENGE": () => PFEIL_LAENGE, "PFEIL_BREITE": () => PFEIL_BREITE, "VERSATZ": () => VERSATZ, "WINKEL_RADIUS": () => WINKEL_RADIUS, "MASS_ANZEIGEN": () => MASS_ANZEIGEN });
 // mass.js – Rechnungen der Bemaßung (rein, ohne DOM): Geometrie aus dem Bezugsobjekt, Wert, Maßtext und Lage aller
 // Teile (Maßlinie, Maßhilfslinien, Maßpfeile, Maßbogen, Maßzahl). Welt in mm, y nach unten.
 // Kanonische Punkte je Art (so stehen sie auch als Rückfall im Objekt, Feld `punkte`):
@@ -4917,16 +4926,52 @@ function massWert(art, p) {
 function massText(o, p, opt = {}) {
   const w = massWert(o.art, p);
   const stellen = [0, 1, 2].includes(o.stellen) ? o.stellen : 1;
-  if (o.art === 'winkel') return { zeichen: '', wert: winkelGrad(w, stellen, opt) };
-  const wert = o.einheit === 'mm' ? mitEinheit(w, stellen, 'mm', opt) : mitEinheit(w / 10, stellen, 'cm', opt);
+  const wert = o.art === 'winkel' ? winkelGrad(w, stellen, opt)
+    : o.einheit === 'mm' ? mitEinheit(w, stellen, 'mm', opt) : mitEinheit(w / 10, stellen, 'cm', opt);
+  const name = massName(o);
+  const anzeige = massAnzeige(o);
+  if (name && anzeige === 'name') return { zeichen: name, wert: '' };
+  if (name && anzeige === 'beides') return { zeichen: name, wert };
   const zeichen = o.art === 'radius' ? 'r' : o.art === 'durchmesser' ? 'd' : '';
   return { zeichen, wert };
 }
 
-/// ganzer Text in einer Zeile („r = 4,3 cm“)
+/// Anzeige der Maßzahl: 'wert' (Standard: „4,3 cm“), 'beides' („a = 4,3 cm“) oder 'name' (nur „a“, „φ“, „x_1“)
+const MASS_ANZEIGEN = ['wert', 'beides', 'name'];
+function massAnzeige(o) {
+  return o && MASS_ANZEIGEN.includes(o.anzeige) ? o.anzeige : 'wert';
+}
+
+/// Name (Variable) des Maßes, getrimmt; '' ohne Namen
+function massName(o) {
+  return o && typeof o.name === 'string' ? o.name.trim() : '';
+}
+
+const LATEIN = 'abcdefghklmnpqstuvwxyz'.split('');
+const GRIECHISCH = 'αβγδεθλμφψω'.split('');
+
+/// Vorschlag für den Namen eines neuen Maßes: Radius r, Durchmesser d (mit Index, wenn schon vergeben),
+/// Länge a, b, c …, Winkel α, β, γ … – jeweils der erste, den kein Maß und kein Winkel der Liste trägt
+function naechsterMassName(art, objekte = []) {
+  const belegt = new Set();
+  for (const o of objekte) if ((o.typ === 'mass' || o.typ === 'winkel') && typeof o.name === 'string') belegt.add(o.name.trim());
+  if (art === 'radius' || art === 'durchmesser') {
+    const z = art === 'radius' ? 'r' : 'd';
+    if (!belegt.has(z)) return z;
+    for (let i = 1; i < 100; i++) if (!belegt.has(`${z}_${i}`)) return `${z}_${i}`;
+    return z;
+  }
+  const liste = art === 'winkel' ? GRIECHISCH : LATEIN;
+  for (const n of liste) if (!belegt.has(n)) return n;
+  for (let i = 1; i < 100; i++) if (!belegt.has(`${liste[0]}_${i}`)) return `${liste[0]}_${i}`;
+  return liste[0];
+}
+
+/// ganzer Text in einer Zeile („r = 4,3 cm“, „a“)
 function massTextGanz(o, p, opt = {}) {
   const t = massText(o, p, opt);
-  return t.zeichen ? `${t.zeichen} = ${t.wert}` : t.wert;
+  if (t.zeichen && t.wert) return `${t.zeichen} = ${t.wert}`;
+  return t.zeichen || t.wert;
 }
 
 // ---------- Lage der Teile ----------
@@ -9751,6 +9796,569 @@ function naechsterWinkelName(objekte) {
 }
 };
 
+// ── js/kern/beschriftung.js ──
+__def["js/kern/beschriftung.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "setzeMesser": () => setzeMesser, "schaetzeBreite": () => schaetzeBreite, "textBreite": () => textBreite, "zerlegeFormel": () => zerlegeFormel, "formelBreite": () => formelBreite, "registriereAnker": () => registriereAnker, "beschriftungsMasse": () => beschriftungsMasse, "lageNebenStrecke": () => lageNebenStrecke, "ankerPunkt": () => ankerPunkt, "beschriftbar": () => beschriftbar, "standardLage": () => standardLage, "beschriftungsOrt": () => beschriftungsOrt, "beschriftungsKasten": () => beschriftungsKasten, "beschriftungBei": () => beschriftungBei, "BESCHRIFTUNG_GROESSE": () => BESCHRIFTUNG_GROESSE, "INDEX_FAKTOR": () => INDEX_FAKTOR });
+// beschriftung.js – Beschriftungen, die an einem Objekt hängen, und der einfache Formelsatz (rein, ohne DOM).
+//   Feld am Objekt: beschriftung { text, lage?: [dx, dy] (mm relativ zum Ankerpunkt), groesse? (mm), farbe? }
+//   ankerPunkt(o)        → [x, y] Bezugspunkt am Objekt (Punkt: der Punkt; Strecke: Mitte; Winkel: auf der
+//                          Winkelhalbierenden; Kreis: Rand oben rechts …); null = Typ wird nicht beschriftet
+//   standardLage(o)      → [dx, dy] Lage einer neuen Beschriftung (neben dem Objekt, nicht darauf; Linien:
+//                          um halbe Kastenausdehnung + Rand senkrecht versetzt, oben bzw. links)
+//   beschriftungsOrt(o)  → [x, y] Mitte der Beschriftung; beschriftungsKasten(o) → { x, y, b, h } (Mitte, Größe)
+//   beschriftungBei(objekte, x, y, tol) → oberstes Objekt, dessen Beschriftung den Punkt trifft (oder null)
+//   registriereAnker(typ, { anker(o), lage?(o) }) für spätere Typen (Vektor, Zeiger, Kurve)
+// Textbreiten: textBreite(text, groesse, fett, kursiv) in mm – ohne Darstellung geschätzt, im Browser setzt die
+// Darstellung mit setzeMesser(fn) eine genaue Messung (Canvas measureText); die Werte werden zwischengespeichert.
+// Formelsatz: zerlegeFormel(text) → Läufe { text, kursiv, lage: 'normal' | 'tief' | 'hoch' }. Regel: einzelne
+// Buchstaben (auch griechische) und Buchstabe mit Index (U_1, X_L, U_{AB}, A1) kursiv mit tiefgestelltem,
+// aufrechtem Index; Zahlen, Einheiten nach einer Zahl (5 V, 3 cm, 10 Ω), Wörter und Zeichen aufrecht; Dezimalpunkt
+// zwischen Ziffern wird zum Komma (opt.komma, Standard wahr); ^2 bzw. ^{…} hochgestellt.
+const { winkelBei } = __hole('js/kern/geometrie.js');
+const { winkelVon, punktBeiWinkel } = __hole('js/kern/schnitt.js');
+
+const BESCHRIFTUNG_GROESSE = 4.5;   // Schrifthöhe einer Beschriftung in mm
+const INDEX_FAKTOR = 0.7;           // Schriftgröße von Index und Exponent relativ zur Grundschrift
+const ABSTAND = 4;                         // mm zwischen Objekt und Beschriftung (Mitte)
+const WINKEL_RADIUS = 9;                   // wie typen-geo.js
+const WINKEL_TEXT = 4;
+
+// ---------- Textbreite ----------
+
+let messer = null;
+const speicher = new Map();
+
+/// setzt die genaue Messung: fn(text, fett, kursiv) → Breite bei Schrifthöhe 1 (mm je mm Schrift)
+function setzeMesser(fn) {
+  messer = fn;
+  speicher.clear();
+}
+
+const SCHMAL = new Set('iIl.,:;|!\'’`()[]{}fjtr ');
+const BREIT = new Set('mwMWÆŒ@%');
+
+/// geschätzte Breite bei Schrifthöhe 1 (serifenlose Systemschrift)
+function schaetzeBreite(text, fett = false) {
+  let b = 0;
+  for (const z of String(text)) {
+    if (SCHMAL.has(z)) b += 0.3;
+    else if (BREIT.has(z)) b += 0.85;
+    else if (z >= '0' && z <= '9') b += 0.56;
+    else if (z !== z.toLowerCase()) b += 0.68;
+    else b += 0.55;
+  }
+  return b * (fett ? 1.06 : 1);
+}
+
+/// Breite einer Zeile in mm bei Schrifthöhe groesse
+function textBreite(text, groesse, fett = false, kursiv = false) {
+  const s = String(text || '');
+  if (!s) return 0;
+  const schluessel = (fett ? 'f' : '-') + (kursiv ? 'k' : '-') + s;
+  let b = speicher.get(schluessel);
+  if (b === undefined) {
+    b = messer ? messer(s, fett, kursiv) : schaetzeBreite(s, fett);
+    if (speicher.size > 4000) speicher.clear();
+    speicher.set(schluessel, b);
+  }
+  return b * groesse;
+}
+
+// ---------- Formelsatz ----------
+
+const BUCHSTABE = /[A-Za-zÀ-ÖØ-öø-ÿΑ-Ωα-ω]/;
+const ZIFFER = /[0-9]/;
+
+/// zerlegt eine Beschriftung in Läufe gleicher Schrift; opt: { komma: Dezimalkomma (Standard wahr) }
+function zerlegeFormel(text, opt = {}) {
+  const komma = opt.komma !== false;
+  const s = String(text || '');
+  const laeufe = [];
+  let vorher = null;       // Art des letzten sichtbaren Bausteins: 'zahl' | 'wort' | 'zeichen'
+  const dazu = (t, kursiv, lage = 'normal') => {
+    if (!t) return;
+    const l = laeufe[laeufe.length - 1];
+    if (l && l.kursiv === kursiv && l.lage === lage) l.text += t;
+    else laeufe.push({ text: t, kursiv, lage });
+  };
+  /// liest einen Index bzw. Exponenten ab i (nach _ oder ^): {…} oder eine Folge aus Buchstaben und Ziffern
+  const klammer = (i) => {
+    if (s[i] === '{') {
+      const e = s.indexOf('}', i + 1);
+      const ende = e < 0 ? s.length : e;
+      return { t: s.slice(i + 1, ende), weiter: Math.min(s.length, ende + 1) };
+    }
+    let j = i;
+    while (j < s.length && (BUCHSTABE.test(s[j]) || ZIFFER.test(s[j]) || s[j] === '-' && j === i)) j++;
+    return { t: s.slice(i, j), weiter: j };
+  };
+  let i = 0;
+  while (i < s.length) {
+    const z = s[i];
+    if (/\s/.test(z)) {
+      let j = i;
+      while (j < s.length && /\s/.test(s[j])) j++;
+      dazu(s.slice(i, j), false);
+      i = j;
+      continue;
+    }
+    if (ZIFFER.test(z)) {
+      let j = i;
+      while (j < s.length && (ZIFFER.test(s[j]) || ((s[j] === '.' || s[j] === ',') && ZIFFER.test(s[j + 1] || '')))) j++;
+      let t = s.slice(i, j);
+      if (komma) t = t.replace('.', ',');
+      dazu(t, false);
+      vorher = 'zahl';
+      i = j;
+      continue;
+    }
+    if (BUCHSTABE.test(z)) {
+      let j = i;
+      while (j < s.length && BUCHSTABE.test(s[j])) j++;
+      const wort = s.slice(i, j);
+      const einheit = vorher === 'zahl';
+      if (wort.length === 1 && !einheit) {
+        // Formelzeichen, wahlweise mit Index: U_1, X_L, U_{AB} oder direkt folgende Ziffern (A1)
+        dazu(wort, true);
+        if (s[j] === '_' && j + 1 < s.length) {
+          const k = klammer(j + 1);
+          dazu(k.t, false, 'tief');
+          j = k.weiter;
+        } else if (ZIFFER.test(s[j] || '')) {
+          let e = j;
+          while (e < s.length && ZIFFER.test(s[e])) e++;
+          dazu(s.slice(j, e), false, 'tief');
+          j = e;
+        }
+      } else {
+        dazu(wort, false);
+        if (s[j] === '_' && j + 1 < s.length) {
+          const k = klammer(j + 1);
+          dazu(k.t, false, 'tief');
+          j = k.weiter;
+        }
+      }
+      vorher = einheit ? 'zahl' : 'wort';   // „5 kV“: weitere Einheiten (A·s) bleiben aufrecht
+      i = j;
+      continue;
+    }
+    if ((z === '^') && i + 1 < s.length) {
+      const k = klammer(i + 1);
+      dazu(k.t, false, 'hoch');
+      i = k.weiter;
+      continue;
+    }
+    // sonstige Zeichen (=, +, °, Klammern …) aufrecht; Einheitenzeichen wie ° oder · lassen die Zahl gelten
+    dazu(z, false);
+    if (!'°·/%'.includes(z)) vorher = 'zeichen';
+    i++;
+  }
+  return laeufe;
+}
+
+/// Breite der Läufe in mm (Index und Exponent in kleinerer Schrift)
+function formelBreite(laeufe, groesse, fett = false) {
+  let b = 0;
+  for (const l of laeufe) {
+    const g = l.lage === 'normal' ? groesse : groesse * INDEX_FAKTOR;
+    b += textBreite(l.text, g, fett, l.kursiv);
+  }
+  return b;
+}
+
+// ---------- Anker je Typ ----------
+
+const anker = new Map();
+
+function registriereAnker(typ, def) {
+  anker.set(typ, def);
+}
+
+const mitte = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+const RAND = 1.5;                          // mm Luft zwischen Linie und Textkasten
+
+/// Breite und Höhe (mm) der Beschriftung eines Objekts (ohne Text: 0 × Zeilenhöhe)
+function beschriftungsMasse(o, opt = {}) {
+  const b = (o && o.beschriftung) || {};
+  const g = b.groesse || BESCHRIFTUNG_GROESSE;
+  return { b: b.text ? formelBreite(zerlegeFormel(b.text, opt), g) : 0, h: g * 1.25 };
+}
+
+/// Lage (Mitte des Textkastens) neben einer Linie a–b: senkrecht zur Richtung so weit versetzt, dass der Kasten
+/// (breite × hoehe) die Linie nicht berührt – auf der oberen Seite, bei senkrechten Linien links.
+function lageNebenStrecke(a, b, breite = 0, hoehe = BESCHRIFTUNG_GROESSE * 1.25, rand = RAND) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+  let nx = 0, ny = -1;
+  if (l >= 1e-9) {
+    nx = -dy / l; ny = dx / l;
+    if (ny > 1e-6 || (Math.abs(ny) <= 1e-6 && nx > 0)) { nx = -nx; ny = -ny; }
+  }
+  // halbe Ausdehnung des Kastens in Richtung der Normalen
+  const d = Math.abs(nx) * breite / 2 + Math.abs(ny) * hoehe / 2 + rand;
+  return [nx * d, ny * d];
+}
+
+/// Lage neben der Linie a–b für die Beschriftung von o
+const nebenLinie = (o, a, b) => { const m = beschriftungsMasse(o); return lageNebenStrecke(a, b, m.b, m.h); };
+
+/// gezeigter Winkelbogen (wie winkelBogen in typen-geo.js): { start, ende } im Bogenmaß
+function winkelBogen(o) {
+  const w = winkelBei(o.scheitel, o.a, o.b);
+  const klein = Math.min(w, 360 - w);
+  const wert = o.ueberstumpf ? 360 - klein : klein;
+  const vonA = o.ueberstumpf ? w >= 180 : w <= 180;
+  const p = vonA ? o.a : o.b;
+  const start = winkelVon(o.scheitel[0], o.scheitel[1], p[0], p[1]);
+  return { start, ende: start + wert * Math.PI / 180 };
+}
+
+const winkelMitte = (o) => { const b = winkelBogen(o); return (b.start + b.ende) / 2; };
+
+registriereAnker('punkt', {
+  anker: (o) => [o.x, o.y],
+  lage: () => [3, -3],
+});
+
+for (const typ of ['strecke', 'gerade', 'halbgerade']) {
+  registriereAnker(typ, {
+    anker: (o) => mitte(o.von, o.bis),
+    lage: (o) => nebenLinie(o, o.von, o.bis),
+  });
+}
+
+registriereAnker('winkel', {
+  anker: (o) => punktBeiWinkel(o.scheitel, o.radius || WINKEL_RADIUS, winkelMitte(o)),
+  // außerhalb des Bogens hinter dem Wert des Winkels (dessen Text steht auf der Halbierenden direkt am Bogen)
+  lage: (o) => {
+    const m = winkelMitte(o);
+    const zeichen = (o.name ? String(o.name).length + 3 : 0) + (o.stellen === 0 ? 3 : 5);
+    const b = o.ohneText ? 0 : zeichen * WINKEL_TEXT * 0.55, h = o.ohneText ? 0 : WINKEL_TEXT;
+    const d = 1.5 + Math.abs(Math.cos(m)) * b + Math.abs(Math.sin(m)) * h + ABSTAND * 0.8;
+    return [d * Math.cos(m), -d * Math.sin(m)];
+  },
+});
+
+const RAND_OR = Math.PI / 4;
+
+registriereAnker('kreis', {
+  anker: (o) => punktBeiWinkel(o.mitte, o.r, RAND_OR),
+  lage: () => [ABSTAND * 0.75, -ABSTAND * 0.75],
+});
+
+registriereAnker('ellipse', {
+  anker: (o) => {
+    const w = o.drehung || 0, c = Math.cos(w), s = Math.sin(w);
+    const u = o.rx * Math.cos(RAND_OR), v = o.ry * Math.sin(RAND_OR);
+    return [o.mitte[0] + u * c - v * s, o.mitte[1] - (u * s + v * c)];
+  },
+  lage: () => [ABSTAND * 0.75, -ABSTAND * 0.75],
+});
+
+registriereAnker('bogen', {
+  anker: (o) => punktBeiWinkel(o.mitte, o.r, (o.start + o.ende) / 2),
+  lage: (o) => { const m = (o.start + o.ende) / 2; return [ABSTAND * Math.cos(m), -ABSTAND * Math.sin(m)]; },
+});
+
+/// Mitte der Grenzen einer Punktliste [x0, y0, x1, y1, …]
+function zugMitte(p) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]);
+    y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+  }
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+registriereAnker('polygon', {
+  anker: (o) => zugMitte(o.punkte || []),
+  lage: () => [0, 0],
+});
+
+registriereAnker('rechteck', {
+  anker: (o) => {
+    // Mitte der oberen Seite (vor der Drehung), gedreht um die Mitte wie drehe() in kern/geometrie.js
+    const w = o.drehung || 0, mx = o.x + o.b / 2, my = o.y + o.h / 2, dy = -o.h / 2;
+    return [mx + dy * Math.sin(w), my + dy * Math.cos(w)];
+  },
+  // über der oberen Seite (deren Richtung: von links oben nach rechts oben, gedreht)
+  lage: (o) => { const w = o.drehung || 0; return nebenLinie(o, [0, 0], [Math.cos(w), -Math.sin(w)]); },
+});
+
+/// Ankerpunkt der Beschriftung; null, wenn der Typ keine Beschriftung trägt (Freihand, Text, Maß, Stempel …)
+function ankerPunkt(o) {
+  if (!o) return null;
+  const d = anker.get(o.typ);
+  if (d) return d.anker(o);
+  return null;
+}
+
+function beschriftbar(o) {
+  return !!o && anker.has(o.typ);
+}
+
+function standardLage(o) {
+  const d = anker.get(o && o.typ);
+  return d && d.lage ? d.lage(o) : [ABSTAND * 0.75, -ABSTAND * 0.75];
+}
+
+/// Mitte der Beschriftung in Weltkoordinaten (oder null)
+function beschriftungsOrt(o) {
+  const a = ankerPunkt(o);
+  if (!a) return null;
+  const l = (o.beschriftung && Array.isArray(o.beschriftung.lage)) ? o.beschriftung.lage : standardLage(o);
+  return [a[0] + l[0], a[1] + l[1]];
+}
+
+/// Mitte, Breite und Höhe der Beschriftung (mm); null ohne Beschriftung
+function beschriftungsKasten(o, opt = {}) {
+  const b = o && o.beschriftung;
+  if (!b || !b.text) return null;
+  const ort = beschriftungsOrt(o);
+  if (!ort) return null;
+  const g = b.groesse || BESCHRIFTUNG_GROESSE;
+  const breite = formelBreite(zerlegeFormel(b.text, opt), g);
+  return { x: ort[0], y: ort[1], b: breite, h: g * 1.25 };
+}
+
+/// oberstes sichtbares Objekt, dessen Beschriftung (x|y) trifft
+function beschriftungBei(objekte, x, y, tol = 0) {
+  for (let i = objekte.length - 1; i >= 0; i--) {
+    const o = objekte[i];
+    if (o.versteckt || !o.beschriftung) continue;
+    const k = beschriftungsKasten(o);
+    if (k && Math.abs(x - k.x) <= k.b / 2 + tol && Math.abs(y - k.y) <= k.h / 2 + tol) return o;
+  }
+  return null;
+}
+};
+
+// ── js/panels/namen-eingabe.js ──
+__def["js/panels/namen-eingabe.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "namenEingabeOffen": () => namenEingabeOffen, "schliesseNamenEingabe": () => schliesseNamenEingabe, "oeffneNamenEingabe": () => oeffneNamenEingabe, "NAMEN_GRIECHISCH": () => NAMEN_GRIECHISCH });
+// namen-eingabe.js – kleines Eingabefenster für den Namen (die Variable) einer Bemaßung oder eines Winkels:
+// Textfeld, Knöpfe mit griechischen Buchstaben und Vorschau im Formelsatz (Buchstaben kursiv, x_1 mit Index).
+// Sieht aus wie das Formel-Fenster (Klassen gt-formel…), erscheint nahe der angetippten Stelle und liegt unter
+// 600 px Breite als Blatt am unteren Rand, immer über der Bildschirmtastatur.
+//   oeffneNamenEingabe({ name, sx, sy (Fensterpunkt), titel?: Schlüssel, uebernehmen(name), abbrechen?() })
+//   schliesseNamenEingabe(), namenEingabeOffen()
+const { t, beiSprachwechsel } = __hole('js/i18n.js');
+const { symbol } = __hole('js/oberflaeche/symbole.js');
+const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
+const { zerlegeFormel } = __hole('js/kern/beschriftung.js');
+
+/// Buchstaben der Knopfleiste (klein und die üblichen großen)
+const NAMEN_GRIECHISCH = [
+  'α', 'β', 'γ', 'δ', 'ε', 'η', 'θ', 'λ', 'μ', 'π', 'ρ', 'σ', 'τ', 'φ', 'ψ', 'ω', 'Δ', 'Φ', 'Ψ', 'Ω',
+];
+const LAENGE = 24;
+
+let el = null;
+let teile = null;         // { feld, vorschau, titel }
+let auftrag = null;
+let anker = { x: 0, y: 0 };
+let schutz = null;
+
+function namenEingabeOffen() { return !!(el && !el.hidden); }
+
+function knopf(klasse, inhalt, label) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = klasse;
+  b.innerHTML = inhalt;
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  // die Schreibmarke bleibt im Feld (Bildschirmtastatur bleibt offen)
+  b.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') e.preventDefault(); });
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  return b;
+}
+
+function texte() {
+  if (!el) return;
+  for (const n of el.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
+  for (const n of el.querySelectorAll('[data-t-label]')) { const s = t(n.dataset.tLabel); n.setAttribute('aria-label', s); n.title = s; }
+  const titel = t((auftrag && auftrag.titel) || 'namen.titel');
+  teile.titel.textContent = titel;
+  el.setAttribute('aria-label', titel);
+  teile.feld.placeholder = t('namen.platz');
+  teile.feld.setAttribute('aria-label', t('namen.feld'));
+}
+
+function baue() {
+  el = document.createElement('section');
+  el.className = 'gt-formel gt-namen';
+  el.setAttribute('role', 'dialog');
+  el.hidden = true;
+
+  const kopf = document.createElement('div');
+  kopf.className = 'gt-formel-kopf';
+  const titel = document.createElement('h2');
+  const zu = knopf('gt-formel-zu', symbol('schliessen'), t('namen.abbrechen'));
+  zu.dataset.tLabel = 'namen.abbrechen';
+  zu.addEventListener('click', () => abbrechen());
+  kopf.append(titel, zu);
+
+  const feld = document.createElement('input');
+  feld.type = 'text';
+  feld.className = 'gt-formel-feld gt-namen-feld';
+  feld.maxLength = LAENGE;
+  feld.spellcheck = false;
+  for (const [a, w] of [['autocapitalize', 'off'], ['autocomplete', 'off'], ['autocorrect', 'off'], ['enterkeyhint', 'done']]) feld.setAttribute(a, w);
+  feld.addEventListener('input', () => aktualisiere());
+  feld.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); uebernimm(); }
+  });
+
+  const griechisch = document.createElement('div');
+  griechisch.className = 'gt-formel-griechisch gt-namen-griechisch';
+  griechisch.setAttribute('role', 'group');
+  griechisch.dataset.tLabel = 'namen.griechisch';
+  for (const z of NAMEN_GRIECHISCH) {
+    const b = knopf('gt-formel-gr', z, z);
+    b.dataset.zeichen = z;
+    b.addEventListener('click', () => setzeEin(z));
+    griechisch.appendChild(b);
+  }
+
+  const vorschau = document.createElement('div');
+  vorschau.className = 'gt-formel-vorschau gt-namen-vorschau';
+  vorschau.setAttribute('aria-live', 'polite');
+
+  const hinweis = document.createElement('p');
+  hinweis.className = 'gt-formel-meldung';
+  hinweis.dataset.t = 'namen.hinweis';
+
+  const fuss = document.createElement('div');
+  fuss.className = 'gt-formel-fuss';
+  const nein = knopf('gt-formel-aktion', symbol('schliessen') + '<span data-t="namen.abbrechen"></span>', t('namen.abbrechen'));
+  nein.dataset.tLabel = 'namen.abbrechen';
+  nein.addEventListener('click', () => abbrechen());
+  const ja = knopf('gt-formel-aktion gt-formel-ja', symbol('haken') + '<span data-t="namen.uebernehmen"></span>', t('namen.uebernehmen'));
+  ja.dataset.tLabel = 'namen.uebernehmen';
+  ja.addEventListener('click', () => uebernimm());
+  fuss.append(nein, ja);
+
+  el.append(kopf, feld, griechisch, vorschau, hinweis, fuss);
+  teile = { feld, vorschau, titel };
+  schutz = schuetzeKnoepfe(el);
+
+  // nichts zur Tafel durchlassen; Buchstaben lösen keine Tastenkürzel aus
+  for (const art of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'touchstart', 'touchmove', 'dblclick']) {
+    el.addEventListener(art, (e) => e.stopPropagation(), { passive: true });
+  }
+  el.addEventListener('contextmenu', (e) => e.stopPropagation());
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abbrechen(); return; }
+    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+  });
+
+  (document.getElementById('app') || document.body).appendChild(el);
+  const neu = () => { if (namenEingabeOffen()) lege(); };
+  window.addEventListener('resize', neu);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', neu);
+    window.visualViewport.addEventListener('scroll', neu);
+  }
+  beiSprachwechsel(texte);
+}
+
+/// fügt einen Buchstaben an der Schreibmarke ein (ersetzt die Auswahl)
+function setzeEin(z) {
+  const f = teile.feld;
+  const von = f.selectionStart ?? f.value.length, bis = f.selectionEnd ?? f.value.length;
+  const text = (f.value.slice(0, von) + z + f.value.slice(bis)).slice(0, LAENGE);
+  f.value = text;
+  const p = Math.min(von + z.length, text.length);
+  try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); }
+  f.setSelectionRange(p, p);
+  aktualisiere();
+}
+
+/// Vorschau im Formelsatz (wie auf der Tafel)
+function aktualisiere() {
+  const v = teile.vorschau;
+  v.textContent = '';
+  const s = teile.feld.value.trim();
+  v.classList.toggle('leer', !s);
+  for (const l of zerlegeFormel(s, { komma: false })) {
+    const n = document.createElement(l.lage === 'tief' ? 'sub' : l.lage === 'hoch' ? 'sup' : 'span');
+    n.textContent = l.text;
+    if (l.kursiv) n.style.fontStyle = 'italic';
+    v.appendChild(n);
+  }
+  v.setAttribute('aria-label', s);
+}
+
+function lege() {
+  const vv = window.visualViewport;
+  const vx = vv ? vv.offsetLeft : 0, vy = vv ? vv.offsetTop : 0;
+  const vb = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
+  const rand = 8;
+  el.style.maxHeight = Math.max(160, vh - 2 * rand) + 'px';
+  if (vb < 600) {
+    el.classList.add('blatt');
+    el.style.left = vx + 'px';
+    el.style.width = vb + 'px';
+    el.style.top = Math.max(vy, vy + vh - el.offsetHeight) + 'px';
+    return;
+  }
+  el.classList.remove('blatt');
+  el.style.width = 'min(420px, calc(100vw - 16px))';
+  const b = el.offsetWidth, h = el.offsetHeight;
+  let x = anker.x + 24, y = anker.y + 24;
+  if (x + b > vx + vb - rand) x = anker.x - b - 24;
+  if (y + h > vy + vh - rand) y = vy + vh - rand - h;
+  x = Math.max(vx + rand, Math.min(x, vx + vb - rand - b));
+  y = Math.max(vy + rand, y);
+  el.style.left = Math.round(x) + 'px';
+  el.style.top = Math.round(y) + 'px';
+}
+
+function zu() {
+  if (el) el.hidden = true;
+  const a = auftrag;
+  auftrag = null;
+  return a;
+}
+
+function uebernimm() {
+  const name = teile.feld.value.trim();
+  const a = zu();
+  if (a && a.uebernehmen) a.uebernehmen(name);
+}
+
+function abbrechen() {
+  const a = zu();
+  if (a && a.abbrechen) a.abbrechen();
+}
+
+/// schließt das Fenster wie „Abbrechen“
+function schliesseNamenEingabe() {
+  if (namenEingabeOffen()) abbrechen();
+}
+
+function oeffneNamenEingabe(opt) {
+  if (!el) baue();
+  if (namenEingabeOffen()) abbrechen();
+  auftrag = opt;
+  anker = { x: opt.sx || 0, y: opt.sy || 0 };
+  teile.feld.value = (opt.name || '').slice(0, LAENGE);
+  texte();
+  aktualisiere();
+  schutz.geoeffnet();
+  el.hidden = false;
+  lege();
+  requestAnimationFrame(() => {
+    if (!namenEingabeOffen()) return;
+    try { teile.feld.focus({ preventScroll: true }); } catch (e) { teile.feld.focus(); }
+    teile.feld.select();
+  });
+}
+};
+
 // ── js/panels/eigenschaften.js ──
 __def["js/panels/eigenschaften.js"] = function (__ns, __hole) {
 'use strict';
@@ -9770,6 +10378,8 @@ const { flach } = __hole('js/modell/typen-gruppe.js');
 const { stilOps, feldOps, gemeinsam, sperrOps } = __hole('js/kern/auswahl.js');
 const { winkelWert, winkelBogen } = __hole('js/modell/typen-geo.js');
 const { richtungGrad, winkelBei } = __hole('js/kern/geometrie.js');
+const { naechsterMassName } = __hole('js/kern/mass.js');
+const { oeffneNamenEingabe } = __hole('js/panels/namen-eingabe.js');
 
 const EINHEIT_SCHLUESSEL = 'geotafel.eigenschaften.einheit';
 const FUELL_FARBEN = ['gelb', 'gruen', 'tuerkis', 'blau', 'violett', 'rosa', 'rot', 'orange', 'grau', 'tinte'];
@@ -9777,7 +10387,7 @@ const ARTEN = { voll: '', strich: '5 3.5', punkt: '0.01 4.2', strichpunkt: '7 3.
 const SPITZEN = ['keine', 'pfeil', 'punkt'];
 const SCHRAFFUREN = ['keine', 'linien', 'kreuz', 'punkte'];
 const MIT_PFEILEN = new Set(['strecke', 'strich', 'bogen']);
-const MIT_NAME = new Set(['punkt', 'winkel']);
+const MIT_NAME = new Set(['punkt', 'winkel', 'mass']);
 const MIT_BESCHRIFTUNG = new Set(['strecke', 'gerade', 'halbgerade', 'polygon', 'rechteck', 'kreis', 'bogen', 'ellipse']);
 const MAX_ECKEN = 10;
 const GRAD = Math.PI / 180;
@@ -10195,6 +10805,12 @@ function einrichten(k) {
   function beschriftung(o) {
     const s = abschnitt('eig.abschnitt.beschriftung');
     const feld = MIT_NAME.has(o.typ) ? 'name' : 'beschriftung';
+    // Bemaßung: ein neuer Name ersetzt die Maßzahl, solange keine Anzeige gewählt ist
+    const felderFuer = (q, v) => {
+      const f = { [feld]: v || null };
+      if (q.typ === 'mass' && v && !q.anzeige) f.anzeige = 'name';
+      return f;
+    };
     const ein = document.createElement('input');
     ein.type = 'text';
     ein.className = 'eig-feld eig-text';
@@ -10205,14 +10821,54 @@ function einrichten(k) {
     ein.addEventListener('focus', () => { kette = neueId(); });
     ein.addEventListener('input', () => aendere((q) => {
       const v = ein.value.trim();
-      return (q[feld] || '') === v ? null : { [feld]: v || null };
+      return (q[feld] || '') === v ? null : felderFuer(q, v);
     }, kette));
     ein.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ein.blur(); } });
-    zeile(s, t('eig.' + feld), ein);
+    // Knopf αβ: Eingabefenster mit griechischen Buchstaben
+    const box = document.createElement('div');
+    box.className = 'eig-namenbox';
+    const gr = document.createElement('button');
+    gr.type = 'button';
+    gr.className = 'knopf klein eig-griechisch';
+    gr.textContent = 'αβ';
+    gr.setAttribute('aria-label', t('namen.griechisch'));
+    gr.title = t('namen.griechisch');
+    gr.addEventListener('click', () => {
+      const r = gr.getBoundingClientRect();
+      const q0 = ziel()[0];
+      oeffneNamenEingabe({
+        name: (q0 && q0[feld]) || '', sx: r.left, sy: r.bottom,
+        titel: o.typ === 'mass' ? 'namen.titel.mass' : o.typ === 'winkel' ? 'namen.titel.winkel' : 'namen.titel',
+        uebernehmen: (v) => aendere((q) => ((q[feld] || '') === v ? null : felderFuer(q, v))),
+      });
+    });
+    box.append(ein, gr);
+    zeile(s, t('eig.' + feld), box);
+    // die Beschriftung der Zeile gehört zum Textfeld, nicht zur Hülle
+    ein.setAttribute('aria-labelledby', box.getAttribute('aria-labelledby'));
+    box.removeAttribute('aria-labelledby');
     aktualisierer.push(() => {
       const q = ziel()[0];
       if (q && document.activeElement !== ein) ein.value = q[feld] || '';
     });
+    if (o.typ === 'mass' || o.typ === 'winkel') {
+      const anzeigeVon = (q) => {
+        if (q.anzeige === 'wert' || q.anzeige === 'beides' || q.anzeige === 'name') return q.anzeige;
+        return q.typ === 'winkel' && q.name ? 'beides' : 'wert';
+      };
+      const gem = gemischtEl();
+      zeile(s, t('eig.anzeige'), segment(['wert', 'beides', 'name'].map((w) => ({ wert: w, text: t('eig.anzeige.' + w) })),
+        () => { const q = ziel()[0]; return { wert: q ? anzeigeVon(q) : 'wert', gemischt: false }; },
+        (w) => aendere((q) => {
+          if (anzeigeVon(q) === w) return null;
+          const f = { anzeige: w };
+          if (q.typ === 'winkel' && w === 'beides') f.anzeige = null;
+          if (w !== 'wert' && !(q.name || '').trim()) {
+            f.name = q.typ === 'mass' ? naechsterMassName(q.art, k.seite().objekte) : naechsterMassName('winkel', k.seite().objekte);
+          }
+          return f;
+        })), gem, true);
+    }
   }
 
   function werte(o) {
@@ -11649,344 +12305,6 @@ function einrichten(k) {
     const o = formelBei(k, e.x, e.y);
     if (o) bearbeiteFormel(k, o);
   });
-}
-};
-
-// ── js/kern/beschriftung.js ──
-__def["js/kern/beschriftung.js"] = function (__ns, __hole) {
-'use strict';
-__exportiere(__ns, { "setzeMesser": () => setzeMesser, "schaetzeBreite": () => schaetzeBreite, "textBreite": () => textBreite, "zerlegeFormel": () => zerlegeFormel, "formelBreite": () => formelBreite, "registriereAnker": () => registriereAnker, "beschriftungsMasse": () => beschriftungsMasse, "lageNebenStrecke": () => lageNebenStrecke, "ankerPunkt": () => ankerPunkt, "beschriftbar": () => beschriftbar, "standardLage": () => standardLage, "beschriftungsOrt": () => beschriftungsOrt, "beschriftungsKasten": () => beschriftungsKasten, "beschriftungBei": () => beschriftungBei, "BESCHRIFTUNG_GROESSE": () => BESCHRIFTUNG_GROESSE, "INDEX_FAKTOR": () => INDEX_FAKTOR });
-// beschriftung.js – Beschriftungen, die an einem Objekt hängen, und der einfache Formelsatz (rein, ohne DOM).
-//   Feld am Objekt: beschriftung { text, lage?: [dx, dy] (mm relativ zum Ankerpunkt), groesse? (mm), farbe? }
-//   ankerPunkt(o)        → [x, y] Bezugspunkt am Objekt (Punkt: der Punkt; Strecke: Mitte; Winkel: auf der
-//                          Winkelhalbierenden; Kreis: Rand oben rechts …); null = Typ wird nicht beschriftet
-//   standardLage(o)      → [dx, dy] Lage einer neuen Beschriftung (neben dem Objekt, nicht darauf; Linien:
-//                          um halbe Kastenausdehnung + Rand senkrecht versetzt, oben bzw. links)
-//   beschriftungsOrt(o)  → [x, y] Mitte der Beschriftung; beschriftungsKasten(o) → { x, y, b, h } (Mitte, Größe)
-//   beschriftungBei(objekte, x, y, tol) → oberstes Objekt, dessen Beschriftung den Punkt trifft (oder null)
-//   registriereAnker(typ, { anker(o), lage?(o) }) für spätere Typen (Vektor, Zeiger, Kurve)
-// Textbreiten: textBreite(text, groesse, fett, kursiv) in mm – ohne Darstellung geschätzt, im Browser setzt die
-// Darstellung mit setzeMesser(fn) eine genaue Messung (Canvas measureText); die Werte werden zwischengespeichert.
-// Formelsatz: zerlegeFormel(text) → Läufe { text, kursiv, lage: 'normal' | 'tief' | 'hoch' }. Regel: einzelne
-// Buchstaben (auch griechische) und Buchstabe mit Index (U_1, X_L, U_{AB}, A1) kursiv mit tiefgestelltem,
-// aufrechtem Index; Zahlen, Einheiten nach einer Zahl (5 V, 3 cm, 10 Ω), Wörter und Zeichen aufrecht; Dezimalpunkt
-// zwischen Ziffern wird zum Komma (opt.komma, Standard wahr); ^2 bzw. ^{…} hochgestellt.
-const { winkelBei } = __hole('js/kern/geometrie.js');
-const { winkelVon, punktBeiWinkel } = __hole('js/kern/schnitt.js');
-
-const BESCHRIFTUNG_GROESSE = 4.5;   // Schrifthöhe einer Beschriftung in mm
-const INDEX_FAKTOR = 0.7;           // Schriftgröße von Index und Exponent relativ zur Grundschrift
-const ABSTAND = 4;                         // mm zwischen Objekt und Beschriftung (Mitte)
-const WINKEL_RADIUS = 9;                   // wie typen-geo.js
-const WINKEL_TEXT = 4;
-
-// ---------- Textbreite ----------
-
-let messer = null;
-const speicher = new Map();
-
-/// setzt die genaue Messung: fn(text, fett, kursiv) → Breite bei Schrifthöhe 1 (mm je mm Schrift)
-function setzeMesser(fn) {
-  messer = fn;
-  speicher.clear();
-}
-
-const SCHMAL = new Set('iIl.,:;|!\'’`()[]{}fjtr ');
-const BREIT = new Set('mwMWÆŒ@%');
-
-/// geschätzte Breite bei Schrifthöhe 1 (serifenlose Systemschrift)
-function schaetzeBreite(text, fett = false) {
-  let b = 0;
-  for (const z of String(text)) {
-    if (SCHMAL.has(z)) b += 0.3;
-    else if (BREIT.has(z)) b += 0.85;
-    else if (z >= '0' && z <= '9') b += 0.56;
-    else if (z !== z.toLowerCase()) b += 0.68;
-    else b += 0.55;
-  }
-  return b * (fett ? 1.06 : 1);
-}
-
-/// Breite einer Zeile in mm bei Schrifthöhe groesse
-function textBreite(text, groesse, fett = false, kursiv = false) {
-  const s = String(text || '');
-  if (!s) return 0;
-  const schluessel = (fett ? 'f' : '-') + (kursiv ? 'k' : '-') + s;
-  let b = speicher.get(schluessel);
-  if (b === undefined) {
-    b = messer ? messer(s, fett, kursiv) : schaetzeBreite(s, fett);
-    if (speicher.size > 4000) speicher.clear();
-    speicher.set(schluessel, b);
-  }
-  return b * groesse;
-}
-
-// ---------- Formelsatz ----------
-
-const BUCHSTABE = /[A-Za-zÀ-ÖØ-öø-ÿΑ-Ωα-ω]/;
-const ZIFFER = /[0-9]/;
-
-/// zerlegt eine Beschriftung in Läufe gleicher Schrift; opt: { komma: Dezimalkomma (Standard wahr) }
-function zerlegeFormel(text, opt = {}) {
-  const komma = opt.komma !== false;
-  const s = String(text || '');
-  const laeufe = [];
-  let vorher = null;       // Art des letzten sichtbaren Bausteins: 'zahl' | 'wort' | 'zeichen'
-  const dazu = (t, kursiv, lage = 'normal') => {
-    if (!t) return;
-    const l = laeufe[laeufe.length - 1];
-    if (l && l.kursiv === kursiv && l.lage === lage) l.text += t;
-    else laeufe.push({ text: t, kursiv, lage });
-  };
-  /// liest einen Index bzw. Exponenten ab i (nach _ oder ^): {…} oder eine Folge aus Buchstaben und Ziffern
-  const klammer = (i) => {
-    if (s[i] === '{') {
-      const e = s.indexOf('}', i + 1);
-      const ende = e < 0 ? s.length : e;
-      return { t: s.slice(i + 1, ende), weiter: Math.min(s.length, ende + 1) };
-    }
-    let j = i;
-    while (j < s.length && (BUCHSTABE.test(s[j]) || ZIFFER.test(s[j]) || s[j] === '-' && j === i)) j++;
-    return { t: s.slice(i, j), weiter: j };
-  };
-  let i = 0;
-  while (i < s.length) {
-    const z = s[i];
-    if (/\s/.test(z)) {
-      let j = i;
-      while (j < s.length && /\s/.test(s[j])) j++;
-      dazu(s.slice(i, j), false);
-      i = j;
-      continue;
-    }
-    if (ZIFFER.test(z)) {
-      let j = i;
-      while (j < s.length && (ZIFFER.test(s[j]) || ((s[j] === '.' || s[j] === ',') && ZIFFER.test(s[j + 1] || '')))) j++;
-      let t = s.slice(i, j);
-      if (komma) t = t.replace('.', ',');
-      dazu(t, false);
-      vorher = 'zahl';
-      i = j;
-      continue;
-    }
-    if (BUCHSTABE.test(z)) {
-      let j = i;
-      while (j < s.length && BUCHSTABE.test(s[j])) j++;
-      const wort = s.slice(i, j);
-      const einheit = vorher === 'zahl';
-      if (wort.length === 1 && !einheit) {
-        // Formelzeichen, wahlweise mit Index: U_1, X_L, U_{AB} oder direkt folgende Ziffern (A1)
-        dazu(wort, true);
-        if (s[j] === '_' && j + 1 < s.length) {
-          const k = klammer(j + 1);
-          dazu(k.t, false, 'tief');
-          j = k.weiter;
-        } else if (ZIFFER.test(s[j] || '')) {
-          let e = j;
-          while (e < s.length && ZIFFER.test(s[e])) e++;
-          dazu(s.slice(j, e), false, 'tief');
-          j = e;
-        }
-      } else {
-        dazu(wort, false);
-        if (s[j] === '_' && j + 1 < s.length) {
-          const k = klammer(j + 1);
-          dazu(k.t, false, 'tief');
-          j = k.weiter;
-        }
-      }
-      vorher = einheit ? 'zahl' : 'wort';   // „5 kV“: weitere Einheiten (A·s) bleiben aufrecht
-      i = j;
-      continue;
-    }
-    if ((z === '^') && i + 1 < s.length) {
-      const k = klammer(i + 1);
-      dazu(k.t, false, 'hoch');
-      i = k.weiter;
-      continue;
-    }
-    // sonstige Zeichen (=, +, °, Klammern …) aufrecht; Einheitenzeichen wie ° oder · lassen die Zahl gelten
-    dazu(z, false);
-    if (!'°·/%'.includes(z)) vorher = 'zeichen';
-    i++;
-  }
-  return laeufe;
-}
-
-/// Breite der Läufe in mm (Index und Exponent in kleinerer Schrift)
-function formelBreite(laeufe, groesse, fett = false) {
-  let b = 0;
-  for (const l of laeufe) {
-    const g = l.lage === 'normal' ? groesse : groesse * INDEX_FAKTOR;
-    b += textBreite(l.text, g, fett, l.kursiv);
-  }
-  return b;
-}
-
-// ---------- Anker je Typ ----------
-
-const anker = new Map();
-
-function registriereAnker(typ, def) {
-  anker.set(typ, def);
-}
-
-const mitte = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-
-const RAND = 1.5;                          // mm Luft zwischen Linie und Textkasten
-
-/// Breite und Höhe (mm) der Beschriftung eines Objekts (ohne Text: 0 × Zeilenhöhe)
-function beschriftungsMasse(o, opt = {}) {
-  const b = (o && o.beschriftung) || {};
-  const g = b.groesse || BESCHRIFTUNG_GROESSE;
-  return { b: b.text ? formelBreite(zerlegeFormel(b.text, opt), g) : 0, h: g * 1.25 };
-}
-
-/// Lage (Mitte des Textkastens) neben einer Linie a–b: senkrecht zur Richtung so weit versetzt, dass der Kasten
-/// (breite × hoehe) die Linie nicht berührt – auf der oberen Seite, bei senkrechten Linien links.
-function lageNebenStrecke(a, b, breite = 0, hoehe = BESCHRIFTUNG_GROESSE * 1.25, rand = RAND) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
-  let nx = 0, ny = -1;
-  if (l >= 1e-9) {
-    nx = -dy / l; ny = dx / l;
-    if (ny > 1e-6 || (Math.abs(ny) <= 1e-6 && nx > 0)) { nx = -nx; ny = -ny; }
-  }
-  // halbe Ausdehnung des Kastens in Richtung der Normalen
-  const d = Math.abs(nx) * breite / 2 + Math.abs(ny) * hoehe / 2 + rand;
-  return [nx * d, ny * d];
-}
-
-/// Lage neben der Linie a–b für die Beschriftung von o
-const nebenLinie = (o, a, b) => { const m = beschriftungsMasse(o); return lageNebenStrecke(a, b, m.b, m.h); };
-
-/// gezeigter Winkelbogen (wie winkelBogen in typen-geo.js): { start, ende } im Bogenmaß
-function winkelBogen(o) {
-  const w = winkelBei(o.scheitel, o.a, o.b);
-  const klein = Math.min(w, 360 - w);
-  const wert = o.ueberstumpf ? 360 - klein : klein;
-  const vonA = o.ueberstumpf ? w >= 180 : w <= 180;
-  const p = vonA ? o.a : o.b;
-  const start = winkelVon(o.scheitel[0], o.scheitel[1], p[0], p[1]);
-  return { start, ende: start + wert * Math.PI / 180 };
-}
-
-const winkelMitte = (o) => { const b = winkelBogen(o); return (b.start + b.ende) / 2; };
-
-registriereAnker('punkt', {
-  anker: (o) => [o.x, o.y],
-  lage: () => [3, -3],
-});
-
-for (const typ of ['strecke', 'gerade', 'halbgerade']) {
-  registriereAnker(typ, {
-    anker: (o) => mitte(o.von, o.bis),
-    lage: (o) => nebenLinie(o, o.von, o.bis),
-  });
-}
-
-registriereAnker('winkel', {
-  anker: (o) => punktBeiWinkel(o.scheitel, o.radius || WINKEL_RADIUS, winkelMitte(o)),
-  // außerhalb des Bogens hinter dem Wert des Winkels (dessen Text steht auf der Halbierenden direkt am Bogen)
-  lage: (o) => {
-    const m = winkelMitte(o);
-    const zeichen = (o.name ? String(o.name).length + 3 : 0) + (o.stellen === 0 ? 3 : 5);
-    const b = o.ohneText ? 0 : zeichen * WINKEL_TEXT * 0.55, h = o.ohneText ? 0 : WINKEL_TEXT;
-    const d = 1.5 + Math.abs(Math.cos(m)) * b + Math.abs(Math.sin(m)) * h + ABSTAND * 0.8;
-    return [d * Math.cos(m), -d * Math.sin(m)];
-  },
-});
-
-const RAND_OR = Math.PI / 4;
-
-registriereAnker('kreis', {
-  anker: (o) => punktBeiWinkel(o.mitte, o.r, RAND_OR),
-  lage: () => [ABSTAND * 0.75, -ABSTAND * 0.75],
-});
-
-registriereAnker('ellipse', {
-  anker: (o) => {
-    const w = o.drehung || 0, c = Math.cos(w), s = Math.sin(w);
-    const u = o.rx * Math.cos(RAND_OR), v = o.ry * Math.sin(RAND_OR);
-    return [o.mitte[0] + u * c - v * s, o.mitte[1] - (u * s + v * c)];
-  },
-  lage: () => [ABSTAND * 0.75, -ABSTAND * 0.75],
-});
-
-registriereAnker('bogen', {
-  anker: (o) => punktBeiWinkel(o.mitte, o.r, (o.start + o.ende) / 2),
-  lage: (o) => { const m = (o.start + o.ende) / 2; return [ABSTAND * Math.cos(m), -ABSTAND * Math.sin(m)]; },
-});
-
-/// Mitte der Grenzen einer Punktliste [x0, y0, x1, y1, …]
-function zugMitte(p) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let i = 0; i + 1 < p.length; i += 2) {
-    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]);
-    y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
-  }
-  return [(x0 + x1) / 2, (y0 + y1) / 2];
-}
-
-registriereAnker('polygon', {
-  anker: (o) => zugMitte(o.punkte || []),
-  lage: () => [0, 0],
-});
-
-registriereAnker('rechteck', {
-  anker: (o) => {
-    // Mitte der oberen Seite (vor der Drehung), gedreht um die Mitte wie drehe() in kern/geometrie.js
-    const w = o.drehung || 0, mx = o.x + o.b / 2, my = o.y + o.h / 2, dy = -o.h / 2;
-    return [mx + dy * Math.sin(w), my + dy * Math.cos(w)];
-  },
-  // über der oberen Seite (deren Richtung: von links oben nach rechts oben, gedreht)
-  lage: (o) => { const w = o.drehung || 0; return nebenLinie(o, [0, 0], [Math.cos(w), -Math.sin(w)]); },
-});
-
-/// Ankerpunkt der Beschriftung; null, wenn der Typ keine Beschriftung trägt (Freihand, Text, Maß, Stempel …)
-function ankerPunkt(o) {
-  if (!o) return null;
-  const d = anker.get(o.typ);
-  if (d) return d.anker(o);
-  return null;
-}
-
-function beschriftbar(o) {
-  return !!o && anker.has(o.typ);
-}
-
-function standardLage(o) {
-  const d = anker.get(o && o.typ);
-  return d && d.lage ? d.lage(o) : [ABSTAND * 0.75, -ABSTAND * 0.75];
-}
-
-/// Mitte der Beschriftung in Weltkoordinaten (oder null)
-function beschriftungsOrt(o) {
-  const a = ankerPunkt(o);
-  if (!a) return null;
-  const l = (o.beschriftung && Array.isArray(o.beschriftung.lage)) ? o.beschriftung.lage : standardLage(o);
-  return [a[0] + l[0], a[1] + l[1]];
-}
-
-/// Mitte, Breite und Höhe der Beschriftung (mm); null ohne Beschriftung
-function beschriftungsKasten(o, opt = {}) {
-  const b = o && o.beschriftung;
-  if (!b || !b.text) return null;
-  const ort = beschriftungsOrt(o);
-  if (!ort) return null;
-  const g = b.groesse || BESCHRIFTUNG_GROESSE;
-  const breite = formelBreite(zerlegeFormel(b.text, opt), g);
-  return { x: ort[0], y: ort[1], b: breite, h: g * 1.25 };
-}
-
-/// oberstes sichtbares Objekt, dessen Beschriftung (x|y) trifft
-function beschriftungBei(objekte, x, y, tol = 0) {
-  for (let i = objekte.length - 1; i >= 0; i--) {
-    const o = objekte[i];
-    if (o.versteckt || !o.beschriftung) continue;
-    const k = beschriftungsKasten(o);
-    if (k && Math.abs(x - k.x) <= k.b / 2 + tol && Math.abs(y - k.y) <= k.h / 2 + tol) return o;
-  }
-  return null;
 }
 };
 
@@ -26805,8 +27123,10 @@ function baueEinstellungen() {
   l3.dataset.t = 'zeiger.diagramm';
   const addition = wahlFeld('addition', [['kette', 'zeiger.einst.addition.kette'], ['parallelogramm', 'zeiger.einst.addition.parallelogramm']]);
   const regel = wahlFeld('regel', [['u-i', 'zeiger.einst.regel.u-i'], ['i-u', 'zeiger.einst.regel.i-u']]);
+  const phiText = wahlFeld('phiText', [['wert', 'zeiger.einst.phi.wert'], ['name', 'zeiger.einst.phi.name']]);
   const eilt = schalterFeld('eilt', 'zeiger.einst.eilt');
-  rechnen.append(l3, feldEl('zeiger.einst.addition', addition).zeile, feldEl('zeiger.einst.regel', regel).zeile, eilt.zeile);
+  rechnen.append(l3, feldEl('zeiger.einst.addition', addition).zeile, feldEl('zeiger.einst.regel', regel).zeile,
+    feldEl('zeiger.einst.phi', phiText).zeile, eilt.zeile);
   const meldung = el('p', 'gt-zd-meldung');
   meldung.setAttribute('role', 'status');
   d.inhalt.append(massstab, form, rechnen, meldung);
@@ -26815,7 +27135,7 @@ function baueEinstellungen() {
   ja.type = 'submit';
   d.fuss.append(nein, ja);
   d.el.addEventListener('submit', (e) => { e.preventDefault(); uebernimmEinstellungen(); });
-  ed = { d, zeilen, legende: legende.eingabe, formFelder, vorhandene: vorhandene.eingabe, addition, regel, eilt: eilt.eingabe, meldung, massstabFelder: [] };
+  ed = { d, zeilen, legende: legende.eingabe, formFelder, vorhandene: vorhandene.eingabe, addition, regel, phiText, eilt: eilt.eingabe, meldung, massstabFelder: [] };
 }
 
 function uebernimmEinstellungen() {
@@ -26838,12 +27158,12 @@ function uebernimmEinstellungen() {
   if (a && a.uebernehmen) {
     a.uebernehmen({
       massstaebe, legende: ed.legende.checked, farben, spitzen, vorhandene: ed.vorhandene.checked,
-      addition: ed.addition.value, regel: ed.regel.value, eilt: ed.eilt.checked,
+      addition: ed.addition.value, regel: ed.regel.value, eilt: ed.eilt.checked, phiText: ed.phiText.value,
     });
   }
 }
 
-/// opt: { zeilen: [{ name, groesse, mm, wert, einheit }], werte: { farben, spitzen, addition, regel, eilt }, legende, sx, sy, uebernehmen }
+/// opt: { zeilen: [{ name, groesse, mm, wert, einheit }], werte: { farben, spitzen, addition, regel, eilt, phiText }, legende, sx, sy, uebernehmen }
 function oeffneZeigerEinstellungen(k, opt) {
   if (!ed) baueEinstellungen();
   eAuftrag = opt;
@@ -26876,6 +27196,7 @@ function oeffneZeigerEinstellungen(k, opt) {
   ed.addition.value = w.addition || 'kette';
   ed.regel.value = w.regel || 'u-i';
   ed.eilt.checked = w.eilt !== false;
+  ed.phiText.value = w.phiText === 'name' ? 'name' : 'wert';
   ed.d.oeffnen(opt.sx, opt.sy);
   if (ed.massstabFelder[0]) fokussiere(ed.massstabFelder[0].wert);
 }
@@ -27258,7 +27579,7 @@ function vorlageObjekte(erg, opt = {}) {
   const extra = [];
   if (erg.phase) {
     const [iu, ii] = erg.phase;
-    extra.push(...phasenObjekte(objekte[iu], objekte[ii], { massstaebe, regel: opt.regel }).objekte);
+    extra.push(...phasenObjekte(objekte[iu], objekte[ii], { massstaebe, regel: opt.regel, text: opt.phiText === 'name' ? 'φ' : undefined }).objekte);
   }
   // Beschriftungen kollisionsfrei legen; Ergebnis und Legende mit Abstand unter das Diagramm (samt Beschriftungen)
   ordneBeschriftungen(objekte.concat(extra), massstaebe);
@@ -27504,7 +27825,7 @@ function einfuegen() {
   const seite = k.seite();
   const leer = !seite.objekte.length;
   const mitte = k.kamera.zuWelt(k.zeichner.breite / 2, k.zeichner.hoehe / 2);
-  const { objekte, massstaebe } = vorlageObjekte(erg, { mitte, massstaebe: leer ? seite.massstaebe : {}, regel: auftrag.regel });
+  const { objekte, massstaebe } = vorlageObjekte(erg, { mitte, massstaebe: leer ? seite.massstaebe : {}, regel: auftrag.regel, phiText: auftrag.phiText });
   // als Satz markieren: Doppeltipp auf Ergebnis oder Legende öffnet die Vorlage später mit diesen Werten wieder
   markiereSatz(objekte, { art: 'vorlage', vorlage: vd.wahl.value, werte: werte.get(vd.wahl.value) || {} });
   vd.d.schliessen();
@@ -27641,6 +27962,9 @@ const de = {
   'zeiger.einst.regel.u-i': 'φ = φ_u − φ_i',
   'zeiger.einst.regel.i-u': 'φ = φ_i − φ_u',
   'zeiger.einst.eilt': 'Text „eilt vor/nach“ dazuschreiben',
+  'zeiger.einst.phi': 'Phasenwinkel beschriften',
+  'zeiger.einst.phi.wert': 'φ = 45,0°',
+  'zeiger.einst.phi.name': 'nur φ',
   'zeiger.vorlage.titel': 'Vorlagen für Zeigerdiagramme',
   'zeiger.vorlage.wahl': 'Vorlage',
   'zeiger.vorlage.werte': 'Werte',
@@ -27760,6 +28084,9 @@ const fr = {
   'zeiger.einst.regel.u-i': 'φ = φ_u − φ_i',
   'zeiger.einst.regel.i-u': 'φ = φ_i − φ_u',
   'zeiger.einst.eilt': 'Écrire « en avance / en retard »',
+  'zeiger.einst.phi': 'Inscription du déphasage',
+  'zeiger.einst.phi.wert': 'φ = 45,0°',
+  'zeiger.einst.phi.name': 'φ seul',
   'zeiger.vorlage.titel': 'Modèles de diagrammes de Fresnel',
   'zeiger.vorlage.wahl': 'Modèle',
   'zeiger.vorlage.werte': 'Valeurs',
@@ -27879,6 +28206,9 @@ const en = {
   'zeiger.einst.regel.u-i': 'φ = φ_u − φ_i',
   'zeiger.einst.regel.i-u': 'φ = φ_i − φ_u',
   'zeiger.einst.eilt': 'Add “leads/lags” text',
+  'zeiger.einst.phi': 'Phase angle label',
+  'zeiger.einst.phi.wert': 'φ = 45.0°',
+  'zeiger.einst.phi.name': 'φ only',
   'zeiger.vorlage.titel': 'Phasor diagram templates',
   'zeiger.vorlage.wahl': 'Template',
   'zeiger.vorlage.werte': 'Values',
@@ -27971,7 +28301,7 @@ ergaenze(texte);
 setzeMassstabQuelle(() => aktuelleSeite().massstaebe);
 
 const ZEIGER_STIL = {
-  groesse: 'spannung', anzeige: 'keine', komplex: false, verknuepfen: true, addition: 'kette', regel: 'u-i', eilt: true,
+  groesse: 'spannung', anzeige: 'keine', komplex: false, verknuepfen: true, addition: 'kette', regel: 'u-i', eilt: true, phiText: 'wert',
   farben: { ...STANDARD_FARBE }, spitzen: { ...STANDARD_SPITZE },
 };
 /// Maßstab, den eine Seite ohne Eintrag für die Größenart bekommt (1 cm ≙ …)
@@ -28175,7 +28505,7 @@ function phase(k) {
   const st = stilVon(k);
   const ms = massstaebe();
   const seite = k.seite();
-  const r = phasenObjekte(u, i, { massstaebe: ms, regel: st.regel });
+  const r = phasenObjekte(u, i, { massstaebe: ms, regel: st.regel, text: st.phiText === 'name' ? 'φ' : undefined });
   const b = r.objekte[0];
   const nahe = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
   const gleich = seite.objekte.find((o) => o.typ === 'bogen' && nahe(o.mitte, b.mitte) && Math.abs(o.start - b.start) < 1e-6 && Math.abs(o.ende - b.ende) < 1e-6);
@@ -28254,9 +28584,9 @@ function einstellungen(k) {
   const [sx, sy] = schirmPunkt(k, ...sichtMitte(k));
   oeffneZeigerEinstellungen(k, {
     zeilen, legende: !hatLegende, sx, sy,
-    werte: { farben: st.farben, spitzen: st.spitzen, addition: st.addition, regel: st.regel, eilt: st.eilt },
+    werte: { farben: st.farben, spitzen: st.spitzen, addition: st.addition, regel: st.regel, eilt: st.eilt, phiText: st.phiText },
     uebernehmen(v) {
-      k.setzeStil('zeiger', { farben: v.farben, spitzen: v.spitzen, addition: v.addition, regel: v.regel, eilt: v.eilt });
+      k.setzeStil('zeiger', { farben: v.farben, spitzen: v.spitzen, addition: v.addition, regel: v.regel, eilt: v.eilt, phiText: v.phiText });
       const s = k.seite();
       const ops = [];
       const neu = { ...(s.massstaebe || {}), ...v.massstaebe };
@@ -28340,7 +28670,7 @@ registriereWerkzeug({
       setze: (k, w) => { k.setzeStil('zeiger', { komplex: !!w }); aufAuswahl(k, { komplex: w ? true : null }); },
     },
     { art: 'knopf', id: 'eingabe', text: 'zeiger.knopf.eingabe', symbol: 'zeiger-eingabe', setze: (k) => { const w = gewaehlteZeiger(k); eingabe(k, w.length === 1 ? w[0] : null); } },
-    { art: 'knopf', id: 'vorlagen', text: 'zeiger.knopf.vorlagen', symbol: 'zeiger-vorlagen', setze: (k) => oeffneZeigerVorlagen(k, { regel: stilVon(k).regel }) },
+    { art: 'knopf', id: 'vorlagen', text: 'zeiger.knopf.vorlagen', symbol: 'zeiger-vorlagen', setze: (k) => oeffneZeigerVorlagen(k, { regel: stilVon(k).regel, phiText: stilVon(k).phiText }) },
     { art: 'knopf', id: 'parallel', text: 'zeiger.knopf.parallel', symbol: 'zeiger-parallel', aus: mindestens(1), setze: parallel },
     {
       art: 'schalter', id: 'verknuepfen', text: 'zeiger.verknuepfen',
@@ -43906,11 +44236,12 @@ function zeichneEllipse(ctx, o, u) {
 
 // ---------- Winkel ----------
 
-/// Beschriftung eines Winkels („α = 37,0°“ oder „37,0°“)
+/// Beschriftung eines Winkels („α = 37,0°“ oder „37,0°“); anzeige 'name' → nur „α“, 'wert' → nur „37,0°“
 function winkelText(o) {
   const st = o.stellen === 0 ? 0 : 1;
   const wert = winkelGrad(winkelWert(o), st);
-  return o.name ? `${o.name} = ${wert}` : wert;
+  if (!o.name || o.anzeige === 'wert') return wert;
+  return o.anzeige === 'name' ? o.name : `${o.name} = ${wert}`;
 }
 
 function zeichneWinkel(ctx, o, u) {
@@ -46404,7 +46735,9 @@ function fertigesObjekt(w, k) {
   const wert = winkelWert(o);
   if (!(wert >= MIN_GRAD) || gleicherPunkt(o.a, o.scheitel, 1e-6) || gleicherPunkt(o.b, o.scheitel, 1e-6)) return [];
   o.id = neueId();
-  if (stilVon(k).benennen !== false) o.name = naechsterWinkelName(k.seite().objekte);
+  const st = stilVon(k);
+  if (st.benennen !== false || st.nurName) o.name = naechsterWinkelName(k.seite().objekte);
+  if (st.nurName) o.anzeige = 'name';
   return [o];
 }
 
@@ -46470,6 +46803,11 @@ konstruktionsWerkzeug({
       lies: (k) => stilVon(k).benennen !== false,
       setze: (k, w) => k.setzeStil('winkel', { benennen: !!w }),
     },
+    {
+      art: 'schalter', id: 'nurName', text: 'konstruieren.winkel.nurName',
+      lies: (k) => !!stilVon(k).nurName,
+      setze: (k, w) => k.setzeStil('winkel', { nurName: !!w }),
+    },
   ],
 });
 };
@@ -46479,30 +46817,41 @@ __def["js/ansicht/zeichner-mass.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "zeichneMass": () => zeichneMass });
 // zeichner-mass.js – Darstellung der Bemaßung: Maßlinie bzw. Maßbogen, Maßhilfslinien, geschlossene schlanke
-// Maßpfeile und Maßzahl (bei Radius und Durchmesser mit kursivem Formelzeichen). Kontext in Weltkoordinaten (mm).
+// Maßpfeile und Maßzahl (bei Radius und Durchmesser mit kursivem Formelzeichen; ein Name wie a, φ oder x_1 im
+// Formelsatz: Buchstaben kursiv, Index tiefgestellt). Kontext in Weltkoordinaten (mm).
 // zeichneMass(ctx, o, u) dient auch dem Werkzeug für seine Vorschau (o darf ein vorläufiges Objekt sein).
 const { registriereZeichner } = __hole('js/ansicht/zeichner.js');
 const { SCHRIFT } = __hole('js/ansicht/zeichner-basis.js');
 const { massLageVon, massTextVon } = __hole('js/modell/typen-mass.js');
 const { MASS_TEXT, PFEIL_LAENGE, PFEIL_BREITE } = __hole('js/kern/mass.js');
+const { zerlegeFormel, INDEX_FAKTOR } = __hole('js/kern/beschriftung.js');
 
 const LINIE = 0.25;      // mm, Stärke der Maß- und Maßhilfslinien
 
-function schrift(ctx, kursiv = false) {
-  ctx.font = `${kursiv ? 'italic ' : ''}${MASS_TEXT}px ${SCHRIFT}`;
+function schrift(ctx, kursiv = false, groesse = MASS_TEXT) {
+  ctx.font = `${kursiv ? 'italic ' : ''}${groesse}px ${SCHRIFT}`;
+}
+
+/// Läufe des Formelzeichens samt Breiten: [{ text, kursiv, lage, g, b }]
+function zeichenLaeufe(ctx, zeichen) {
+  return zerlegeFormel(zeichen, { komma: false }).map((l) => {
+    const g = l.lage === 'normal' ? MASS_TEXT : MASS_TEXT * INDEX_FAKTOR;
+    schrift(ctx, l.kursiv, g);
+    return { ...l, g, b: ctx.measureText(l.text).width };
+  });
 }
 
 /// Breite der Maßzahl samt Formelzeichen und Teilbreiten
 function textBreiten(ctx, t) {
   if (!t.zeichen) {
     schrift(ctx);
-    return { ganz: ctx.measureText(t.wert).width, zeichen: 0, rest: t.wert };
+    return { ganz: ctx.measureText(t.wert).width, zeichen: 0, laeufe: [], rest: t.wert };
   }
-  schrift(ctx, true);
-  const z = ctx.measureText(t.zeichen).width;
+  const laeufe = zeichenLaeufe(ctx, t.zeichen);
+  const z = laeufe.reduce((s, l) => s + l.b, 0);
   schrift(ctx);
-  const rest = ' = ' + t.wert;
-  return { ganz: z + ctx.measureText(rest).width, zeichen: z, rest };
+  const rest = t.wert ? ' = ' + t.wert : '';
+  return { ganz: z + (rest ? ctx.measureText(rest).width : 0), zeichen: z, laeufe, rest };
 }
 
 function zeichneMass(ctx, o, u) {
@@ -46550,13 +46899,16 @@ function zeichneMass(ctx, o, u) {
   ctx.textAlign = 'left';
   const y0 = tx.ausrichtung === 'unten' ? -MASS_TEXT * 0.18 : 0;
   let x = -breiten.ganz / 2;
-  if (t.zeichen) {
-    schrift(ctx, true);
-    ctx.fillText(t.zeichen, x, y0);
-    x += breiten.zeichen;
+  for (const l of breiten.laeufe) {
+    schrift(ctx, l.kursiv, l.g);
+    const dy = l.lage === 'tief' ? MASS_TEXT * 0.28 : l.lage === 'hoch' ? -MASS_TEXT * 0.4 : 0;
+    ctx.fillText(l.text, x, y0 + dy);
+    x += l.b;
   }
-  schrift(ctx);
-  ctx.fillText(breiten.rest, x, y0);
+  if (breiten.rest) {
+    schrift(ctx);
+    ctx.fillText(breiten.rest, x, y0);
+  }
   ctx.restore();
 }
 
@@ -46973,7 +47325,9 @@ __def["js/werkzeuge/masse.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "masse": () => masse });
 // masse.js – Werkzeug Bemaßung (Gruppe 'konstruieren', ohne Taste). Arten in der Kontextleiste: Länge, Radius,
-// Durchmesser, Winkel; dazu Einheit (cm, mm) und Nachkommastellen.
+// Durchmesser, Winkel; dazu Einheit (cm, mm), Nachkommastellen und Beschriftung (Wert, Name = Wert, nur Name).
+//   Mit „Name = Wert“ oder „nur Name“ fragt nach dem Ablegen ein kleines Fenster nach dem Namen (Vorschlag a, b …,
+//   α, β …, r, d; griechische Buchstaben per Knopf, Index mit _ wie x_1). Leerer Name: das Maß zeigt den Wert.
 //   Länge:   Strecke oder Polygon-/Rechteckseite antippen → Maß am Objekt (wandert mit); beim Ziehen quer zur Strecke
 //            stellt man den Abstand der Maßlinie ein. Oder zwei Punkte nacheinander antippen (gefangen) → freies Maß.
 //   Radius, Durchmesser: Kreis oder Bogen antippen, die Tippstelle gibt die Richtung (Ziehen dreht die Maßlinie).
@@ -46985,7 +47339,8 @@ const { STIFT_FARBEN } = __hole('js/ansicht/stile.js');
 const { zeichneMass } = __hole('js/ansicht/zeichner-mass.js');
 const { registriereSymbol } = __hole('js/oberflaeche/symbole.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
-const { punkteAusBezug, massTextGanz, VERSATZ, WINKEL_RADIUS } = __hole('js/kern/mass.js');
+const { punkteAusBezug, massTextGanz, naechsterMassName, VERSATZ, WINKEL_RADIUS } = __hole('js/kern/mass.js');
+const { oeffneNamenEingabe, schliesseNamenEingabe } = __hole('js/panels/namen-eingabe.js');
 const { winkelAusLinien } = __hole('js/kern/hilfskonstruktion.js');
 const { winkelVon } = __hole('js/kern/schnitt.js');
 const { starkerPunkt, gefangenerPunkt, linieAm, hebeHervor, markierePunkte, meldeEsc, STRECKEN_ARTEN, GERADEN_ARTEN, KREIS_ARTEN } = __hole('js/werkzeuge/hilfen.js');
@@ -46994,7 +47349,7 @@ const { starkerPunkt, gefangenerPunkt, linieAm, hebeHervor, markierePunkte, meld
 
 
 const ID = 'masse';
-const STIL = { farbe: 'tinte', staerke: 0.25, art: 'voll', modus: 'laenge', einheit: 'cm', stellen: 1 };
+const STIL = { farbe: 'tinte', staerke: 0.25, art: 'voll', modus: 'laenge', einheit: 'cm', stellen: 1, anzeige: 'wert' };
 const TIPP_PX = 8;           // weiter bewegt = gezogen (wie in eingabe/zeiger-ereignisse.js)
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -47018,7 +47373,9 @@ function stil(k) {
 /// Grundgerüst eines neuen Maßes aus dem Stil des Werkzeugs
 function neuesMass(k, felder) {
   const st = stil(k);
+  const anzeige = st.anzeige === 'beides' || st.anzeige === 'name' ? st.anzeige : null;
   return {
+    ...(anzeige ? { anzeige } : {}),
     typ: 'mass',
     einheit: st.einheit === 'mm' ? 'mm' : 'cm',
     stellen: [0, 1, 2].includes(st.stellen) ? st.stellen : 1,
@@ -47117,7 +47474,7 @@ function ziehe(e, k) {
   k.zeigeMass(massTextGanz(o, p), e.x, e.y);
 }
 
-function lege(k) {
+function lege(k, e) {
   const o = entwurf;
   entwurf = null;
   erster = null;
@@ -47126,7 +47483,23 @@ function lege(k) {
   const objekt = { ...o, id: neueId(), punkte: p.map(r3) };
   if (Number.isFinite(objekt.versatz)) objekt.versatz = r3(objekt.versatz);
   if (Number.isFinite(objekt.winkel)) objekt.winkel = Math.round(objekt.winkel * 1e6) / 1e6;
-  k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt });
+  const seite = k.seite();
+  if (!objekt.anzeige) { k.fuehreAus({ art: 'hinzufuegen', seite: seite.id, objekt }); return; }
+  // mit Namen: erst nach der Eingabe ablegen (Abbrechen verwirft das Maß)
+  const r = k.flaeche && k.flaeche.getBoundingClientRect ? k.flaeche.getBoundingClientRect() : { left: 0, top: 0 };
+  oeffneNamenEingabe({
+    name: naechsterMassName(objekt.art, seite.objekte),
+    sx: r.left + (e ? e.sx : 0), sy: r.top + (e ? e.sy : 0),
+    titel: 'namen.titel.mass',
+    uebernehmen(name) {
+      const neu = { ...objekt };
+      if (name) neu.name = name;
+      else delete neu.anzeige;
+      if (k.seite().id !== seite.id) return;
+      k.fuehreAus({ art: 'hinzufuegen', seite: seite.id, objekt: neu });
+      k.plane();
+    },
+  });
 }
 
 const masse = registriereWerkzeug({
@@ -47139,7 +47512,7 @@ const masse = registriereWerkzeug({
   stil: STIL,
 
   aktiviert(k) { zuruecksetzen(); meldeEsc(k, ID, { offen: () => !!erster, zuruecksetzen }); },
-  deaktiviert(k) { zuruecksetzen(); k.fangAus(); k.massAus(); },
+  deaktiviert(k) { zuruecksetzen(); schliesseNamenEingabe(); k.fangAus(); k.massAus(); },
 
   beginn(e, k) {
     meldeEsc(k, ID, { offen: () => !!erster, zuruecksetzen });
@@ -47165,7 +47538,7 @@ const masse = registriereWerkzeug({
     druck = null;
     k.fangAus();
     k.massAus();
-    if (entwurf) lege(k);
+    if (entwurf) lege(k, e);
     else if (wartet && wartet.meldung) meldung(k.t(wartet.meldung));
     else if (wartet) erster = wartet;
     wartet = null;
@@ -47222,6 +47595,16 @@ const masse = registriereWerkzeug({
         werte: [{ wert: 0, text: 'masse.stellen0' }, { wert: 1, text: 'masse.stellen1' }, { wert: 2, text: 'masse.stellen2' }],
         lies: (kk) => stil(kk).stellen,
         setze: (kk, w) => setze({ stellen: w }),
+      },
+      {
+        art: 'wahl', id: 'anzeige', text: 'masse.anzeige',
+        werte: [
+          { wert: 'wert', text: 'masse.anzeige.wert' },
+          { wert: 'beides', text: 'masse.anzeige.beides' },
+          { wert: 'name', text: 'masse.anzeige.name' },
+        ],
+        lies: (kk) => stil(kk).anzeige || 'wert',
+        setze: (kk, w) => setze({ anzeige: w }),
       },
     ];
   },
@@ -48954,6 +49337,7 @@ const de = {
   'konstruieren.form.kreuz': 'Kreuz',
   'konstruieren.form.punkt': 'Punkt',
   'konstruieren.benennen': 'Benennen',
+  'konstruieren.winkel.nurName': 'Nur Name (ohne Grad)',
   'konstruieren.endpunkte': 'Endpunkte als Punkte setzen (A, B …)',
   'konstruieren.gefuellt': 'Gefüllt',
   'konstruieren.fertig': 'Fertig',
@@ -48993,6 +49377,7 @@ const fr = {
   'konstruieren.form.kreuz': 'Croix',
   'konstruieren.form.punkt': 'Point',
   'konstruieren.benennen': 'Nommer',
+  'konstruieren.winkel.nurName': 'Nom seul (sans degrés)',
   'konstruieren.endpunkte': 'Placer les extrémités comme points (A, B …)',
   'konstruieren.gefuellt': 'Rempli',
   'konstruieren.fertig': 'Terminé',
@@ -49032,6 +49417,7 @@ const en = {
   'konstruieren.form.kreuz': 'Cross',
   'konstruieren.form.punkt': 'Dot',
   'konstruieren.benennen': 'Label',
+  'konstruieren.winkel.nurName': 'Name only (no degrees)',
   'konstruieren.endpunkte': 'Add end points as points (A, B …)',
   'konstruieren.gefuellt': 'Filled',
   'konstruieren.fertig': 'Done',
@@ -49085,6 +49471,23 @@ const de = {
   'masse.stellen0': '0',
   'masse.stellen1': '0,0',
   'masse.stellen2': '0,00',
+  'masse.anzeige': 'Beschriftung',
+  'masse.anzeige.wert': 'Wert',
+  'masse.anzeige.beides': 'Name = Wert',
+  'masse.anzeige.name': 'Nur Name',
+  'namen.titel': 'Name',
+  'namen.titel.mass': 'Name des Maßes',
+  'namen.titel.winkel': 'Name des Winkels',
+  'namen.platz': 'z. B. a, x, φ, l_1',
+  'namen.feld': 'Name (Variable)',
+  'namen.griechisch': 'Griechische Buchstaben',
+  'namen.hinweis': 'Index mit _ (x_1). Leer lassen: der Wert erscheint.',
+  'namen.abbrechen': 'Abbrechen',
+  'namen.uebernehmen': 'Übernehmen',
+  'eig.anzeige': 'Anzeige',
+  'eig.anzeige.wert': 'Wert',
+  'eig.anzeige.beides': 'Name = Wert',
+  'eig.anzeige.name': 'Nur Name',
   'masse.kreis': 'Bitte einen Kreis oder Bogen antippen.',
   'masse.zweiteLinie': 'Bitte eine zweite, andere Linie antippen.',
   'hilfen.erstLinie': 'Bitte zuerst eine Linie antippen.',
@@ -49124,6 +49527,23 @@ const fr = {
   'masse.stellen0': '0',
   'masse.stellen1': '0,0',
   'masse.stellen2': '0,00',
+  'masse.anzeige': 'Inscription',
+  'masse.anzeige.wert': 'Valeur',
+  'masse.anzeige.beides': 'Nom = valeur',
+  'masse.anzeige.name': 'Nom seul',
+  'namen.titel': 'Nom',
+  'namen.titel.mass': 'Nom de la cote',
+  'namen.titel.winkel': 'Nom de l’angle',
+  'namen.platz': 'p. ex. a, x, φ, l_1',
+  'namen.feld': 'Nom (variable)',
+  'namen.griechisch': 'Lettres grecques',
+  'namen.hinweis': 'Indice avec _ (x_1). Laisser vide : la valeur s’affiche.',
+  'namen.abbrechen': 'Annuler',
+  'namen.uebernehmen': 'Valider',
+  'eig.anzeige': 'Affichage',
+  'eig.anzeige.wert': 'Valeur',
+  'eig.anzeige.beides': 'Nom = valeur',
+  'eig.anzeige.name': 'Nom seul',
   'masse.kreis': 'Veuillez toucher un cercle ou un arc.',
   'masse.zweiteLinie': 'Veuillez toucher une deuxième droite, différente.',
   'hilfen.erstLinie': 'Veuillez d’abord toucher une droite.',
@@ -49163,6 +49583,23 @@ const en = {
   'masse.stellen0': '0',
   'masse.stellen1': '0.0',
   'masse.stellen2': '0.00',
+  'masse.anzeige': 'Label',
+  'masse.anzeige.wert': 'Value',
+  'masse.anzeige.beides': 'Name = value',
+  'masse.anzeige.name': 'Name only',
+  'namen.titel': 'Name',
+  'namen.titel.mass': 'Name of the dimension',
+  'namen.titel.winkel': 'Name of the angle',
+  'namen.platz': 'e.g. a, x, φ, l_1',
+  'namen.feld': 'Name (variable)',
+  'namen.griechisch': 'Greek letters',
+  'namen.hinweis': 'Subscript with _ (x_1). Leave empty to show the value.',
+  'namen.abbrechen': 'Cancel',
+  'namen.uebernehmen': 'Apply',
+  'eig.anzeige': 'Display',
+  'eig.anzeige.wert': 'Value',
+  'eig.anzeige.beides': 'Name = value',
+  'eig.anzeige.name': 'Name only',
   'masse.kreis': 'Please tap a circle or an arc.',
   'masse.zweiteLinie': 'Please tap a second, different line.',
   'hilfen.erstLinie': 'Please tap a line first.',

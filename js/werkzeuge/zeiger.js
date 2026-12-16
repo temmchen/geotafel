@@ -31,7 +31,7 @@ ergaenze(texte);
 setzeMassstabQuelle(() => aktuelleSeite().massstaebe);
 
 export const ZEIGER_STIL = {
-  groesse: 'spannung', anzeige: 'keine', komplex: false, verknuepfen: true, addition: 'kette', regel: 'u-i', eilt: true,
+  groesse: 'spannung', anzeige: 'keine', komplex: false, verknuepfen: true, addition: 'kette', regel: 'u-i', eilt: true, phiText: 'wert',
   farben: { ...STANDARD_FARBE }, spitzen: { ...STANDARD_SPITZE },
 };
 /// Maßstab, den eine Seite ohne Eintrag für die Größenart bekommt (1 cm ≙ …)
@@ -235,7 +235,7 @@ function phase(k) {
   const st = stilVon(k);
   const ms = massstaebe();
   const seite = k.seite();
-  const r = phasenObjekte(u, i, { massstaebe: ms, regel: st.regel });
+  const r = phasenObjekte(u, i, { massstaebe: ms, regel: st.regel, text: st.phiText === 'name' ? 'φ' : undefined });
   const b = r.objekte[0];
   const nahe = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
   const gleich = seite.objekte.find((o) => o.typ === 'bogen' && nahe(o.mitte, b.mitte) && Math.abs(o.start - b.start) < 1e-6 && Math.abs(o.ende - b.ende) < 1e-6);
@@ -314,9 +314,9 @@ function einstellungen(k) {
   const [sx, sy] = schirmPunkt(k, ...sichtMitte(k));
   oeffneZeigerEinstellungen(k, {
     zeilen, legende: !hatLegende, sx, sy,
-    werte: { farben: st.farben, spitzen: st.spitzen, addition: st.addition, regel: st.regel, eilt: st.eilt },
+    werte: { farben: st.farben, spitzen: st.spitzen, addition: st.addition, regel: st.regel, eilt: st.eilt, phiText: st.phiText },
     uebernehmen(v) {
-      k.setzeStil('zeiger', { farben: v.farben, spitzen: v.spitzen, addition: v.addition, regel: v.regel, eilt: v.eilt });
+      k.setzeStil('zeiger', { farben: v.farben, spitzen: v.spitzen, addition: v.addition, regel: v.regel, eilt: v.eilt, phiText: v.phiText });
       const s = k.seite();
       const ops = [];
       const neu = { ...(s.massstaebe || {}), ...v.massstaebe };
@@ -400,7 +400,7 @@ registriereWerkzeug({
       setze: (k, w) => { k.setzeStil('zeiger', { komplex: !!w }); aufAuswahl(k, { komplex: w ? true : null }); },
     },
     { art: 'knopf', id: 'eingabe', text: 'zeiger.knopf.eingabe', symbol: 'zeiger-eingabe', setze: (k) => { const w = gewaehlteZeiger(k); eingabe(k, w.length === 1 ? w[0] : null); } },
-    { art: 'knopf', id: 'vorlagen', text: 'zeiger.knopf.vorlagen', symbol: 'zeiger-vorlagen', setze: (k) => oeffneZeigerVorlagen(k, { regel: stilVon(k).regel }) },
+    { art: 'knopf', id: 'vorlagen', text: 'zeiger.knopf.vorlagen', symbol: 'zeiger-vorlagen', setze: (k) => oeffneZeigerVorlagen(k, { regel: stilVon(k).regel, phiText: stilVon(k).phiText }) },
     { art: 'knopf', id: 'parallel', text: 'zeiger.knopf.parallel', symbol: 'zeiger-parallel', aus: mindestens(1), setze: parallel },
     {
       art: 'schalter', id: 'verknuepfen', text: 'zeiger.verknuepfen',

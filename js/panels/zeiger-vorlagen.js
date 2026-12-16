@@ -128,7 +128,7 @@ function einfuegen() {
   const seite = k.seite();
   const leer = !seite.objekte.length;
   const mitte = k.kamera.zuWelt(k.zeichner.breite / 2, k.zeichner.hoehe / 2);
-  const { objekte, massstaebe } = vorlageObjekte(erg, { mitte, massstaebe: leer ? seite.massstaebe : {}, regel: auftrag.regel });
+  const { objekte, massstaebe } = vorlageObjekte(erg, { mitte, massstaebe: leer ? seite.massstaebe : {}, regel: auftrag.regel, phiText: auftrag.phiText });
   // als Satz markieren: Doppeltipp auf Ergebnis oder Legende öffnet die Vorlage später mit diesen Werten wieder
   markiereSatz(objekte, { art: 'vorlage', vorlage: vd.wahl.value, werte: werte.get(vd.wahl.value) || {} });
   vd.d.schliessen();

@@ -1,28 +1,39 @@
 // zeichner-mass.js – Darstellung der Bemaßung: Maßlinie bzw. Maßbogen, Maßhilfslinien, geschlossene schlanke
-// Maßpfeile und Maßzahl (bei Radius und Durchmesser mit kursivem Formelzeichen). Kontext in Weltkoordinaten (mm).
+// Maßpfeile und Maßzahl (bei Radius und Durchmesser mit kursivem Formelzeichen; ein Name wie a, φ oder x_1 im
+// Formelsatz: Buchstaben kursiv, Index tiefgestellt). Kontext in Weltkoordinaten (mm).
 // zeichneMass(ctx, o, u) dient auch dem Werkzeug für seine Vorschau (o darf ein vorläufiges Objekt sein).
 import { registriereZeichner } from './zeichner.js';
 import { SCHRIFT } from './zeichner-basis.js';
 import { massLageVon, massTextVon } from '../modell/typen-mass.js';
 import { MASS_TEXT, PFEIL_LAENGE, PFEIL_BREITE } from '../kern/mass.js';
+import { zerlegeFormel, INDEX_FAKTOR } from '../kern/beschriftung.js';
 
 const LINIE = 0.25;      // mm, Stärke der Maß- und Maßhilfslinien
 
-function schrift(ctx, kursiv = false) {
-  ctx.font = `${kursiv ? 'italic ' : ''}${MASS_TEXT}px ${SCHRIFT}`;
+function schrift(ctx, kursiv = false, groesse = MASS_TEXT) {
+  ctx.font = `${kursiv ? 'italic ' : ''}${groesse}px ${SCHRIFT}`;
+}
+
+/// Läufe des Formelzeichens samt Breiten: [{ text, kursiv, lage, g, b }]
+function zeichenLaeufe(ctx, zeichen) {
+  return zerlegeFormel(zeichen, { komma: false }).map((l) => {
+    const g = l.lage === 'normal' ? MASS_TEXT : MASS_TEXT * INDEX_FAKTOR;
+    schrift(ctx, l.kursiv, g);
+    return { ...l, g, b: ctx.measureText(l.text).width };
+  });
 }
 
 /// Breite der Maßzahl samt Formelzeichen und Teilbreiten
 function textBreiten(ctx, t) {
   if (!t.zeichen) {
     schrift(ctx);
-    return { ganz: ctx.measureText(t.wert).width, zeichen: 0, rest: t.wert };
+    return { ganz: ctx.measureText(t.wert).width, zeichen: 0, laeufe: [], rest: t.wert };
   }
-  schrift(ctx, true);
-  const z = ctx.measureText(t.zeichen).width;
+  const laeufe = zeichenLaeufe(ctx, t.zeichen);
+  const z = laeufe.reduce((s, l) => s + l.b, 0);
   schrift(ctx);
-  const rest = ' = ' + t.wert;
-  return { ganz: z + ctx.measureText(rest).width, zeichen: z, rest };
+  const rest = t.wert ? ' = ' + t.wert : '';
+  return { ganz: z + (rest ? ctx.measureText(rest).width : 0), zeichen: z, laeufe, rest };
 }
 
 export function zeichneMass(ctx, o, u) {
@@ -70,13 +81,16 @@ export function zeichneMass(ctx, o, u) {
   ctx.textAlign = 'left';
   const y0 = tx.ausrichtung === 'unten' ? -MASS_TEXT * 0.18 : 0;
   let x = -breiten.ganz / 2;
-  if (t.zeichen) {
-    schrift(ctx, true);
-    ctx.fillText(t.zeichen, x, y0);
-    x += breiten.zeichen;
+  for (const l of breiten.laeufe) {
+    schrift(ctx, l.kursiv, l.g);
+    const dy = l.lage === 'tief' ? MASS_TEXT * 0.28 : l.lage === 'hoch' ? -MASS_TEXT * 0.4 : 0;
+    ctx.fillText(l.text, x, y0 + dy);
+    x += l.b;
   }
-  schrift(ctx);
-  ctx.fillText(breiten.rest, x, y0);
+  if (breiten.rest) {
+    schrift(ctx);
+    ctx.fillText(breiten.rest, x, y0);
+  }
   ctx.restore();
 }
 

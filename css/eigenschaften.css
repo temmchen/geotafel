@@ -112,6 +112,9 @@
 .eig-feld:focus-visible, .eig-feld:focus { outline: 3px solid var(--akzent); outline-offset: 1px; }
 .eig-feld[aria-invalid="true"] { border-color: var(--gefahr); box-shadow: 0 0 0 1px var(--gefahr); }
 .eig-text { width: auto; flex: 1 1 10em; text-align: left; }
+.eig-namenbox { display: flex; align-items: center; gap: 6px; flex: 1 1 10em; min-width: 0; }
+.eig-namenbox .eig-text { min-width: 0; }
+.eig-griechisch { flex: none; min-width: calc(var(--ziel) * 0.85); font-family: "Times New Roman", serif; font-size: 1.1em; }
 
 @media (prefers-reduced-motion: reduce) {
   .eig * { transition: none !important; }

@@ -471,8 +471,10 @@ function baueEinstellungen() {
   l3.dataset.t = 'zeiger.diagramm';
   const addition = wahlFeld('addition', [['kette', 'zeiger.einst.addition.kette'], ['parallelogramm', 'zeiger.einst.addition.parallelogramm']]);
   const regel = wahlFeld('regel', [['u-i', 'zeiger.einst.regel.u-i'], ['i-u', 'zeiger.einst.regel.i-u']]);
+  const phiText = wahlFeld('phiText', [['wert', 'zeiger.einst.phi.wert'], ['name', 'zeiger.einst.phi.name']]);
   const eilt = schalterFeld('eilt', 'zeiger.einst.eilt');
-  rechnen.append(l3, feldEl('zeiger.einst.addition', addition).zeile, feldEl('zeiger.einst.regel', regel).zeile, eilt.zeile);
+  rechnen.append(l3, feldEl('zeiger.einst.addition', addition).zeile, feldEl('zeiger.einst.regel', regel).zeile,
+    feldEl('zeiger.einst.phi', phiText).zeile, eilt.zeile);
   const meldung = el('p', 'gt-zd-meldung');
   meldung.setAttribute('role', 'status');
   d.inhalt.append(massstab, form, rechnen, meldung);
@@ -481,7 +483,7 @@ function baueEinstellungen() {
   ja.type = 'submit';
   d.fuss.append(nein, ja);
   d.el.addEventListener('submit', (e) => { e.preventDefault(); uebernimmEinstellungen(); });
-  ed = { d, zeilen, legende: legende.eingabe, formFelder, vorhandene: vorhandene.eingabe, addition, regel, eilt: eilt.eingabe, meldung, massstabFelder: [] };
+  ed = { d, zeilen, legende: legende.eingabe, formFelder, vorhandene: vorhandene.eingabe, addition, regel, phiText, eilt: eilt.eingabe, meldung, massstabFelder: [] };
 }
 
 function uebernimmEinstellungen() {
@@ -504,12 +506,12 @@ function uebernimmEinstellungen() {
   if (a && a.uebernehmen) {
     a.uebernehmen({
       massstaebe, legende: ed.legende.checked, farben, spitzen, vorhandene: ed.vorhandene.checked,
-      addition: ed.addition.value, regel: ed.regel.value, eilt: ed.eilt.checked,
+      addition: ed.addition.value, regel: ed.regel.value, eilt: ed.eilt.checked, phiText: ed.phiText.value,
     });
   }
 }
 
-/// opt: { zeilen: [{ name, groesse, mm, wert, einheit }], werte: { farben, spitzen, addition, regel, eilt }, legende, sx, sy, uebernehmen }
+/// opt: { zeilen: [{ name, groesse, mm, wert, einheit }], werte: { farben, spitzen, addition, regel, eilt, phiText }, legende, sx, sy, uebernehmen }
 export function oeffneZeigerEinstellungen(k, opt) {
   if (!ed) baueEinstellungen();
   eAuftrag = opt;
@@ -542,6 +544,7 @@ export function oeffneZeigerEinstellungen(k, opt) {
   ed.addition.value = w.addition || 'kette';
   ed.regel.value = w.regel || 'u-i';
   ed.eilt.checked = w.eilt !== false;
+  ed.phiText.value = w.phiText === 'name' ? 'name' : 'wert';
   ed.d.oeffnen(opt.sx, opt.sy);
   if (ed.massstabFelder[0]) fokussiere(ed.massstabFelder[0].wert);
 }

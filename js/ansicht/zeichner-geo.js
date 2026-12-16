@@ -158,11 +158,12 @@ export function zeichneEllipse(ctx, o, u) {
 
 // ---------- Winkel ----------
 
-/// Beschriftung eines Winkels („α = 37,0°“ oder „37,0°“)
+/// Beschriftung eines Winkels („α = 37,0°“ oder „37,0°“); anzeige 'name' → nur „α“, 'wert' → nur „37,0°“
 export function winkelText(o) {
   const st = o.stellen === 0 ? 0 : 1;
   const wert = winkelGrad(winkelWert(o), st);
-  return o.name ? `${o.name} = ${wert}` : wert;
+  if (!o.name || o.anzeige === 'wert') return wert;
+  return o.anzeige === 'name' ? o.name : `${o.name} = ${wert}`;
 }
 
 export function zeichneWinkel(ctx, o, u) {

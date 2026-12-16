@@ -1,5 +1,7 @@
 // masse.js – Werkzeug Bemaßung (Gruppe 'konstruieren', ohne Taste). Arten in der Kontextleiste: Länge, Radius,
-// Durchmesser, Winkel; dazu Einheit (cm, mm) und Nachkommastellen.
+// Durchmesser, Winkel; dazu Einheit (cm, mm), Nachkommastellen und Beschriftung (Wert, Name = Wert, nur Name).
+//   Mit „Name = Wert“ oder „nur Name“ fragt nach dem Ablegen ein kleines Fenster nach dem Namen (Vorschlag a, b …,
+//   α, β …, r, d; griechische Buchstaben per Knopf, Index mit _ wie x_1). Leerer Name: das Maß zeigt den Wert.
 //   Länge:   Strecke oder Polygon-/Rechteckseite antippen → Maß am Objekt (wandert mit); beim Ziehen quer zur Strecke
 //            stellt man den Abstand der Maßlinie ein. Oder zwei Punkte nacheinander antippen (gefangen) → freies Maß.
 //   Radius, Durchmesser: Kreis oder Bogen antippen, die Tippstelle gibt die Richtung (Ziehen dreht die Maßlinie).
@@ -11,7 +13,8 @@ import { STIFT_FARBEN } from '../ansicht/stile.js';
 import { zeichneMass } from '../ansicht/zeichner-mass.js';
 import { registriereSymbol } from '../oberflaeche/symbole.js';
 import { meldung } from '../oberflaeche/meldung.js';
-import { punkteAusBezug, massTextGanz, VERSATZ, WINKEL_RADIUS } from '../kern/mass.js';
+import { punkteAusBezug, massTextGanz, naechsterMassName, VERSATZ, WINKEL_RADIUS } from '../kern/mass.js';
+import { oeffneNamenEingabe, schliesseNamenEingabe } from '../panels/namen-eingabe.js';
 import { winkelAusLinien } from '../kern/hilfskonstruktion.js';
 import { winkelVon } from '../kern/schnitt.js';
 import {
@@ -20,7 +23,7 @@ import {
 } from './hilfen.js';
 
 const ID = 'masse';
-const STIL = { farbe: 'tinte', staerke: 0.25, art: 'voll', modus: 'laenge', einheit: 'cm', stellen: 1 };
+const STIL = { farbe: 'tinte', staerke: 0.25, art: 'voll', modus: 'laenge', einheit: 'cm', stellen: 1, anzeige: 'wert' };
 const TIPP_PX = 8;           // weiter bewegt = gezogen (wie in eingabe/zeiger-ereignisse.js)
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -44,7 +47,9 @@ function stil(k) {
 /// Grundgerüst eines neuen Maßes aus dem Stil des Werkzeugs
 function neuesMass(k, felder) {
   const st = stil(k);
+  const anzeige = st.anzeige === 'beides' || st.anzeige === 'name' ? st.anzeige : null;
   return {
+    ...(anzeige ? { anzeige } : {}),
     typ: 'mass',
     einheit: st.einheit === 'mm' ? 'mm' : 'cm',
     stellen: [0, 1, 2].includes(st.stellen) ? st.stellen : 1,
@@ -143,7 +148,7 @@ function ziehe(e, k) {
   k.zeigeMass(massTextGanz(o, p), e.x, e.y);
 }
 
-function lege(k) {
+function lege(k, e) {
   const o = entwurf;
   entwurf = null;
   erster = null;
@@ -152,7 +157,23 @@ function lege(k) {
   const objekt = { ...o, id: neueId(), punkte: p.map(r3) };
   if (Number.isFinite(objekt.versatz)) objekt.versatz = r3(objekt.versatz);
   if (Number.isFinite(objekt.winkel)) objekt.winkel = Math.round(objekt.winkel * 1e6) / 1e6;
-  k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt });
+  const seite = k.seite();
+  if (!objekt.anzeige) { k.fuehreAus({ art: 'hinzufuegen', seite: seite.id, objekt }); return; }
+  // mit Namen: erst nach der Eingabe ablegen (Abbrechen verwirft das Maß)
+  const r = k.flaeche && k.flaeche.getBoundingClientRect ? k.flaeche.getBoundingClientRect() : { left: 0, top: 0 };
+  oeffneNamenEingabe({
+    name: naechsterMassName(objekt.art, seite.objekte),
+    sx: r.left + (e ? e.sx : 0), sy: r.top + (e ? e.sy : 0),
+    titel: 'namen.titel.mass',
+    uebernehmen(name) {
+      const neu = { ...objekt };
+      if (name) neu.name = name;
+      else delete neu.anzeige;
+      if (k.seite().id !== seite.id) return;
+      k.fuehreAus({ art: 'hinzufuegen', seite: seite.id, objekt: neu });
+      k.plane();
+    },
+  });
 }
 
 export const masse = registriereWerkzeug({
@@ -165,7 +186,7 @@ export const masse = registriereWerkzeug({
   stil: STIL,
 
   aktiviert(k) { zuruecksetzen(); meldeEsc(k, ID, { offen: () => !!erster, zuruecksetzen }); },
-  deaktiviert(k) { zuruecksetzen(); k.fangAus(); k.massAus(); },
+  deaktiviert(k) { zuruecksetzen(); schliesseNamenEingabe(); k.fangAus(); k.massAus(); },
 
   beginn(e, k) {
     meldeEsc(k, ID, { offen: () => !!erster, zuruecksetzen });
@@ -191,7 +212,7 @@ export const masse = registriereWerkzeug({
     druck = null;
     k.fangAus();
     k.massAus();
-    if (entwurf) lege(k);
+    if (entwurf) lege(k, e);
     else if (wartet && wartet.meldung) meldung(k.t(wartet.meldung));
     else if (wartet) erster = wartet;
     wartet = null;
@@ -248,6 +269,16 @@ export const masse = registriereWerkzeug({
         werte: [{ wert: 0, text: 'masse.stellen0' }, { wert: 1, text: 'masse.stellen1' }, { wert: 2, text: 'masse.stellen2' }],
         lies: (kk) => stil(kk).stellen,
         setze: (kk, w) => setze({ stellen: w }),
+      },
+      {
+        art: 'wahl', id: 'anzeige', text: 'masse.anzeige',
+        werte: [
+          { wert: 'wert', text: 'masse.anzeige.wert' },
+          { wert: 'beides', text: 'masse.anzeige.beides' },
+          { wert: 'name', text: 'masse.anzeige.name' },
+        ],
+        lies: (kk) => stil(kk).anzeige || 'wert',
+        setze: (kk, w) => setze({ anzeige: w }),
       },
     ];
   },

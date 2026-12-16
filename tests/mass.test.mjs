@@ -5,7 +5,9 @@ import '../js/modell/typen-geo.js';
 import { setzeNachschlag, mitNachschlag, massTextVon, massPunkte, loesenOps } from '../js/modell/typen-mass.js';
 import { grenzen, treffer, verschoben } from '../js/modell/objekte.js';
 import { anwenden } from '../js/modell/operationen.js';
-import { massWert, massText, massTextGanz, massLage, lesbarerWinkel, lageGrenzen } from '../js/kern/mass.js';
+import { massWert, massText, massTextGanz, massLage, lesbarerWinkel, lageGrenzen, naechsterMassName, massAnzeige } from '../js/kern/mass.js';
+import { zerlegeFormel } from '../js/kern/beschriftung.js';
+import { winkelText } from '../js/ansicht/zeichner-geo.js';
 import { mitEinheit, winkelGrad } from '../js/kern/zahlformat.js';
 
 const stil = { farbe: 'tinte', staerke: 0.25, art: 'voll' };
@@ -99,4 +101,39 @@ run('Maß: Lage – lesbare Maßzahl, Pfeile, Grenzen', () => {
   check(g[0] <= 0 && g[2] >= 20, 'Radius: Grenzen');
   const w = massLage({ art: 'winkel', versatz: 10, stellen: 1 }, [0, 0, 20, 0, 0, -20]);
   check(w.boegen.length === 1 && w.pfeile.length === 2, 'Winkel: Bogen mit zwei Pfeilen');
+});
+
+run('Maß: Name statt Wert (Variable, griechische Buchstaben)', () => {
+  const o = { art: 'laenge', einheit: 'cm', stellen: 1 };
+  const wert = mitEinheit(5, 1, 'cm', { sprache: 'de' });
+  check(massAnzeige(o) === 'wert' && massAnzeige({ anzeige: 'name' }) === 'name' && massAnzeige({ anzeige: 'quatsch' }) === 'wert', 'Anzeige');
+  check(massTextGanz({ ...o, name: 'a' }, [0, 0, 50, 0], { sprache: 'de' }) === wert, 'Name ohne Anzeige: Wert wie bisher');
+  check(massTextGanz({ ...o, name: 'a', anzeige: 'name' }, [0, 0, 50, 0]) === 'a', 'nur Name');
+  check(massTextGanz({ ...o, name: ' x_1 ', anzeige: 'beides' }, [0, 0, 50, 0], { sprache: 'de' }) === `x_1 = ${wert}`, 'Name = Wert');
+  check(massTextGanz({ ...o, name: '', anzeige: 'name' }, [0, 0, 50, 0], { sprache: 'de' }) === wert, 'leerer Name: Wert');
+  const phi = massText({ art: 'winkel', stellen: 1, name: 'φ', anzeige: 'name' }, [0, 0, 10, 0, 0, -10]);
+  check(phi.zeichen === 'φ' && phi.wert === '', 'Winkelmaß nur φ');
+  const r = massText({ art: 'radius', einheit: 'cm', stellen: 1, name: 'R', anzeige: 'beides' }, [0, 0, 43], { sprache: 'de' });
+  check(r.zeichen === 'R' && r.wert === mitEinheit(4.3, 1, 'cm', { sprache: 'de' }), 'Radius mit eigenem Namen');
+  const l = zerlegeFormel('φ', { komma: false });
+  check(l.length === 1 && l[0].kursiv, 'φ kursiv gesetzt');
+  const x1 = zerlegeFormel('x_1', { komma: false });
+  check(x1.length === 2 && x1[0].kursiv && x1[1].lage === 'tief', 'x_1 mit tiefgestelltem Index');
+});
+
+run('Maß: Namensvorschlag', () => {
+  check(naechsterMassName('laenge', []) === 'a', 'Länge: a');
+  check(naechsterMassName('laenge', [{ typ: 'mass', name: 'a' }, { typ: 'mass', name: 'b' }]) === 'c', 'Länge: c');
+  check(naechsterMassName('winkel', [{ typ: 'winkel', name: 'α' }]) === 'β', 'Winkel: β nach α (auch Winkelobjekte zählen)');
+  check(naechsterMassName('radius', []) === 'r' && naechsterMassName('radius', [{ typ: 'mass', name: 'r' }]) === 'r_1', 'Radius r, r_1');
+  check(naechsterMassName('durchmesser', []) === 'd', 'Durchmesser d');
+});
+
+run('Winkel: Anzeige nur Name', () => {
+  const w = { typ: 'winkel', scheitel: [0, 0], a: [10, 0], b: [0, -10], stellen: 0 };
+  const g = winkelGrad(90, 0);
+  check(winkelText(w) === g, 'ohne Namen: Wert');
+  check(winkelText({ ...w, name: 'α' }) === `α = ${g}`, 'Name = Wert (Standard)');
+  check(winkelText({ ...w, name: 'φ', anzeige: 'name' }) === 'φ', 'nur φ');
+  check(winkelText({ ...w, name: 'α', anzeige: 'wert' }) === g, 'nur Wert');
 });
