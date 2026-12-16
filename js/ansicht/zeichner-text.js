@@ -8,6 +8,7 @@
 //                                   solange es im Eingabefeld bearbeitet oder gezogen wird
 import { registriereZeichner } from './zeichner.js';
 import { tafel } from './stile.js';
+import { misst, schreibe, beiMatheSchrift } from './griechisch.js';
 import { sprache } from '../i18n.js';
 import {
   setzeMesser, zerlegeFormel, formelBreite, beschriftungsOrt, BESCHRIFTUNG_GROESSE, INDEX_FAKTOR,
@@ -25,10 +26,10 @@ export function schrift(groesse, fett = false, kursiv = false) {
 if (typeof document !== 'undefined') {
   const c = document.createElement('canvas').getContext('2d');
   if (c) {
-    setzeMesser((text, fett, kursiv) => {
-      c.font = schrift(100, fett, kursiv);
-      return c.measureText(text).width / 100;
-    });
+    const messer = (text, fett, kursiv) => misst(c, text, schrift(100, fett, kursiv)) / 100;
+    setzeMesser(messer);
+    // griechische Buchstaben (LaTeX-Schrift) erst nach dem Laden genau messbar: Zwischenspeicher leeren
+    beiMatheSchrift(() => setzeMesser(messer));
   }
 }
 
@@ -49,16 +50,15 @@ export function schreibeZeile(ctx, text, x, y, groesse, fett = false, kursiv = f
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(f, f);
-  ctx.font = schrift(BEZUG, fett, kursiv);
+  const font = schrift(BEZUG, fett, kursiv);
   if (rand) {
     ctx.strokeStyle = rand;
     ctx.lineWidth = BEZUG * 0.28;
     ctx.lineJoin = 'round';
     ctx.setLineDash([]);
-    ctx.strokeText(text, 0, 0);
   }
-  ctx.fillText(text, 0, 0);
-  const b = ctx.measureText(text).width * f;
+  // griechische Buchstaben in der LaTeX-Schrift (js/ansicht/griechisch.js)
+  const b = schreibe(ctx, text, 0, 0, font, rand) * f;
   ctx.restore();
   return b;
 }

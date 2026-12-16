@@ -65,7 +65,7 @@ export function textBreite(text, groesse, fett = false, kursiv = false) {
 
 // ---------- Formelsatz ----------
 
-const BUCHSTABE = /[A-Za-zÀ-ÖØ-öø-ÿΑ-Ωα-ω]/;
+const BUCHSTABE = /[A-Za-zÀ-ÖØ-öø-ÿΑ-Ωα-ωϑϕϖϱϵ]/;
 const ZIFFER = /[0-9]/;
 
 /// zerlegt eine Beschriftung in Läufe gleicher Schrift; opt: { komma: Dezimalkomma (Standard wahr) }

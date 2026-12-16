@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.1.5 – 16.12.2026
+
+- Griechische Buchstaben wie in LaTeX: Auf der Tafel (Bemaßung, Winkel, Punktnamen, Beschriftungen, Zeiger) stehen
+  Kleinbuchstaben kursiv in der LaTeX-Schrift, Großbuchstaben aufrecht. φ (\varphi, mit Schleife) und ϕ (\phi, mit
+  Strich) sind zwei verschiedene Zeichen, ebenso ε/ϵ, θ/ϑ, ρ/ϱ, π/ϖ, σ/ς.
+- Namensfenster: alle griechischen Buchstaben samt Varianten, unter jedem Knopf der LaTeX-Name (phi, varphi …);
+  getippte Befehle wie \varphi oder \alpha werden sofort zum Zeichen.
+- Formel-Werkzeug: Knöpfe für \phi, \epsilon, \theta, \eta, \sigma, \psi, \kappa, \nu, \xi, \chi, \zeta, \varrho,
+  \Phi, \Psi, \Gamma, \Lambda, \Theta, \Pi dazu, jeder mit seinem Namen. Eingegebenes ϕ wird jetzt \phi (vorher
+  \varphi), θ wird \theta und ϑ \vartheta.
+
 ## 1.1.4 – 16.12.2026
 
 - Bemaßung: neue Wahl **Beschriftung** in der Leiste – **Wert** (wie bisher „5,0 cm“), **Name = Wert** („a = 5,0 cm“)

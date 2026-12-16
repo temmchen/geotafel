@@ -87,7 +87,10 @@ function baue() {
   griechisch.dataset.tLabel = 'formel.griechisch';
   griechisch.hidden = true;
   for (const [zeichen, befehl] of GRIECHISCH) {
-    const b = knopf('gt-formel-gr', zeichen, zeichen);
+    // Zeichen in der LaTeX-Schrift, darunter der Befehl (unterscheidet \\phi ϕ und \\varphi φ)
+    const art = /[ΓΔΘΛΞΠΣΥΦΨΩ]/.test(zeichen) ? 'gt-gr-gross' : 'gt-gr-klein';
+    const name = befehl.slice(1);
+    const b = knopf('gt-formel-gr gt-namen-gr', `<span class="gt-namen-gr-zeichen ${art}">${zeichen}</span><span class="gt-namen-gr-name">${name}</span>`, `${zeichen} (${befehl})`);
     b.dataset.befehl = befehl;
     b.addEventListener('click', () => setzeEin(befehl));
     griechisch.appendChild(b);

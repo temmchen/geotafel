@@ -7,6 +7,7 @@ import { SCHRIFT } from './zeichner-basis.js';
 import { massLageVon, massTextVon } from '../modell/typen-mass.js';
 import { MASS_TEXT, PFEIL_LAENGE, PFEIL_BREITE } from '../kern/mass.js';
 import { zerlegeFormel, INDEX_FAKTOR } from '../kern/beschriftung.js';
+import { misst, schreibe } from './griechisch.js';
 
 const LINIE = 0.25;      // mm, Stärke der Maß- und Maßhilfslinien
 
@@ -19,7 +20,7 @@ function zeichenLaeufe(ctx, zeichen) {
   return zerlegeFormel(zeichen, { komma: false }).map((l) => {
     const g = l.lage === 'normal' ? MASS_TEXT : MASS_TEXT * INDEX_FAKTOR;
     schrift(ctx, l.kursiv, g);
-    return { ...l, g, b: ctx.measureText(l.text).width };
+    return { ...l, g, b: misst(ctx, l.text, ctx.font) };
   });
 }
 
@@ -84,7 +85,7 @@ export function zeichneMass(ctx, o, u) {
   for (const l of breiten.laeufe) {
     schrift(ctx, l.kursiv, l.g);
     const dy = l.lage === 'tief' ? MASS_TEXT * 0.28 : l.lage === 'hoch' ? -MASS_TEXT * 0.4 : 0;
-    ctx.fillText(l.text, x, y0 + dy);
+    schreibe(ctx, l.text, x, y0 + dy, ctx.font);
     x += l.b;
   }
   if (breiten.rest) {

@@ -1,5 +1,7 @@
 // namen-eingabe.js – kleines Eingabefenster für den Namen (die Variable) einer Bemaßung oder eines Winkels:
-// Textfeld, Knöpfe mit griechischen Buchstaben und Vorschau im Formelsatz (Buchstaben kursiv, x_1 mit Index).
+// Textfeld, Knöpfe mit allen griechischen Buchstaben wie in LaTeX (auch \phi ϕ und \varphi φ, \epsilon/\varepsilon,
+// \theta/\vartheta …; unter jedem Knopf sein LaTeX-Name) und Vorschau im Formelsatz (Buchstaben kursiv, x_1 mit
+// Index). Getippte Befehle wie \varphi werden sofort zum Zeichen.
 // Sieht aus wie das Formel-Fenster (Klassen gt-formel…), erscheint nahe der angetippten Stelle und liegt unter
 // 600 px Breite als Blatt am unteren Rand, immer über der Bildschirmtastatur.
 //   oeffneNamenEingabe({ name, sx, sy (Fensterpunkt), titel?: Schlüssel, uebernehmen(name), abbrechen?() })
@@ -8,11 +10,15 @@ import { t, beiSprachwechsel } from '../i18n.js';
 import { symbol } from '../oberflaeche/symbole.js';
 import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import { zerlegeFormel } from '../kern/beschriftung.js';
+import { LATEX_GRIECHISCH, ersetzeLatexGriechisch, teileGriechisch, artVon } from '../ansicht/griechisch.js';
 
-/// Buchstaben der Knopfleiste (klein und die üblichen großen)
+/// Befehle der Knopfleiste in der Reihenfolge des Alphabets (Varianten neben der Grundform), dann die großen
 export const NAMEN_GRIECHISCH = [
-  'α', 'β', 'γ', 'δ', 'ε', 'η', 'θ', 'λ', 'μ', 'π', 'ρ', 'σ', 'τ', 'φ', 'ψ', 'ω', 'Δ', 'Φ', 'Ψ', 'Ω',
-];
+  'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta',
+  'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'varpi', 'rho', 'varrho',
+  'sigma', 'varsigma', 'tau', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega',
+  'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega',
+].map((befehl) => ({ befehl, zeichen: LATEX_GRIECHISCH[befehl] }));
 const LAENGE = 24;
 
 let el = null;
@@ -67,7 +73,24 @@ function baue() {
   feld.maxLength = LAENGE;
   feld.spellcheck = false;
   for (const [a, w] of [['autocapitalize', 'off'], ['autocomplete', 'off'], ['autocorrect', 'off'], ['enterkeyhint', 'done']]) feld.setAttribute(a, w);
-  feld.addEventListener('input', () => aktualisiere());
+  feld.addEventListener('input', () => {
+    // \varphi, \alpha … sofort zum Zeichen (erst wenn der Befehl abgeschlossen ist: Leerzeichen, _, ^ oder Ende
+    // eines bekannten Namens, der nicht weiterwachsen kann)
+    const v = feld.value;
+    const neu = v.replace(/\\([A-Za-z]+)(?=[^A-Za-z]|$)/g, (m, n, pos) => {
+      if (!LATEX_GRIECHISCH[n]) return m;
+      const ende = pos + m.length;
+      // am Ende des Feldes: nur ersetzen, wenn kein längerer Befehl mit diesem Anfang existiert (\var… wartet)
+      if (ende === v.length && Object.keys(LATEX_GRIECHISCH).some((k) => k !== n && k.startsWith(n))) return m;
+      return LATEX_GRIECHISCH[n];
+    }).replace(/(\S)\s(?=[_^])/g, '$1');
+    if (neu !== v) {
+      const p = Math.max(0, (feld.selectionStart ?? v.length) - (v.length - neu.length));
+      feld.value = neu;
+      feld.setSelectionRange(p, p);
+    }
+    aktualisiere();
+  });
   feld.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); uebernimm(); }
   });
@@ -76,10 +99,12 @@ function baue() {
   griechisch.className = 'gt-formel-griechisch gt-namen-griechisch';
   griechisch.setAttribute('role', 'group');
   griechisch.dataset.tLabel = 'namen.griechisch';
-  for (const z of NAMEN_GRIECHISCH) {
-    const b = knopf('gt-formel-gr', z, z);
-    b.dataset.zeichen = z;
-    b.addEventListener('click', () => setzeEin(z));
+  for (const { befehl, zeichen } of NAMEN_GRIECHISCH) {
+    const art = artVon(zeichen) === 'gross' ? 'gt-gr-gross' : 'gt-gr-klein';
+    const b = knopf('gt-formel-gr gt-namen-gr', `<span class="gt-namen-gr-zeichen ${art}">${zeichen}</span><span class="gt-namen-gr-name">${befehl}</span>`, `${zeichen} (\\${befehl})`);
+    b.dataset.zeichen = zeichen;
+    b.dataset.befehl = befehl;
+    b.addEventListener('click', () => setzeEin(zeichen));
     griechisch.appendChild(b);
   }
 
@@ -145,8 +170,14 @@ function aktualisiere() {
   v.classList.toggle('leer', !s);
   for (const l of zerlegeFormel(s, { komma: false })) {
     const n = document.createElement(l.lage === 'tief' ? 'sub' : l.lage === 'hoch' ? 'sup' : 'span');
-    n.textContent = l.text;
-    if (l.kursiv) n.style.fontStyle = 'italic';
+    for (const t of teileGriechisch(l.text)) {
+      const sp = document.createElement('span');
+      sp.textContent = t.text;
+      if (t.art === 'klein') sp.className = 'gt-gr-klein';
+      else if (t.art === 'gross') sp.className = 'gt-gr-gross';
+      else if (l.kursiv) sp.style.fontStyle = 'italic';
+      n.appendChild(sp);
+    }
     v.appendChild(n);
   }
   v.setAttribute('aria-label', s);
@@ -166,7 +197,7 @@ function lege() {
     return;
   }
   el.classList.remove('blatt');
-  el.style.width = 'min(420px, calc(100vw - 16px))';
+  el.style.width = 'min(600px, calc(100vw - 16px))';
   const b = el.offsetWidth, h = el.offsetHeight;
   let x = anker.x + 24, y = anker.y + 24;
   if (x + b > vx + vb - rand) x = anker.x - b - 24;
@@ -185,7 +216,7 @@ function zu() {
 }
 
 function uebernimm() {
-  const name = teile.feld.value.trim();
+  const name = ersetzeLatexGriechisch(teile.feld.value).trim();
   const a = zu();
   if (a && a.uebernehmen) a.uebernehmen(name);
 }

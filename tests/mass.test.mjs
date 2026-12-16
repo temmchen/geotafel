@@ -8,6 +8,7 @@ import { anwenden } from '../js/modell/operationen.js';
 import { massWert, massText, massTextGanz, massLage, lesbarerWinkel, lageGrenzen, naechsterMassName, massAnzeige } from '../js/kern/mass.js';
 import { zerlegeFormel } from '../js/kern/beschriftung.js';
 import { winkelText } from '../js/ansicht/zeichner-geo.js';
+import { teileGriechisch, ersetzeLatexGriechisch, griechSchrift, LATEX_GRIECHISCH } from '../js/ansicht/griechisch.js';
 import { mitEinheit, winkelGrad } from '../js/kern/zahlformat.js';
 
 const stil = { farbe: 'tinte', staerke: 0.25, art: 'voll' };
@@ -136,4 +137,16 @@ run('Winkel: Anzeige nur Name', () => {
   check(winkelText({ ...w, name: 'α' }) === `α = ${g}`, 'Name = Wert (Standard)');
   check(winkelText({ ...w, name: 'φ', anzeige: 'name' }) === 'φ', 'nur φ');
   check(winkelText({ ...w, name: 'α', anzeige: 'wert' }) === g, 'nur Wert');
+});
+
+run('Griechisch wie in LaTeX', () => {
+  check(LATEX_GRIECHISCH.phi === 'ϕ' && LATEX_GRIECHISCH.varphi === 'φ', '\\phi ϕ, \\varphi φ');
+  check(ersetzeLatexGriechisch('\\varphi_1 + \\alpha') === 'φ_1 + α', 'Befehle werden Zeichen');
+  check(ersetzeLatexGriechisch('\\foo') === '\\foo', 'unbekannter Befehl bleibt');
+  const t = teileGriechisch('U_φ = Δϕ');
+  check(t.map((x) => x.art).join(',') === 'text,klein,text,gross,klein', 'Teile: ' + t.map((x) => x.art).join(','));
+  check(/italic/.test(griechSchrift('klein', 10)) && /KaTeX_Math/.test(griechSchrift('klein', 10)), 'klein: KaTeX_Math kursiv');
+  check(!/italic/.test(griechSchrift('gross', 10)) && /KaTeX_Main/.test(griechSchrift('gross', 10)), 'groß: KaTeX_Main aufrecht');
+  const l = zerlegeFormel('ϕ_1', { komma: false });
+  check(l.length === 2 && l[0].kursiv && l[1].lage === 'tief', 'ϕ_1 als Formelzeichen mit Index');
 });

@@ -89,7 +89,12 @@ run('Formel: Gerüste der Knöpfe', () => {
   const pflicht = ['bruch', 'wurzel', 'nwurzel', 'hoch', 'tief', 'griechisch', 'vektor', 'dach', 'unterstrich', 'grad', 'ohm',
     'mal', 'entspricht', 'ungefaehr', 'winkel', 'plusminus', 'unendlich', 'summe', 'integral'];
   for (const p of pflicht) check(KNOEPFE.some((k) => k.id === p), 'Knopf vorhanden: ' + p);
-  check(GRIECHISCH.length === 16, '16 griechische Buchstaben');
+  check(GRIECHISCH.length === 34, '34 griechische Buchstaben');
+  check(GRIECHISCH.some(([z, b]) => z === 'ϕ' && b === '\\phi') && GRIECHISCH.some(([z, b]) => z === 'φ' && b === '\\varphi'), '\\phi und \\varphi');
+  check(new Set(GRIECHISCH.map(([z]) => z)).size === GRIECHISCH.length, 'jedes Zeichen nur einmal');
+  check(vorbereiteLatex('ϕ').includes('\\phi') && !vorbereiteLatex('ϕ').includes('varphi'), 'ϕ → \\phi');
+  check(vorbereiteLatex('φ').includes('\\varphi'), 'φ → \\varphi');
+  check(vorbereiteLatex('θ').includes('\\theta') && vorbereiteLatex('ϑ').includes('\\vartheta'), 'θ und ϑ');
   check(mitPlatzhaltern('\\frac{}{b}').includes('\\square'), 'Vorschau zeigt leere Stellen');
 });
 

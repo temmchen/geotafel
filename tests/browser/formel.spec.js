@@ -185,7 +185,7 @@ test('Formel über die Knöpfe: Bruch, Tab, griechisch, Dach, Unterstrich, Vekto
   await baustein(page, 'Mal').click();
   await baustein(page, 'Griechisch').click();
   await expect(page.locator('.gt-formel-griechisch')).toBeVisible();
-  await page.locator('.gt-formel-griechisch').getByRole('button', { name: 'φ', exact: true }).click();
+  await page.locator('.gt-formel-griechisch').getByRole('button', { name: 'φ (\\varphi)', exact: true }).click();
   await baustein(page, 'Komplex').click();
   await feld(page).pressSequentially('Z');
   await feld(page).press('Tab');

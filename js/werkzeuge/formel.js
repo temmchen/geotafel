@@ -8,6 +8,7 @@ import { neueId, treffer } from '../modell/objekte.js';
 import { FORMEL_GROESSE } from '../modell/typen-formel.js';
 import { STIFT_FARBEN } from '../ansicht/stile.js';
 import { formelBereit, beiBereit } from '../ansicht/zeichner-formel.js';
+import { beiMatheSchrift } from '../ansicht/griechisch.js';
 import {
   oeffneFormelEingabe, formelEingabeOffen, uebernimmFormelEingabe,
 } from '../panels/formel-eingabe.js';
@@ -99,6 +100,7 @@ export function einrichten(k) {
   if (eingerichtet) return;
   eingerichtet = true;
   beiBereit(() => k.zeichner.plane('inhalt'));
+  beiMatheSchrift(() => k.zeichner.plane('inhalt'));
   k.an('doppeltipp', (e) => {
     const w = k.zustand.werkzeug;
     if (w !== 'formel' && w !== 'auswahl') return;

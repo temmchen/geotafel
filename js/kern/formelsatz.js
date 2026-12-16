@@ -52,8 +52,8 @@ export function katexOptionen(extra = {}) {
 
 const UNICODE = {
   'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'δ': '\\delta', 'ε': '\\varepsilon', 'ζ': '\\zeta', 'η': '\\eta',
-  'θ': '\\vartheta', 'ϑ': '\\vartheta', 'ι': '\\iota', 'κ': '\\kappa', 'λ': '\\lambda', 'μ': '\\mu', 'µ': '\\mu', 'ν': '\\nu',
-  'ξ': '\\xi', 'π': '\\pi', 'ρ': '\\rho', 'σ': '\\sigma', 'τ': '\\tau', 'υ': '\\upsilon', 'φ': '\\varphi', 'ϕ': '\\varphi',
+  'θ': '\\theta', 'ϑ': '\\vartheta', 'ϵ': '\\epsilon', 'ϱ': '\\varrho', 'ϖ': '\\varpi', 'ς': '\\varsigma', 'ι': '\\iota', 'κ': '\\kappa', 'λ': '\\lambda', 'μ': '\\mu', 'µ': '\\mu', 'ν': '\\nu',
+  'ξ': '\\xi', 'π': '\\pi', 'ρ': '\\rho', 'σ': '\\sigma', 'τ': '\\tau', 'υ': '\\upsilon', 'φ': '\\varphi', 'ϕ': '\\phi',
   'χ': '\\chi', 'ψ': '\\psi', 'ω': '\\omega',
   'Γ': '\\Gamma', 'Δ': '\\Delta', 'Θ': '\\Theta', 'Λ': '\\Lambda', 'Ξ': '\\Xi', 'Π': '\\Pi', 'Σ': '\\Sigma', 'Φ': '\\Phi',
   'Ψ': '\\Psi', 'Ω': '\\Omega', '\u2126': '\\Omega',
@@ -235,7 +235,10 @@ export const KNOEPFE = [
 export const GRIECHISCH = [
   ['α', '\\alpha'], ['β', '\\beta'], ['γ', '\\gamma'], ['δ', '\\delta'], ['φ', '\\varphi'], ['ω', '\\omega'],
   ['Ω', '\\Omega'], ['π', '\\pi'], ['Δ', '\\Delta'], ['Σ', '\\Sigma'], ['μ', '\\mu'], ['ρ', '\\rho'],
-  ['ε', '\\varepsilon'], ['θ', '\\vartheta'], ['λ', '\\lambda'], ['τ', '\\tau'],
+  ['ε', '\\varepsilon'], ['ϑ', '\\vartheta'], ['λ', '\\lambda'], ['τ', '\\tau'],
+  ['ϕ', '\\phi'], ['ϵ', '\\epsilon'], ['θ', '\\theta'], ['η', '\\eta'], ['σ', '\\sigma'], ['ψ', '\\psi'],
+  ['κ', '\\kappa'], ['ν', '\\nu'], ['ξ', '\\xi'], ['χ', '\\chi'], ['ζ', '\\zeta'], ['ϱ', '\\varrho'],
+  ['Φ', '\\Phi'], ['Ψ', '\\Psi'], ['Γ', '\\Gamma'], ['Λ', '\\Lambda'], ['Θ', '\\Theta'], ['Π', '\\Pi'],
 ];
 
 /// Stellen leerer Platzhalter in einem Text (jeweils zwischen den Klammern von {} bzw. [])

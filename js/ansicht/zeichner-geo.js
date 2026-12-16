@@ -10,6 +10,7 @@ import {
 import { punktBeiWinkel } from '../kern/schnitt.js';
 import { winkelGrad } from '../kern/zahlformat.js';
 import { schraffiere } from './schraffur.js';
+import { misst, schreibe } from './griechisch.js';
 
 export const TEXT_GROESSE = WINKEL_TEXT;   // mm
 const FUELL_DECKKRAFT = 0.22;
@@ -69,7 +70,7 @@ export function zeichnePunkt(ctx, o, u) {
     schrift(ctx, TEXT_GROESSE);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(o.name, o.x + d + 0.6, o.y - d * 0.5);
+    schreibe(ctx, o.name, o.x + d + 0.6, o.y - d * 0.5, ctx.font);
   }
 }
 
@@ -204,11 +205,11 @@ export function zeichneWinkel(ctx, o, u) {
   // Beschriftung auf der Winkelhalbierenden außerhalb des Bogens
   const text = winkelText(o);
   schrift(ctx, TEXT_GROESSE);
-  const { x: tx, y: ty } = winkelBeschriftung(o, ctx.measureText(text).width);
+  const { x: tx, y: ty } = winkelBeschriftung(o, misst(ctx, text, ctx.font));
   ctx.fillStyle = farbe;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, tx, ty);
+  schreibe(ctx, text, tx, ty, ctx.font);
 }
 
 registriereZeichner('punkt', zeichnePunkt);

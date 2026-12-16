@@ -179,3 +179,41 @@ test('Phasenwinkel zweier Zeiger als „φ“ ohne Gradzahl', async ({ page }) =
   expect(b[0].beschriftung.text).toBe('φ');
   expect(fehler).toEqual([]);
 });
+
+test('Griechisch wie in LaTeX: Schrift geladen, \\phi und \\varphi im Fenster, \\varphi getippt wird φ', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await lege(page, [
+    { id: 's', typ: 'strecke', von: [10, 40], bis: [70, 40], stil: STIL },
+    { id: 's2', typ: 'strecke', von: [10, 120], bis: [70, 120], stil: STIL },
+    { id: 'm1', typ: 'mass', art: 'laenge', an: 's', punkte: [10, 40, 70, 40], versatz: 8, einheit: 'cm', stellen: 1, name: 'φ_1', anzeige: 'beides', stil: STIL },
+    { id: 'w', typ: 'winkel', scheitel: [100, 60], a: [140, 60], b: [120, 30], stellen: 1, name: 'ϕ', anzeige: 'name', stil: STIL },
+    { id: 'p', typ: 'punkt', x: 30, y: 90, name: 'Δ', stil: STIL },
+  ]);
+  await expect.poll(() => page.evaluate(() => document.fonts.check('italic 20px KaTeX_Math', 'φ') && document.fonts.check('20px KaTeX_Main', 'Δ'))).toBe(true);
+  // Breite von φ in der LaTeX-Schrift unterscheidet sich von ϕ (zwei verschiedene Zeichen)
+  const b = await page.evaluate(async () => {
+    const g = await import(new URL('js/ansicht/griechisch.js', document.baseURI).href);
+    const c = document.createElement('canvas').getContext('2d');
+    return [g.misst(c, 'φ', '100px sans-serif'), g.misst(c, 'ϕ', '100px sans-serif')];
+  });
+  expect(b[0]).toBeGreaterThan(0);
+  expect(b[1]).toBeGreaterThan(0);
+  await werkzeug(page, 'masse', { modus: 'laenge', anzeige: 'name' });
+  await tippe(page, 40, 120.3);
+  const fenster = page.locator('.gt-namen');
+  await expect(fenster.locator('[data-befehl="phi"]')).toHaveAttribute('data-zeichen', 'ϕ');
+  await expect(fenster.locator('[data-befehl="varphi"]')).toHaveAttribute('data-zeichen', 'φ');
+  await expect(fenster.locator('[data-befehl="varphi"] .gt-namen-gr-name')).toHaveText('varphi');
+  const feld = fenster.locator('.gt-namen-feld');
+  await feld.fill('');
+  await feld.pressSequentially('\\varphi_u');
+  await expect(feld).toHaveValue('φ_u');
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: 'tests/browser/ausgabe/griechisch-fenster-' + test.info().project.name + '.png' });
+  await feld.press('Enter');
+  const m = massObjekte(await objekte(page)).find((o) => o.id !== 'm1');
+  expect(m.name).toBe('φ_u');
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: 'tests/browser/ausgabe/griechisch-tafel-' + test.info().project.name + '.png' });
+  expect(fehler).toEqual([]);
+});

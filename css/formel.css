@@ -149,10 +149,20 @@
 .gt-formel-ja { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift) !important; font-weight: 600; }
 
 /* Namensfenster (Bemaßung, Winkel): einzeiliges Feld, Vorschau in Serifenschrift */
-.gt-namen-feld { font: 18px/1.3 "Times New Roman", "STIX Two Math", serif; resize: none; }
+/* KaTeX_Main für Buchstaben und Ziffern, die griechischen Kleinbuchstaben kommen aus KaTeX_Math (wie in LaTeX:
+   φ mit Schleife, ϕ mit Strich) */
+.gt-namen-feld { font: 20px/1.3 KaTeX_Main, KaTeX_Math, "Times New Roman", serif !important; resize: none; }
 .gt-namen-griechisch { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.gt-namen-gr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 2px 0; }
+.gt-namen-gr-zeichen { font-size: 1.25em; line-height: 1.1; }
+.gt-namen-gr-name { white-space: nowrap; letter-spacing: -0.02em; font: 0.5em/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: var(--schrift-leise); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 599px) { .gt-namen-griechisch { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 .gt-namen-vorschau { font-family: "Times New Roman", "STIX Two Math", serif; min-height: 2em; }
 .gt-namen-vorschau sub, .gt-namen-vorschau sup { font-size: 0.7em; }
 
 @keyframes gt-formel-auf { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .gt-formel { animation: none; } }
+
+/* griechische Buchstaben wie in LaTeX (js/ansicht/griechisch.js): klein kursiv, groß aufrecht */
+.gt-gr-klein { font-family: KaTeX_Math, "Times New Roman", serif !important; font-style: italic; }
+.gt-gr-gross { font-family: KaTeX_Main, "Times New Roman", serif !important; font-style: normal; }
