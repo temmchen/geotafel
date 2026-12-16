@@ -4,9 +4,11 @@
 //                            ausser: Set von ids, arten: Set erlaubter Arten, raster: false (Raster-Fang aus),
 //                            linien: zusätzliche Linien, punkte: zusätzliche Punkte [[x, y, art]] }
 //   k.fangBei(x, y, opt) → dasselbe für einen Weltpunkt (opt.finger: größerer Radius)
+//   k.fangVersatz(bewegt, dx, dy, opt) → { dx, dy, art } gefangener Versatz beim Verschieben ganzer Objekte
+//                     (Einstellung „Einrasten beim Verschieben“; opt: { finger, aus: true (z. B. Alt gedrückt), ausser })
 //   k.fangAus()     → Markierung löschen
 //   k.zeigeMass(text, x, y) → Maß groß und gut lesbar neben dem Weltpunkt (x|y); k.massAus() löscht es
-import { fange } from '../kern/fang.js';
+import { fange, fangeVersatz } from '../kern/fang.js';
 
 /// Rasterschritt (mm) je Papierart; 0 = kein Raster-Fang
 export function rasterSchritt(seite) {
@@ -41,6 +43,24 @@ export function einrichten(k) {
   };
 
   k.fang = (e, opt = {}) => k.fangBei(e.x, e.y, { ...opt, finger: e.art === 'finger' });
+
+  k.fangVersatz = (bewegt, dx, dy, opt = {}) => {
+    const e = k.einstellungen;
+    if (e.objektFang === false || opt.aus) {
+      if (marke) { marke = null; k.plane('aktiv'); }
+      return { dx, dy, art: 'frei', x: 0, y: 0, objekte: [] };
+    }
+    const seite = k.seite();
+    const ausser = new Set(opt.ausser || []);
+    const r = fangeVersatz(bewegt, seite.objekte, dx, dy, {
+      radius: (opt.finger ? 1.5 : 1) * e.fangRadius / k.kamera.massstab,
+      raster: e.rasterFang ? rasterSchritt(seite) : 0,
+      ausser,
+    });
+    const neu = r.art === 'frei' ? null : { x: r.x, y: r.y, art: r.art };
+    if (neu || marke) { marke = neu; k.plane('aktiv'); }
+    return r;
+  };
 
   k.fangAus = () => {
     if (marke) { marke = null; k.plane('aktiv'); }

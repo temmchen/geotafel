@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.1.6 · Stick-Fassung · 16.12.2026 -->
+<!-- Geotafel 1.2.0 · Stick-Fassung · 16.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -1323,6 +1323,52 @@ button.tafeln-oeffnen { cursor: pointer; }
 /* griechische Buchstaben wie in LaTeX (js/ansicht/griechisch.js): klein kursiv, groß aufrecht */
 .gt-gr-klein { font-family: KaTeX_Math, "Times New Roman", serif !important; font-style: italic; }
 .gt-gr-gross { font-family: KaTeX_Main, "Times New Roman", serif !important; font-style: normal; }
+
+/* Griechische Buchstaben neben jedem Textfeld (js/oberflaeche/griechisch-tasten.js) */
+.gt-griechisch { position: fixed; z-index: 1900; }
+.gt-griechisch[hidden] { display: none !important; }
+.gt-griechisch-knopf {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 2px 8px;
+  border: 1px solid var(--rand-feld);
+  border-radius: 9px;
+  background: var(--flaeche);
+  color: var(--schrift);
+  box-shadow: var(--schatten);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gt-griechisch-knopf[aria-expanded="true"] { border-color: var(--akzent); box-shadow: inset 0 0 0 1px var(--akzent), var(--schatten); }
+.gt-griechisch-tafel {
+  display: grid;
+  grid-template-columns: repeat(10, 40px);
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--rand);
+  border-radius: 10px;
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  max-width: calc(100vw - 8px);
+  box-sizing: border-box;
+}
+.gt-griechisch-taste {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--flaeche-2, transparent);
+  color: var(--schrift);
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gt-griechisch-taste:hover { box-shadow: inset 0 0 0 1px var(--rand-feld); }
+.gt-griechisch-taste:active { background: var(--akzent); color: var(--akzent-schrift); }
+@media (max-width: 479px) { .gt-griechisch-tafel { grid-template-columns: repeat(8, minmax(0, 40px)); } }
   </style>
   <style>/* css/text.css */
 /* text.css – Eingabefeld für Text, Beschriftungen und Hinweise direkt auf der Tafel (werkzeuge/text.js). */
@@ -2592,7 +2638,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.1.6';
+const VERSION = '1.2.0';
 };
 
 // ── js/modell/objekte.js ──
@@ -3053,6 +3099,7 @@ const STANDARD_EINSTELLUNGEN = {
   formerkennung: false,     // Stift: am Ende kurz halten → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   rasterFang: true,
   winkelFang: true,
+  objektFang: true,         // Einrasten beim Verschieben und Kopieren (Punkt auf Punkt, Kopf an Fuß, Raster)
   fangRadius: 14,           // Bildschirmpixel
   mmFang: true,             // an Instrumentkanten auf Millimeter einrasten
   drehRasten: true,         // Instrumente rasten beim Drehen auf 15°-Schritte ein
@@ -3534,7 +3581,7 @@ function linienGrenzen(l) {
 // ── js/kern/fang.js ──
 __def["js/kern/fang.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "fange": () => fange });
+__exportiere(__ns, { "fange": () => fange, "fangeVersatz": () => fangeVersatz });
 // fang.js – Fangen (Magnet) an Punkten, Schnittpunkten, Linien, Raster und Winkeln (rein, ohne DOM).
 //   fange(x, y, quellen, opt) → { x, y, art, objekte: [ids], linie? }
 //   art: 'punkt' | 'ende' | 'schnitt' | 'mitte' | 'zentrum' | 'linie' | 'raster' | 'winkel' | 'frei'
@@ -3667,6 +3714,91 @@ function winkelStrahl(x, y, opt) {
   const r = Math.round(w / opt.winkelSchritt) * opt.winkelSchritt * Math.PI / 180;
   return { art: 'halbgerade', a: [vx, vy], b: [vx + Math.cos(r), vy - Math.sin(r)] };
 }
+
+// MARK: Fang beim Verschieben ganzer Objekte
+
+const MAX_BEWEGT = 400;         // höchstens so viele Fangpunkte der bewegten Objekte werden geprüft
+const RASTER_ANTEIL = 0.35;     // Raster-Fang beim Verschieben: höchstens dieser Anteil der Rasterweite
+
+/// Fang beim Verschieben (und beim Verschieben einer Kopie): Die Objekte `bewegt` sollen um (dx|dy) mm versetzt
+/// werden; gesucht ist der nächstliegende Versatz, bei dem einer ihrer Fangpunkte genau auf einem Fangpunkt der
+/// Objekte `uebrige` liegt (Kopf an Fuß bei Vektoren, Ecke an Ecke, Punkt auf Punkt).
+///   opt = { radius (mm), raster (mm oder 0), ausser (Set von ids, die nicht als Ziel zählen), linien: true }
+///   → { dx, dy, art: 'ende' | 'punkt' | 'mitte' | 'zentrum' | 'linie' | 'raster' | 'frei', x, y, objekte }
+/// Rangfolge wie bei fange(): 1. Punkt/Endpunkt auf Punkt/Endpunkt; 2. Paare mit Mitte oder Zentrum; 3. Punkt oder
+/// Endpunkt auf eine Linie; 4. Raster (ein Punkt oder Endpunkt auf einen Rasterpunkt, kleinste Korrektur); 5. frei.
+/// (x|y) ist die Stelle der Markierung. Objekte ohne Fangpunkte (Freihand, Text) bleiben frei.
+function fangeVersatz(bewegt, uebrige, dx, dy, opt = {}) {
+  const frei = { dx, dy, art: 'frei', x: 0, y: 0, objekte: [] };
+  const R = opt.radius || 0;
+  if (!(R > 0) || !bewegt || !bewegt.length) return frei;
+  const ausser = opt.ausser || null;
+
+  // Fangpunkte der bewegten Objekte am neuen Ort und ihre Grenzen
+  const eigene = [];
+  let g = null;
+  for (const o of bewegt) {
+    if (o.versteckt) continue;
+    for (const p of fangPunkte(o)) {
+      if (eigene.length >= MAX_BEWEGT) break;
+      const x = p[0] + dx, y = p[1] + dy;
+      eigene.push([x, y, p[2] || 'punkt']);
+      if (!g) g = [x, y, x, y];
+      else { if (x < g[0]) g[0] = x; if (y < g[1]) g[1] = y; if (x > g[2]) g[2] = x; if (y > g[3]) g[3] = y; }
+    }
+  }
+  if (!eigene.length) return frei;
+
+  const rang = (a) => RANG[a] || 1;
+  let best1 = null, best2 = null, bestL = null;   // { ex, ey, d, x, y, art, id }
+  const starke = eigene.filter((p) => rang(p[2]) === 1);
+  for (const o of uebrige || []) {
+    if (o.versteckt || (ausser && ausser.has(o.id))) continue;
+    if (!unbegrenzt(o)) {
+      const d = typDef(o);
+      const b = d.fangGrenzen ? d.fangGrenzen(o) : grenzen(o);
+      if (g[2] < b[0] - R || g[3] < b[1] - R || g[0] > b[2] + R || g[1] > b[3] + R) continue;
+    }
+    for (const q of fangPunkte(o)) {
+      const rq = rang(q[2] || 'punkt');
+      for (const p of eigene) {
+        const ex = q[0] - p[0], ey = q[1] - p[1];
+        if (Math.abs(ex) > R || Math.abs(ey) > R) continue;
+        const d = Math.hypot(ex, ey);
+        if (d > R) continue;
+        const r = Math.max(rq, rang(p[2]));
+        const b = r === 1 ? best1 : best2;
+        if (b && d >= b.d - 1e-9) continue;
+        const k = { ex, ey, d, x: q[0], y: q[1], art: r === 1 ? (q[2] || 'punkt') : (rq === 2 ? q[2] : p[2]), id: o.id };
+        if (r === 1) best1 = k; else best2 = k;
+      }
+    }
+    if (opt.linien !== false && !best1) {
+      for (const l of fangLinien(o)) {
+        for (const p of starke) {
+          const n = naechsterPunkt(l, p[0], p[1]);
+          if (n.abstand > R || (bestL && n.abstand >= bestL.d - 1e-9)) continue;
+          bestL = { ex: n.x - p[0], ey: n.y - p[1], d: n.abstand, x: n.x, y: n.y, art: 'linie', id: o.id };
+        }
+      }
+    }
+  }
+  const b = best1 || best2 || bestL;
+  if (b) return { dx: dx + b.ex, dy: dy + b.ey, art: b.art, x: b.x, y: b.y, objekte: idsVon(b.id) };
+
+  // Raster: der Punkt oder Endpunkt mit der kleinsten Korrektur
+  if (opt.raster > 0) {
+    const s = opt.raster, rr = Math.min(R, s * RASTER_ANTEIL);
+    let br = null;
+    for (const p of starke.length ? starke : eigene) {
+      const gx = Math.round(p[0] / s) * s, gy = Math.round(p[1] / s) * s;
+      const d = Math.hypot(gx - p[0], gy - p[1]);
+      if (d <= rr && (!br || d < br.d - 1e-9)) br = { ex: gx - p[0], ey: gy - p[1], d, x: gx, y: gy };
+    }
+    if (br) return { dx: dx + br.ex, dy: dy + br.ey, art: 'raster', x: br.x, y: br.y, objekte: [] };
+  }
+  return frei;
+}
 };
 
 // ── js/eingabe/fangen.js ──
@@ -3679,9 +3811,11 @@ __exportiere(__ns, { "rasterSchritt": () => rasterSchritt, "einrichten": () => e
 //                            ausser: Set von ids, arten: Set erlaubter Arten, raster: false (Raster-Fang aus),
 //                            linien: zusätzliche Linien, punkte: zusätzliche Punkte [[x, y, art]] }
 //   k.fangBei(x, y, opt) → dasselbe für einen Weltpunkt (opt.finger: größerer Radius)
+//   k.fangVersatz(bewegt, dx, dy, opt) → { dx, dy, art } gefangener Versatz beim Verschieben ganzer Objekte
+//                     (Einstellung „Einrasten beim Verschieben“; opt: { finger, aus: true (z. B. Alt gedrückt), ausser })
 //   k.fangAus()     → Markierung löschen
 //   k.zeigeMass(text, x, y) → Maß groß und gut lesbar neben dem Weltpunkt (x|y); k.massAus() löscht es
-const { fange } = __hole('js/kern/fang.js');
+const { fange, fangeVersatz } = __hole('js/kern/fang.js');
 
 /// Rasterschritt (mm) je Papierart; 0 = kein Raster-Fang
 function rasterSchritt(seite) {
@@ -3716,6 +3850,24 @@ function einrichten(k) {
   };
 
   k.fang = (e, opt = {}) => k.fangBei(e.x, e.y, { ...opt, finger: e.art === 'finger' });
+
+  k.fangVersatz = (bewegt, dx, dy, opt = {}) => {
+    const e = k.einstellungen;
+    if (e.objektFang === false || opt.aus) {
+      if (marke) { marke = null; k.plane('aktiv'); }
+      return { dx, dy, art: 'frei', x: 0, y: 0, objekte: [] };
+    }
+    const seite = k.seite();
+    const ausser = new Set(opt.ausser || []);
+    const r = fangeVersatz(bewegt, seite.objekte, dx, dy, {
+      radius: (opt.finger ? 1.5 : 1) * e.fangRadius / k.kamera.massstab,
+      raster: e.rasterFang ? rasterSchritt(seite) : 0,
+      ausser,
+    });
+    const neu = r.art === 'frei' ? null : { x: r.x, y: r.y, art: r.art };
+    if (neu || marke) { marke = neu; k.plane('aktiv'); }
+    return r;
+  };
 
   k.fangAus = () => {
     if (marke) { marke = null; k.plane('aktiv'); }
@@ -8147,7 +8299,7 @@ function zeigeMenue(sx, sy, punkte) {
     e.preventDefault();
     e.stopPropagation();
   };
-  const daneben = (e) => { if (offen && !el.contains(e.target)) schliesseMenue(false); };
+  const daneben = (e) => { if (offen && !el.contains(e.target) && !(e.target.closest && e.target.closest('.gt-griechisch'))) schliesseMenue(false); };
   const weg = () => schliesseMenue(false);
 
   window.addEventListener('keydown', taste, true);
@@ -8196,7 +8348,7 @@ __exportiere(__ns, { "gewaehlte": () => gewaehlte, "auswahlGriffe": () => auswah
 // verschieben“ – die Auswahl folgt danach dem Zeiger (Maus) bzw. dem nächsten Zug (Finger); Klick oder Loslassen
 // legt sie ab, Esc bricht ab (freier Zug, siehe beginneFrei).
 // Einfache Ansicht: nur Tipp-Auswahl, Verschieben und Löschen.
-const { registriereWerkzeug } = __hole('js/werkzeuge/register.js');
+const { registriereWerkzeug, aktion } = __hole('js/werkzeuge/register.js');
 const { grenzen, gesamtGrenzen, klon, neueId, typDef } = __hole('js/modell/objekte.js');
 __hole('js/modell/typen-gruppe.js');
 __hole('js/ansicht/zeichner-gruppe.js');
@@ -8549,6 +8701,17 @@ function beginneFrei(k, art, ort = null, kopie = false) {
   return true;
 }
 
+/// Verschieben mit Einrasten: setzt z.x, z.y so, dass Endpunkte, Ecken und Punkte der bewegten Objekte an anderen
+/// Objekten oder am Raster einrasten (Einstellung „Einrasten beim Verschieben“; Alt gedrückt: frei)
+function schiebeNach(z, e, k) {
+  const liste = z.quelle || beweglich(k);
+  const f = k.fangVersatz(liste, e.x - z.x0, e.y - z.y0, {
+    finger: e.art === 'finger', aus: !!e.alt, ausser: z.quelle ? null : liste.map((o) => o.id),
+  });
+  z.x = z.x0 + f.dx;
+  z.y = z.y0 + f.dy;
+}
+
 /// führt den freien Zug an den Zeigerort e
 function freiNach(z, e, k) {
   if (z.art === 'drehen') {
@@ -8568,8 +8731,7 @@ function freiNach(z, e, k) {
     z.syLetzt = e.sy;
   } else {
     if (!z.bezug) { z.bezug = true; z.x0 = e.x; z.y0 = e.y; }
-    z.x = e.x;
-    z.y = e.y;
+    schiebeNach(z, e, k);
   }
   k.plane();
 }
@@ -8579,6 +8741,7 @@ function freiFertig(k) {
   const z = ziehen;
   ziehen = null;
   zeigerForm(k);
+  k.fangAus();
   if (z.bezug) {
     const dx = z.x - z.x0, dy = z.y - z.y0;
     if (z.quelle) {
@@ -8784,6 +8947,7 @@ function plakette(ctx, u, k, text, sx, sy) {
 
 function beendeZiehen(k) {
   ziehen = null;
+  if (k.fangAus) k.fangAus();
   zeigerForm(k);
   k.plane();
 }
@@ -8878,6 +9042,7 @@ const auswahl = registriereWerkzeug({
       ziehen.spur.push(e.sx, e.sy);
       ziehen.welt.push(e.x, e.y);
     }
+    if (ziehen.art === 'schieben') schiebeNach(ziehen, e, k);
     k.plane();
   },
 
@@ -8887,7 +9052,9 @@ const auswahl = registriereWerkzeug({
     ziehen = null;
     if (z.art === 'offen') tippAuf({ ...e, x: z.x0, y: z.y0, umschalt: z.umschalt }, k);
     else if (z.art === 'schieben') {
-      const op = verschiebeOps(k.seite().id, beweglich(k), e.x - z.x0, e.y - z.y0);
+      schiebeNach(z, e, k);
+      k.fangAus();
+      const op = verschiebeOps(k.seite().id, beweglich(k), z.x - z.x0, z.y - z.y0);
       if (op) k.fuehreAus(op);
     } else if (z.art === 'drehen' || z.art === 'skalieren') {
       const m = abbildungVon(z, e);
@@ -9056,6 +9223,10 @@ function zeigeKontextmenue(e, k) {
     punkte = [];
     if (!einfach(k)) {
       if (hatAblage()) punkte.push({ text: t('auswahl.einfuegen-hier'), symbol: 'einfuegen', fn: () => fuegeEin(k, [e.x, e.y]) });
+      const bild = aktion('bildEinfuegen');
+      if (bild) punkte.push({ text: t('auswahl.bild-hier'), symbol: 'bildEinfuegen', fn: () => bild.ausfuehren(k, { ort: [e.x, e.y] }) });
+      const abl = aktion('bildAblage');
+      if (abl) punkte.push({ text: t('werkzeug.bildAblage'), symbol: 'bildAblage', fn: () => abl.ausfuehren(k, { ort: [e.x, e.y] }) });
       punkte.push({ text: t('auswahl.alles'), symbol: 'alles-waehlen', aus: !waehlbare(k).length, fn: () => waehleAlles(k) });
       const n = ausgeblendete(k).length;
       if (n) punkte.push({ text: t('auswahl.einblenden-n', n), symbol: 'einblenden', fn: () => zeigeAusgeblendete(k) });
@@ -13707,6 +13878,217 @@ registriereWerkzeug({
 });
 };
 
+// ── js/oberflaeche/griechisch-tasten.js ──
+__def["js/oberflaeche/griechisch-tasten.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "istTextfeld": () => istTextfeld, "ersetzeGetippt": () => ersetzeGetippt, "setzeEin": () => setzeEin, "einrichten": () => einrichten, "GRIECHISCH_TASTEN": () => GRIECHISCH_TASTEN });
+// griechisch-tasten.js – griechische Buchstaben in JEDEM Textfeld der Geotafel.
+// Hat ein Textfeld den Fokus (Text und Beschriftung auf der Tafel, Namen, Einheiten, Titel, Terme …), erscheint
+// daneben der Knopf „αβγ“. Er öffnet die Tafel mit allen Buchstaben (klein, Varianten wie in LaTeX, groß); ein Tipp
+// setzt den Buchstaben an der Schreibmarke ein, das Feld behält den Fokus. Getippte LaTeX-Namen (\alpha, \varphi,
+// \Omega …) werden beim Weiterschreiben zum Zeichen.
+// Nicht bei reinen Zahlenfeldern (inputmode decimal/numeric/none), nicht im Formel-Fenster (dort bleibt LaTeX
+// stehen, eigene Palette) und nicht im Namensfenster (eigene Knöpfe). Ein Feld meldet sich mit
+// data-griechisch="aus" ab.
+const { LATEX_GRIECHISCH, artVon } = __hole('js/ansicht/griechisch.js');
+const { ergaenze, beiSprachwechsel } = __hole('js/i18n.js');
+
+/// Reihenfolge der Tafel: Kleinbuchstaben mit ihren Varianten, dann Großbuchstaben
+const GRIECHISCH_TASTEN = [
+  'alpha', 'beta', 'gamma', 'delta', 'varepsilon', 'epsilon', 'zeta', 'eta', 'theta', 'vartheta', 'iota', 'kappa',
+  'lambda', 'mu', 'nu', 'xi', 'pi', 'varpi', 'rho', 'varrho', 'sigma', 'varsigma', 'tau', 'upsilon', 'varphi', 'phi',
+  'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega',
+].map((befehl) => ({ befehl, zeichen: LATEX_GRIECHISCH[befehl] }));
+
+ergaenze({
+  de: { 'griechisch.knopf': 'Griechische Buchstaben', 'griechisch.tafel': 'Griechische Buchstaben einfügen' },
+  fr: { 'griechisch.knopf': 'Lettres grecques', 'griechisch.tafel': 'Insérer des lettres grecques' },
+  en: { 'griechisch.knopf': 'Greek letters', 'griechisch.tafel': 'Insert Greek letters' },
+});
+
+const ABSTAND = 6;
+let k = null;
+let knopfEl = null;
+let tafelEl = null;
+let feld = null;          // Textfeld, zu dem Knopf und Tafel gerade gehören
+let takt = 0;
+let ersetzt = false;      // true, während das eigene Ereignis „input“ läuft
+
+/// gilt die Tastenleiste für dieses Element?
+function istTextfeld(el) {
+  if (!el || !el.tagName || el.disabled || el.readOnly) return false;
+  if (el.tagName === 'INPUT') { if (!/^(text|search|)$/.test(el.getAttribute('type') || '')) return false; }
+  else if (el.tagName !== 'TEXTAREA') return false;
+  if (/^(decimal|numeric|none|tel|email|url)$/.test(el.inputMode || el.getAttribute('inputmode') || '')) return false;
+  if (el.dataset && el.dataset.griechisch === 'aus') return false;
+  if (el.closest && el.closest('.gt-formel')) return false;
+  return true;
+}
+
+/// ersetzt fertig getippte LaTeX-Namen (\alpha gefolgt von einem anderen Zeichen); am Textende bleibt ein Name
+/// stehen, solange er noch der Anfang eines längeren sein kann (\epsilon ↔ \eps…, \phi ↔ \phi am Ende).
+function ersetzeGetippt(text, marke = text.length) {
+  let p = marke;
+  const neu = text.replace(/\\([A-Za-z]+)(?=[^A-Za-z]|$)/g, (m, n, pos) => {
+    const z = LATEX_GRIECHISCH[n];
+    if (!z || pos + m.length === text.length) return m;
+    if (pos + m.length <= marke) p -= m.length - z.length;
+    return z;
+  });
+  return { text: neu, marke: Math.max(0, Math.min(p, neu.length)) };
+}
+
+/// setzt z an der Schreibmarke ein (ersetzt die Auswahl) und meldet die Änderung wie eine Eingabe
+function setzeEin(el, z) {
+  const von = el.selectionStart ?? el.value.length, bis = el.selectionEnd ?? el.value.length;
+  const max = el.maxLength > 0 ? el.maxLength : Infinity;
+  if (el.value.length - (bis - von) + z.length > max) return false;
+  if (document.activeElement !== el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  el.setRangeText(z, von, bis, 'end');
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
+function baue() {
+  if (knopfEl) return;
+  knopfEl = document.createElement('button');
+  knopfEl.type = 'button';
+  knopfEl.className = 'gt-griechisch gt-griechisch-knopf';
+  knopfEl.innerHTML = '<span class="gt-gr-klein">αβγ</span>';
+  knopfEl.setAttribute('aria-haspopup', 'true');
+  knopfEl.setAttribute('aria-expanded', 'false');
+  knopfEl.hidden = true;
+  knopfEl.addEventListener('click', () => { if (tafelEl.hidden) oeffne(); else schliesse(); });
+
+  tafelEl = document.createElement('div');
+  tafelEl.className = 'gt-griechisch gt-griechisch-tafel';
+  tafelEl.setAttribute('role', 'group');
+  tafelEl.hidden = true;
+  for (const { befehl, zeichen } of GRIECHISCH_TASTEN) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'gt-griechisch-taste';
+    b.tabIndex = -1;
+    const art = artVon(zeichen) === 'gross' ? 'gt-gr-gross' : 'gt-gr-klein';
+    b.innerHTML = `<span class="${art}">${zeichen}</span>`;
+    b.title = `${zeichen} (\\${befehl})`;
+    b.setAttribute('aria-label', b.title);
+    b.dataset.zeichen = zeichen;
+    b.addEventListener('click', () => { if (feld) { setzeEin(feld, zeichen); lege(); } });
+    tafelEl.appendChild(b);
+  }
+  for (const el of [knopfEl, tafelEl]) {
+    // der Fokus bleibt im Textfeld; nichts dringt zur Tafel oder zu „daneben getippt“-Prüfungen der Fenster durch
+    for (const art of ['pointerdown', 'mousedown', 'touchstart']) {
+      el.addEventListener(art, (e) => { if (art !== 'touchstart') e.preventDefault(); e.stopPropagation(); }, { passive: art === 'touchstart' });
+    }
+    for (const art of ['pointermove', 'pointerup', 'wheel', 'dblclick', 'contextmenu']) {
+      el.addEventListener(art, (e) => { e.stopPropagation(); if (art === 'contextmenu') e.preventDefault(); }, { passive: art !== 'contextmenu' });
+    }
+    document.body.appendChild(el);
+  }
+  texte();
+  beiSprachwechsel(texte);
+}
+
+function texte() {
+  if (!knopfEl || !k) return;
+  knopfEl.title = k.t('griechisch.knopf');
+  knopfEl.setAttribute('aria-label', k.t('griechisch.knopf'));
+  tafelEl.setAttribute('aria-label', k.t('griechisch.tafel'));
+}
+
+function oeffne() {
+  tafelEl.hidden = false;
+  knopfEl.setAttribute('aria-expanded', 'true');
+  lege();
+}
+
+function schliesse() {
+  if (!tafelEl) return;
+  tafelEl.hidden = true;
+  knopfEl.setAttribute('aria-expanded', 'false');
+}
+
+/// Knopf rechts neben das Feld (sonst darüber, sonst darunter), die Tafel darunter oder darüber – alles im Sichtfenster
+function lege() {
+  if (!feld || !knopfEl || knopfEl.hidden) return;
+  if (!feld.isConnected) { zeige(null); return; }
+  const vv = window.visualViewport;
+  const vx = vv ? vv.offsetLeft : 0, vy = vv ? vv.offsetTop : 0;
+  const vb = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
+  const r = feld.getBoundingClientRect();
+  const b = knopfEl.offsetWidth, h = knopfEl.offsetHeight;
+  let x = r.right + ABSTAND, y = r.top + (r.height - h) / 2;
+  if (r.height > 2 * h) y = r.top;
+  if (x + b > vx + vb - 4) {
+    x = Math.min(r.right - b, vx + vb - b - 4);
+    y = r.top - h - ABSTAND;
+    if (y < vy + 4) y = r.bottom + ABSTAND;
+  }
+  x = Math.max(vx + 4, x);
+  y = Math.max(vy + 4, Math.min(y, vy + vh - h - 4));
+  knopfEl.style.left = x + 'px';
+  knopfEl.style.top = y + 'px';
+  if (tafelEl.hidden) return;
+  const tb = tafelEl.offsetWidth, th = tafelEl.offsetHeight;
+  let tx = Math.min(Math.max(vx + 4, r.left), vx + vb - tb - 4);
+  const unten = Math.max(r.bottom, y + h) + ABSTAND;
+  let ty = unten;
+  if (ty + th > vy + vh - 4) ty = Math.min(r.top, y) - th - ABSTAND;
+  if (ty < vy + 4) { ty = Math.max(vy + 4, vy + vh - th - 4); tx = Math.min(Math.max(vx + 4, x + b + ABSTAND), vx + vb - tb - 4); }
+  tafelEl.style.left = Math.max(vx + 4, tx) + 'px';
+  tafelEl.style.top = ty + 'px';
+}
+
+function zeige(el) {
+  if (el === feld) return;
+  feld = el;
+  clearInterval(takt);
+  takt = 0;
+  if (!el) {
+    if (knopfEl) { knopfEl.hidden = true; schliesse(); }
+    return;
+  }
+  baue();
+  knopfEl.hidden = false;
+  lege();
+  // Felder wandern (Text auf der Tafel beim Zoomen, Fenster beim Verschieben): Lage in kurzem Takt nachführen
+  takt = setInterval(lege, 250);
+}
+
+function einrichten(kk) {
+  if (k) return;
+  k = kk;
+  document.addEventListener('focusin', (e) => { zeige(istTextfeld(e.target) ? e.target : null); });
+  document.addEventListener('focusout', () => {
+    // erst nach dem Wechsel prüfen: ein Tipp auf die Tafel der Buchstaben nimmt den Fokus nicht weg
+    setTimeout(() => { if (feld && document.activeElement !== feld) zeige(istTextfeld(document.activeElement) ? document.activeElement : null); }, 0);
+  });
+  document.addEventListener('input', (e) => {
+    if (ersetzt) return;
+    const el = e.target;
+    if (el === feld) lege();
+    if (!istTextfeld(el) || e.isComposing || el.value.indexOf('\\') < 0) return;
+    const r = ersetzeGetippt(el.value, el.selectionStart ?? el.value.length);
+    if (r.text === el.value) return;
+    el.value = r.text;
+    try { el.setSelectionRange(r.marke, r.marke); } catch (err) { /* Feldart ohne Auswahl */ }
+    ersetzt = true;
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } finally { ersetzt = false; }
+  });
+  window.addEventListener('keydown', (e) => {
+    // Esc schließt zuerst nur die Tafel der Buchstaben, das Textfeld bleibt offen
+    if (e.key === 'Escape' && tafelEl && !tafelEl.hidden) { schliesse(); e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener('resize', lege);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', lege);
+    window.visualViewport.addEventListener('scroll', lege);
+  }
+}
+};
+
 // ── js/eingabe/tastatur.js ──
 __def["js/eingabe/tastatur.js"] = function (__ns, __hole) {
 'use strict';
@@ -14499,7 +14881,7 @@ function aufklapper(k, anker, titel, inhalt) {
   pop.appendChild(kopf);
   abschirmen(pop);
 
-  function draussen(e) { if (!pop.contains(e.target) && !anker.contains(e.target)) schliessen(); }
+  function draussen(e) { if (!pop.contains(e.target) && !anker.contains(e.target) && !(e.target.closest && e.target.closest('.gt-griechisch'))) schliessen(); }
   function taste(e) { if (e.key === 'Escape') { e.stopPropagation(); schliessen(); anker.focus(); } }
   function schliessen() {
     if (!offen || offen.pop !== pop) return;
@@ -14901,6 +15283,8 @@ function dauerleiste(k) {
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
       for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren', 'meineApps']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      if (!k.einstellungen.einfach && aktion('bildEinfuegen')) punkt('bildEinfuegen', k.t('werkzeug.bildEinfuegen'), () => aktion('bildEinfuegen').ausfuehren(k));
+      if (!k.einstellungen.einfach && aktion('bildAblage')) punkt('bildAblage', k.t('werkzeug.bildAblage'), () => aktion('bildAblage').ausfuehren(k));
       punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));
@@ -17604,6 +17988,7 @@ function einrichten(k) {
     zeile(s, 'einst.fangRadius', regler('fangRadius', 6, 30, 1, (v) => zahl(v, 0) + ' px'));
     zeile(s, 'einst.rasterFang', schalter('rasterFang'));
     zeile(s, 'einst.winkelFang', schalter('winkelFang'));
+    zeile(s, 'einst.objektFang', schalter('objektFang'), 'einst.objektFang.hinweis');
     zeile(s, 'instrumente.einstellung.mmFang', schalter('mmFang'));
     zeile(s, 'instrumente.einstellung.drehRasten', schalter('drehRasten'));
     zeile(s, 'instrumente.einstellung.groesse', wahl('instrumentGroesse', ['normal', 'gross'], 'instrumente.einstellung.'), null, true);
@@ -23780,6 +24165,101 @@ async function drucken(k, opt = {}) {
 }
 };
 
+// ── js/kern/pdfseiten.js ──
+__def["js/kern/pdfseiten.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "blattMm": () => blattMm, "renderMasse": () => renderMasse, "istPdf": () => istPdf, "grundname": () => grundname, "seitenName": () => seitenName, "blattObjekt": () => blattObjekt, "blattSeite": () => blattSeite, "importOperation": () => importOperation, "fehlerArt": () => fehlerArt, "DPI": () => DPI, "MAX_KANTE_PX": () => MAX_KANTE_PX, "MAX_FLAECHE_PX": () => MAX_FLAECHE_PX, "MM_PRO_PUNKT": () => MM_PRO_PUNKT, "NORMBLAETTER": () => NORMBLAETTER, "NORM_TOLERANZ_MM": () => NORM_TOLERANZ_MM });
+// pdfseiten.js – Rechnung und Aufbau für den PDF-Import (F16), rein und ohne DOM (mit JavaScriptCore testbar).
+// Eine PDF-Seite wird zu einer Tafelseite: das Blatt liegt als gesperrtes Hintergrundbild in Originalgröße
+// (1 PDF-Punkt = 1/72 Zoll; auf der Tafel 1 Welteinheit = 1 mm), links oben bei (0 | 0), Papier „leer“.
+const { neueId, STANDARD_STIL } = __hole('js/modell/objekte.js');
+const { neueSeite } = __hole('js/modell/dokument.js');
+
+const DPI = 200;                // Auflösung des gerenderten Blattes (scharf auch am Beamer)
+const MAX_KANTE_PX = 4096;      // längste Kante des Bildes (Grenze vieler Mobilgeräte)
+const MAX_FLAECHE_PX = 12000000; // Pixel je Blatt (Safari erlaubt 16,7 Millionen)
+const MM_PRO_PUNKT = 25.4 / 72;
+const NORMBLAETTER = [[210, 297], [297, 420], [148, 210]];   // A4, A3, A5 (hoch)
+const NORM_TOLERANZ_MM = 1;
+
+/// Blattgröße in mm: Normformate (A4, A3, A5 hoch oder quer) werden auf ihre genauen Maße gerundet
+/// (595 × 842 pt ergibt sonst 209,8 × 297,0 mm), sonst auf 0,1 mm
+function blattMm(breitePt, hoehePt) {
+  const b = breitePt * MM_PRO_PUNKT, h = hoehePt * MM_PRO_PUNKT;
+  for (const [nb, nh] of NORMBLAETTER) {
+    if (Math.abs(b - nb) <= NORM_TOLERANZ_MM && Math.abs(h - nh) <= NORM_TOLERANZ_MM) return [nb, nh];
+    if (Math.abs(b - nh) <= NORM_TOLERANZ_MM && Math.abs(h - nb) <= NORM_TOLERANZ_MM) return [nh, nb];
+  }
+  return [Math.round(b * 10) / 10, Math.round(h * 10) / 10];
+}
+
+/// Größe des gerenderten Bildes: { skala (Pixel je PDF-Punkt), pxB, pxH, mmB, mmH }; bei sehr großen Blättern
+/// sinkt die Auflösung, damit die Leinwand erlaubt bleibt
+function renderMasse(breitePt, hoehePt, dpi = DPI) {
+  const [mmB, mmH] = blattMm(breitePt, hoehePt);
+  let skala = dpi / 72;
+  const lang = Math.max(breitePt, hoehePt) * skala;
+  const flaeche = breitePt * hoehePt * skala * skala;
+  const f = Math.min(1, MAX_KANTE_PX / lang, Math.sqrt(MAX_FLAECHE_PX / flaeche));
+  skala *= f;
+  return { skala, pxB: Math.max(1, Math.round(breitePt * skala)), pxH: Math.max(1, Math.round(hoehePt * skala)), mmB, mmH };
+}
+
+/// true, wenn die Datei nach Typ oder Endung eine PDF ist
+function istPdf(datei) {
+  if (!datei) return false;
+  if (datei.type === 'application/pdf') return true;
+  return (!datei.type || datei.type === 'application/octet-stream') && /\.pdf$/i.test(datei.name || '');
+}
+
+/// Dateiname ohne Endung (für den Seitennamen)
+function grundname(name) {
+  return String(name || '').replace(/\.pdf$/i, '').trim();
+}
+
+/// Seitenname: „Arbeitsblatt (2/5)“ bei mehreren Seiten, sonst nur der Dateiname; ohne Namen undefiniert
+function seitenName(name, nr, gesamt) {
+  const g = grundname(name);
+  if (!g) return undefined;
+  return gesamt > 1 ? `${g} (${nr}/${gesamt})` : g;
+}
+
+/// Objekt „Blatt“: gesperrtes Bild in Originalgröße, links oben im Ursprung
+function blattObjekt(kennung, mmB, mmH) {
+  return {
+    id: neueId(), typ: 'bild', x: 0, y: 0, b: mmB, h: mmH, quelle: kennung, gesperrt: true,
+    stil: { ...STANDARD_STIL, staerke: 0.01 },
+  };
+}
+
+/// Tafelseite zu einem gerenderten Blatt { kennung, mmB, mmH }
+function blattSeite({ kennung, mmB, mmH }, name) {
+  const felder = { papier: 'leer', tafel: 'weiss', objekte: [blattObjekt(kennung, mmB, mmH)] };
+  if (name) felder.name = name;
+  return neueSeite(felder);
+}
+
+/// EINE Operation (Gruppe), die alle Blätter als neue Seiten ab Platz `index` einfügt: ein Rückgängig-Schritt
+function importOperation(blaetter, index, name) {
+  const seiten = blaetter.map((b, i) => blattSeite(b, seitenName(name, i + 1, blaetter.length)));
+  return {
+    seiten,
+    op: { art: 'gruppe', ops: seiten.map((s, i) => ({ art: 'seite_neu', seiteObj: s, index: index + i })) },
+  };
+}
+
+/// Fehlerart einer Ausnahme von pdf.js (nur über Name und Text, ohne die Bibliothek zu laden):
+/// 'passwort' | 'kaputt' | 'abbruch' | 'sonst'
+function fehlerArt(e) {
+  const name = (e && e.name) || '';
+  const text = (e && e.message) || '';
+  if (name === 'AbortError' || name === 'AbortException' || name === 'RenderingCancelledException') return 'abbruch';
+  if (name === 'PasswordException' || /password/i.test(text)) return 'passwort';
+  if (name === 'InvalidPDFException' || name === 'FormatError' || name === 'MissingPDFException' || /invalid pdf|no pdf header|xref|unexpected server response/i.test(text)) return 'kaputt';
+  return 'sonst';
+}
+};
+
 // ── js/modell/typen-bild.js ──
 __def["js/modell/typen-bild.js"] = function (__ns, __hole) {
 'use strict';
@@ -23968,9 +24448,9 @@ registriereZeichner('bild', zeichneBild);
 // ── js/werkzeuge/bild.js ──
 __def["js/werkzeuge/bild.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "jpegAusrichtung": () => jpegAusrichtung, "bereiteVor": () => bereiteVor, "fuegeBildEin": () => fuegeBildEin, "fuegeDateienEin": () => fuegeDateienEin, "waehleDatei": () => waehleDatei, "dreheBild": () => dreheBild, "inDenHintergrund": () => inDenHintergrund, "beginneZuschnitt": () => beginneZuschnitt, "beendeZuschnitt": () => beendeZuschnitt, "einrichten": () => einrichten, "MAX_PX": () => MAX_PX });
+__exportiere(__ns, { "jpegAusrichtung": () => jpegAusrichtung, "bereiteVor": () => bereiteVor, "fuegeBildEin": () => fuegeBildEin, "fuegeDateienEin": () => fuegeDateienEin, "fuegeAusAblageEin": () => fuegeAusAblageEin, "waehleDatei": () => waehleDatei, "dreheBild": () => dreheBild, "inDenHintergrund": () => inDenHintergrund, "beginneZuschnitt": () => beginneZuschnitt, "beendeZuschnitt": () => beendeZuschnitt, "einrichten": () => einrichten, "MAX_PX": () => MAX_PX });
 // bild.js – Bilder einfügen und bearbeiten.
-// Einfügen: Aktion 'bildEinfuegen' (Dateiauswahl), Zwischenablage (Strg/⌘ + V bzw. Einfügen-Ereignis, wenn ein Bild
+// Einfügen: Aktion 'bildEinfuegen' (Dateiauswahl; Knopf in der Leiste, Menü, Kontextmenü „Bild hier einfügen …“), Zwischenablage (Strg/⌘ + V bzw. Einfügen-Ereignis, wenn ein Bild
 // darin ist) und Ziehen einer Bilddatei auf die Tafel. Große Bilder werden auf höchstens 2 560 px Kantenlänge
 // verkleinert (JPEG 0,9, bei Transparenz PNG); die Daten legt js/speicher/bilder.js ab, im Dokument steht nur die
 // Kennung.
@@ -23978,7 +24458,8 @@ __exportiere(__ns, { "jpegAusrichtung": () => jpegAusrichtung, "bereiteVor": () 
 // an Ecken und Kanten; Ziehen im Bild verschiebt den Ausschnitt; Enter/Fertig übernimmt, Esc bricht ab),
 // 90° nach links / rechts drehen und „in den Hintergrund sperren“ (nach hinten und gesperrt). Freies Drehen und
 // Skalieren macht die Auswahl über `transformiert` (modell/typen-bild.js). Doppeltipp auf ein Bild = Zuschneiden.
-const { registriereAktion } = __hole('js/werkzeuge/register.js');
+const { registriereAktion, aktion } = __hole('js/werkzeuge/register.js');
+const { istPdf } = __hole('js/kern/pdfseiten.js');
 const { registriereSymbol, symbol } = __hole('js/oberflaeche/symbole.js');
 const { meldung } = __hole('js/oberflaeche/meldung.js');
 const { neueId, STANDARD_STIL, treffer } = __hole('js/modell/objekte.js');
@@ -24000,6 +24481,7 @@ let k = null;
 let feldEl = null;
 let leisteEl = null;
 let zuschnitt = null;        // { id, o (Stand beim Start), z: [x0, y0, x1, y1] }
+let wahlOrt = null;          // Ort für das nächste Bild aus der Dateiauswahl ([x, y] in mm) oder null
 let wartetAufEinfuegen = 0;  // Zeitgeber: Strg/⌘ + V ohne Einfügen-Ereignis (Safari) → interne Ablage
 
 registriereSymbol('bildEinfuegen',
@@ -24014,11 +24496,25 @@ registriereSymbol('bildHintergrund',
 registriereSymbol('bildFertig', '<path d="M5 12.5l4.5 4.5L19 7.5"/>');
 registriereSymbol('bildGanz', '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 12h8M12 8v8"/>');
 
+registriereSymbol('bildAblage',
+  '<rect x="5.5" y="4.5" width="13" height="16" rx="2"/><path d="M9 4.5V3.5h6v1M9 4.5h6v2H9z"/>' +
+  '<path d="M7.5 17l3-3 2 2 1.5-1.5 2.5 2.5"/>');
+
+registriereAktion({
+  id: 'bildAblage',
+  leiste: false,    // nur im Menü und im Kontextmenü
+  gruppe: 'einfuegen',
+  einfach: false,
+  ausfuehren: (kk, opt) => { k = k || kk; fuegeAusAblageEin(k, opt && opt.ort); },
+});
+
 registriereAktion({
   id: 'bildEinfuegen',
   gruppe: 'einfuegen',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
-  ausfuehren: (kk) => { k = k || kk; waehleDatei(); },
+  fest: true,       // immer als eigener Knopf in der Leiste, nie im Aufklapper der Gruppe
+  /// opt.ort = [x, y] in mm: Mitte des Bildes (Kontextmenü „Bild hier einfügen“); sonst Mitte der Ansicht
+  ausfuehren: (kk, opt) => { k = k || kk; waehleDatei(opt && opt.ort); },
 });
 
 // MARK: Bilddaten vorbereiten
@@ -24150,7 +24646,7 @@ function feld() {
   if (feldEl && feldEl.isConnected) return feldEl;
   feldEl = document.createElement('input');
   feldEl.type = 'file';
-  feldEl.accept = 'image/*';
+  feldEl.accept = 'image/*,application/pdf,.pdf';
   feldEl.multiple = true;
   feldEl.className = 'bild-feld';
   feldEl.hidden = true;
@@ -24159,13 +24655,51 @@ function feld() {
   feldEl.addEventListener('change', () => {
     const liste = Array.from(feldEl.files || []);
     feldEl.value = '';
-    if (liste.length) fuegeDateienEin(k, liste);
+    const ort = wahlOrt;
+    wahlOrt = null;
+    if (!liste.length) return;
+    // PDF: jede Seite wird eine Tafelseite (Paket PDF-Import); Bilder kommen auf die aktuelle Seite
+    const pdfs = liste.filter(istPdf);
+    if (pdfs.length) importierePdfs(pdfs);
+    fuegeDateienEin(k, liste, ort);
   });
   k.app.appendChild(feldEl);
   return feldEl;
 }
 
-function waehleDatei() {
+function importierePdfs(pdfs) {
+  const a = aktion('pdfImport');
+  if (a) a.ausfuehren(k, { dateien: pdfs });
+}
+
+/// fügt ein Bild (Bildschirmfoto) oder eine PDF aus der System-Zwischenablage ein – für Menü und Kontextmenü, wo
+/// kein Tastendruck ⌘/Strg + V möglich ist (iPad, iPhone). Der Browser fragt dabei gegebenenfalls nach („Einfügen“).
+async function fuegeAusAblageEin(kk, ort = null) {
+  k = k || kk;
+  const taste = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent || '') ? '⌘' : 'Strg';
+  if (!navigator.clipboard || !navigator.clipboard.read) { meldung(k.t('bild.ablage.taste', taste), { dauer: 6000 }); return 0; }
+  let eintraege;
+  try { eintraege = await navigator.clipboard.read(); } catch (e) {
+    meldung(k.t('bild.ablage.taste', taste), { dauer: 6000 });
+    return 0;
+  }
+  const bilder = [], pdfs = [];
+  for (const it of eintraege) {
+    const typ = it.types.find((x) => /^image\//.test(x)) || it.types.find((x) => x === 'application/pdf');
+    if (!typ) continue;
+    try {
+      const blob = await it.getType(typ);
+      if (typ === 'application/pdf') pdfs.push(new File([blob], 'Zwischenablage.pdf', { type: typ }));
+      else bilder.push(blob);
+    } catch (e) { if (typeof console !== 'undefined') console.warn(e); }
+  }
+  if (pdfs.length) importierePdfs(pdfs);
+  if (!bilder.length && !pdfs.length) { meldung(k.t('bild.ablage.leer'), { dauer: 5000 }); return 0; }
+  return (await fuegeDateienEin(k, bilder, ort)) + pdfs.length;
+}
+
+function waehleDatei(ort = null) {
+  wahlOrt = Array.isArray(ort) ? ort : null;
   feld().click();
 }
 
@@ -24197,8 +24731,10 @@ function beimEinfuegen(e) {
   clearTimeout(wartetAufEinfuegen);
   wartetAufEinfuegen = 0;
   if (e.defaultPrevented) return;     // schon übernommen (z. B. Messwerte in ein gewähltes Diagramm)
-  if (bilder.length) {
+  const pdfs = e.clipboardData ? Array.from(e.clipboardData.files || []).filter(istPdf) : [];
+  if (bilder.length || pdfs.length) {
     e.preventDefault();
+    if (pdfs.length) importierePdfs(pdfs);
     fuegeDateienEin(k, bilder);
     return;
   }
@@ -24552,8 +25088,12 @@ __exportiere(__ns, { "default": () => __standard });
 // (PNG, PDF, Drucken, Tafel-Datei).
 const __standard = {
   de: {
-    'werkzeug.bildEinfuegen': 'Bild einfügen …',
-    'werkzeug.bildEinfuegen.hilfe': 'Fügt ein Bild aus einer Datei ein. Bilder lassen sich auch aus der Zwischenablage einfügen (Strg/⌘ + V) oder auf die Tafel ziehen.',
+    'werkzeug.bildEinfuegen': 'Bild / PDF einfügen …',
+    'werkzeug.bildEinfuegen.hilfe': 'Fügt ein Bild oder eine PDF aus einer Datei ein (auch Fotos und die Kamera am iPad und iPhone). Ein Bild kommt auf die aktuelle Seite, bei einer PDF wird jede Seite eine neue Tafelseite. Bildschirmfotos lassen sich aus der Zwischenablage einfügen (Strg/⌘ + V oder „Aus Zwischenablage einfügen“ im Menü und im Kontextmenü), Dateien auch auf die Tafel ziehen.',
+    'werkzeug.bildAblage': 'Aus Zwischenablage einfügen (Bildschirmfoto)',
+    'werkzeug.bildAblage.hilfe': 'Fügt das Bild aus der Zwischenablage ein, zum Beispiel ein Bildschirmfoto (am Mac ⌘ + ctrl + ⇧ + 4, unter Windows die Druck-Taste) oder ein kopiertes Bild. Mit der Tastatur geht dasselbe mit Strg/⌘ + V.',
+    'bild.ablage.leer': 'In der Zwischenablage liegt kein Bild. Erst ein Bildschirmfoto in die Zwischenablage aufnehmen oder ein Bild kopieren.',
+    'bild.ablage.taste': 'Bitte mit {0} + V einfügen – der Browser gibt die Zwischenablage hier nicht frei.',
     'werkzeug.exportieren': 'Exportieren …',
     'werkzeug.exportieren.hilfe': 'Speichert die Tafel als Bild (PNG) oder PDF, druckt sie oder sichert sie als Tafel-Datei.',
     'bild.verkleinert': 'Großes Bild auf {0} × {1} Pixel verkleinert.',
@@ -24624,8 +25164,12 @@ const __standard = {
     'export.fehler': 'Der Export ist fehlgeschlagen.',
   },
   fr: {
-    'werkzeug.bildEinfuegen': 'Insérer une image …',
-    'werkzeug.bildEinfuegen.hilfe': 'Insère une image depuis un fichier. On peut aussi coller une image (Ctrl/⌘ + V) ou la faire glisser sur le tableau.',
+    'werkzeug.bildEinfuegen': 'Insérer une image / un PDF …',
+    'werkzeug.bildEinfuegen.hilfe': 'Insère une image ou un PDF depuis un fichier (aussi les photos et l’appareil photo sur iPad et iPhone). Une image arrive sur la page actuelle ; pour un PDF, chaque page devient une nouvelle page du tableau. Les captures d’écran se collent depuis le presse-papiers (Ctrl/⌘ + V ou « Coller depuis le presse-papiers » dans le menu et le menu contextuel) ; on peut aussi faire glisser les fichiers sur le tableau.',
+    'werkzeug.bildAblage': 'Coller depuis le presse-papiers (capture d’écran)',
+    'werkzeug.bildAblage.hilfe': 'Insère l’image du presse-papiers, par exemple une capture d’écran (sur Mac ⌘ + ctrl + ⇧ + 4, sous Windows la touche Impr. écran) ou une image copiée. Au clavier : Ctrl/⌘ + V.',
+    'bild.ablage.leer': 'Le presse-papiers ne contient pas d’image. Faites d’abord une capture d’écran vers le presse-papiers ou copiez une image.',
+    'bild.ablage.taste': 'Veuillez coller avec {0} + V – le navigateur ne donne pas accès au presse-papiers ici.',
     'werkzeug.exportieren': 'Exporter …',
     'werkzeug.exportieren.hilfe': 'Enregistre le tableau en image (PNG) ou en PDF, l’imprime ou l’enregistre comme fichier de tableau.',
     'bild.verkleinert': 'Grande image réduite à {0} × {1} pixels.',
@@ -24696,8 +25240,12 @@ const __standard = {
     'export.fehler': 'L’exportation a échoué.',
   },
   en: {
-    'werkzeug.bildEinfuegen': 'Insert image …',
-    'werkzeug.bildEinfuegen.hilfe': 'Inserts an image from a file. You can also paste an image (Ctrl/⌘ + V) or drag it onto the board.',
+    'werkzeug.bildEinfuegen': 'Insert image / PDF …',
+    'werkzeug.bildEinfuegen.hilfe': 'Inserts an image or a PDF from a file (also photos and the camera on iPad and iPhone). An image goes onto the current page; for a PDF each page becomes a new board page. Screenshots can be pasted from the clipboard (Ctrl/⌘ + V or “Paste from clipboard” in the menu and the context menu); files can also be dragged onto the board.',
+    'werkzeug.bildAblage': 'Paste from clipboard (screenshot)',
+    'werkzeug.bildAblage.hilfe': 'Inserts the image from the clipboard, for example a screenshot (on a Mac ⌘ + ctrl + ⇧ + 4, on Windows the Print Screen key) or a copied image. With the keyboard: Ctrl/⌘ + V.',
+    'bild.ablage.leer': 'There is no image in the clipboard. Take a screenshot to the clipboard or copy an image first.',
+    'bild.ablage.taste': 'Please paste with {0} + V – the browser does not grant clipboard access here.',
     'werkzeug.exportieren': 'Export …',
     'werkzeug.exportieren.hilfe': 'Saves the board as an image (PNG) or PDF, prints it or saves it as a board file.',
     'bild.verkleinert': 'Large image reduced to {0} × {1} pixels.',
@@ -41535,101 +42083,6 @@ function einrichten(k) {
 }
 };
 
-// ── js/kern/pdfseiten.js ──
-__def["js/kern/pdfseiten.js"] = function (__ns, __hole) {
-'use strict';
-__exportiere(__ns, { "blattMm": () => blattMm, "renderMasse": () => renderMasse, "istPdf": () => istPdf, "grundname": () => grundname, "seitenName": () => seitenName, "blattObjekt": () => blattObjekt, "blattSeite": () => blattSeite, "importOperation": () => importOperation, "fehlerArt": () => fehlerArt, "DPI": () => DPI, "MAX_KANTE_PX": () => MAX_KANTE_PX, "MAX_FLAECHE_PX": () => MAX_FLAECHE_PX, "MM_PRO_PUNKT": () => MM_PRO_PUNKT, "NORMBLAETTER": () => NORMBLAETTER, "NORM_TOLERANZ_MM": () => NORM_TOLERANZ_MM });
-// pdfseiten.js – Rechnung und Aufbau für den PDF-Import (F16), rein und ohne DOM (mit JavaScriptCore testbar).
-// Eine PDF-Seite wird zu einer Tafelseite: das Blatt liegt als gesperrtes Hintergrundbild in Originalgröße
-// (1 PDF-Punkt = 1/72 Zoll; auf der Tafel 1 Welteinheit = 1 mm), links oben bei (0 | 0), Papier „leer“.
-const { neueId, STANDARD_STIL } = __hole('js/modell/objekte.js');
-const { neueSeite } = __hole('js/modell/dokument.js');
-
-const DPI = 200;                // Auflösung des gerenderten Blattes (scharf auch am Beamer)
-const MAX_KANTE_PX = 4096;      // längste Kante des Bildes (Grenze vieler Mobilgeräte)
-const MAX_FLAECHE_PX = 12000000; // Pixel je Blatt (Safari erlaubt 16,7 Millionen)
-const MM_PRO_PUNKT = 25.4 / 72;
-const NORMBLAETTER = [[210, 297], [297, 420], [148, 210]];   // A4, A3, A5 (hoch)
-const NORM_TOLERANZ_MM = 1;
-
-/// Blattgröße in mm: Normformate (A4, A3, A5 hoch oder quer) werden auf ihre genauen Maße gerundet
-/// (595 × 842 pt ergibt sonst 209,8 × 297,0 mm), sonst auf 0,1 mm
-function blattMm(breitePt, hoehePt) {
-  const b = breitePt * MM_PRO_PUNKT, h = hoehePt * MM_PRO_PUNKT;
-  for (const [nb, nh] of NORMBLAETTER) {
-    if (Math.abs(b - nb) <= NORM_TOLERANZ_MM && Math.abs(h - nh) <= NORM_TOLERANZ_MM) return [nb, nh];
-    if (Math.abs(b - nh) <= NORM_TOLERANZ_MM && Math.abs(h - nb) <= NORM_TOLERANZ_MM) return [nh, nb];
-  }
-  return [Math.round(b * 10) / 10, Math.round(h * 10) / 10];
-}
-
-/// Größe des gerenderten Bildes: { skala (Pixel je PDF-Punkt), pxB, pxH, mmB, mmH }; bei sehr großen Blättern
-/// sinkt die Auflösung, damit die Leinwand erlaubt bleibt
-function renderMasse(breitePt, hoehePt, dpi = DPI) {
-  const [mmB, mmH] = blattMm(breitePt, hoehePt);
-  let skala = dpi / 72;
-  const lang = Math.max(breitePt, hoehePt) * skala;
-  const flaeche = breitePt * hoehePt * skala * skala;
-  const f = Math.min(1, MAX_KANTE_PX / lang, Math.sqrt(MAX_FLAECHE_PX / flaeche));
-  skala *= f;
-  return { skala, pxB: Math.max(1, Math.round(breitePt * skala)), pxH: Math.max(1, Math.round(hoehePt * skala)), mmB, mmH };
-}
-
-/// true, wenn die Datei nach Typ oder Endung eine PDF ist
-function istPdf(datei) {
-  if (!datei) return false;
-  if (datei.type === 'application/pdf') return true;
-  return (!datei.type || datei.type === 'application/octet-stream') && /\.pdf$/i.test(datei.name || '');
-}
-
-/// Dateiname ohne Endung (für den Seitennamen)
-function grundname(name) {
-  return String(name || '').replace(/\.pdf$/i, '').trim();
-}
-
-/// Seitenname: „Arbeitsblatt (2/5)“ bei mehreren Seiten, sonst nur der Dateiname; ohne Namen undefiniert
-function seitenName(name, nr, gesamt) {
-  const g = grundname(name);
-  if (!g) return undefined;
-  return gesamt > 1 ? `${g} (${nr}/${gesamt})` : g;
-}
-
-/// Objekt „Blatt“: gesperrtes Bild in Originalgröße, links oben im Ursprung
-function blattObjekt(kennung, mmB, mmH) {
-  return {
-    id: neueId(), typ: 'bild', x: 0, y: 0, b: mmB, h: mmH, quelle: kennung, gesperrt: true,
-    stil: { ...STANDARD_STIL, staerke: 0.01 },
-  };
-}
-
-/// Tafelseite zu einem gerenderten Blatt { kennung, mmB, mmH }
-function blattSeite({ kennung, mmB, mmH }, name) {
-  const felder = { papier: 'leer', tafel: 'weiss', objekte: [blattObjekt(kennung, mmB, mmH)] };
-  if (name) felder.name = name;
-  return neueSeite(felder);
-}
-
-/// EINE Operation (Gruppe), die alle Blätter als neue Seiten ab Platz `index` einfügt: ein Rückgängig-Schritt
-function importOperation(blaetter, index, name) {
-  const seiten = blaetter.map((b, i) => blattSeite(b, seitenName(name, i + 1, blaetter.length)));
-  return {
-    seiten,
-    op: { art: 'gruppe', ops: seiten.map((s, i) => ({ art: 'seite_neu', seiteObj: s, index: index + i })) },
-  };
-}
-
-/// Fehlerart einer Ausnahme von pdf.js (nur über Name und Text, ohne die Bibliothek zu laden):
-/// 'passwort' | 'kaputt' | 'abbruch' | 'sonst'
-function fehlerArt(e) {
-  const name = (e && e.name) || '';
-  const text = (e && e.message) || '';
-  if (name === 'AbortError' || name === 'AbortException' || name === 'RenderingCancelledException') return 'abbruch';
-  if (name === 'PasswordException' || /password/i.test(text)) return 'passwort';
-  if (name === 'InvalidPDFException' || name === 'FormatError' || name === 'MissingPDFException' || /invalid pdf|no pdf header|xref|unexpected server response/i.test(text)) return 'kaputt';
-  return 'sonst';
-}
-};
-
 // ── js/pakete/pdfimport.js ──
 __def["js/pakete/pdfimport.js"] = function (__ns, __hole) {
 'use strict';
@@ -41670,7 +42123,8 @@ registriereAktion({
   id: 'pdfImport',
   gruppe: 'einfuegen',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
-  ausfuehren: (kk) => { k = k || kk; waehleDatei(); },
+  /// opt.dateien: schon gewählte PDF-Dateien (aus „Bild / PDF einfügen“ oder der Zwischenablage)
+  ausfuehren: (kk, opt) => { k = k || kk; if (opt && opt.dateien) importiereDateien(k, opt.dateien); else waehleDatei(); },
 });
 
 // MARK: Dateiauswahl und Ziehen
@@ -48833,6 +49287,8 @@ const __standard = {
     'einst.fangRadius': 'Fangradius',
     'einst.rasterFang': 'Raster-Fang',
     'einst.winkelFang': 'Winkel-Fang (15°)',
+    'einst.objektFang': 'Einrasten beim Verschieben',
+    'einst.objektFang.hinweis': 'Beim Verschieben und beim Verschieben einer Kopie rasten Endpunkte, Ecken und Punkte an anderen Objekten und am Raster ein (z. B. Vektor Kopf an Fuß). Mit gedrückter Alt-Taste bleibt die Bewegung frei.',
     'einst.papier': 'Papier',
     'einst.tafel': 'Tafelfarbe',
     'einst.kal.text': 'Lege ein echtes Lineal an die Strecke und stelle sie so ein, dass sie genau {0} cm lang ist.',
@@ -48930,6 +49386,8 @@ const __standard = {
     'einst.fangRadius': 'Rayon d’accrochage',
     'einst.rasterFang': 'Accrochage à la grille',
     'einst.winkelFang': 'Accrochage angulaire (15°)',
+    'einst.objektFang': 'Accrochage au déplacement',
+    'einst.objektFang.hinweis': 'Lors du déplacement (aussi d’une copie), les extrémités, sommets et points s’accrochent aux autres objets et à la grille (p. ex. vecteurs bout à bout). Avec la touche Alt, le déplacement reste libre.',
     'einst.papier': 'Papier',
     'einst.tafel': 'Couleur du tableau',
     'einst.kal.text': 'Pose une vraie règle contre le segment et règle-le pour qu’il mesure exactement {0} cm.',
@@ -49027,6 +49485,8 @@ const __standard = {
     'einst.fangRadius': 'Snap radius',
     'einst.rasterFang': 'Snap to grid',
     'einst.winkelFang': 'Angle snap (15°)',
+    'einst.objektFang': 'Snap while moving',
+    'einst.objektFang.hinweis': 'While moving objects (or a copy), end points, corners and points snap to other objects and to the grid (e.g. vectors head to tail). Hold Alt to move freely.',
     'einst.papier': 'Paper',
     'einst.tafel': 'Board colour',
     'einst.kal.text': 'Hold a real ruler against the line and adjust it until it is exactly {0} cm long.',
@@ -49226,6 +49686,7 @@ const __standard = {
     'auswahl.vorne': 'Nach vorne',
     'auswahl.hinten': 'Nach hinten',
     'auswahl.einfuegen-hier': 'Hier einfügen',
+    'auswahl.bild-hier': 'Bild oder PDF hier einfügen …',
     'auswahl.hinzufuegen': 'Hinzufügen',
     'auswahl.eigenschaften': 'Eigenschaften',
     'auswahl.gruppieren': 'Gruppieren',
@@ -49315,6 +49776,7 @@ const __standard = {
     'auswahl.vorne': 'Mettre au premier plan',
     'auswahl.hinten': 'Mettre à l’arrière-plan',
     'auswahl.einfuegen-hier': 'Coller ici',
+    'auswahl.bild-hier': 'Insérer une image ou un PDF ici …',
     'auswahl.hinzufuegen': 'Ajouter',
     'auswahl.eigenschaften': 'Propriétés',
     'auswahl.gruppieren': 'Grouper',
@@ -49403,6 +49865,7 @@ const __standard = {
     'auswahl.vorne': 'Bring to front',
     'auswahl.hinten': 'Send to back',
     'auswahl.einfuegen-hier': 'Paste here',
+    'auswahl.bild-hier': 'Insert image or PDF here …',
     'auswahl.hinzufuegen': 'Add',
     'auswahl.eigenschaften': 'Properties',
     'auswahl.gruppieren': 'Group',
@@ -53648,6 +54111,7 @@ __hole('js/modell/typen-formel.js');
 __hole('js/ansicht/zeichner-formel.js');
 const { einrichten: formelEinrichten } = __hole('js/werkzeuge/formel.js');
 const { einrichten: textEinrichten } = __hole('js/werkzeuge/text.js');
+const { einrichten: griechischEinrichten } = __hole('js/oberflaeche/griechisch-tasten.js');
 __hole('js/werkzeuge/pfeil.js');
 __hole('js/werkzeuge/stempel.js');
 __hole('js/werkzeuge/schaltzeichen.js');
@@ -53893,6 +54357,7 @@ themaEinrichten(k);
 auswahlEinrichten(k);
 formelEinrichten(k);
 textEinrichten(k);
+griechischEinrichten(k);
 tastaturEinrichten(k);
 leisteEinrichten(k);
 kontextEinrichten(k);

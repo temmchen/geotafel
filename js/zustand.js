@@ -43,6 +43,7 @@ export const STANDARD_EINSTELLUNGEN = {
   formerkennung: false,     // Stift: am Ende kurz halten → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   rasterFang: true,
   winkelFang: true,
+  objektFang: true,         // Einrasten beim Verschieben und Kopieren (Punkt auf Punkt, Kopf an Fuß, Raster)
   fangRadius: 14,           // Bildschirmpixel
   mmFang: true,             // an Instrumentkanten auf Millimeter einrasten
   drehRasten: true,         // Instrumente rasten beim Drehen auf 15°-Schritte ein

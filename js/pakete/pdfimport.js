@@ -34,7 +34,8 @@ registriereAktion({
   id: 'pdfImport',
   gruppe: 'einfuegen',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
-  ausfuehren: (kk) => { k = k || kk; waehleDatei(); },
+  /// opt.dateien: schon gewählte PDF-Dateien (aus „Bild / PDF einfügen“ oder der Zwischenablage)
+  ausfuehren: (kk, opt) => { k = k || kk; if (opt && opt.dateien) importiereDateien(k, opt.dateien); else waehleDatei(); },
 });
 
 // MARK: Dateiauswahl und Ziehen

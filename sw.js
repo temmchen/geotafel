@@ -6,7 +6,7 @@
 // Auf temmchen.github.io teilen sich mehrere Apps den Ursprung: nur Zwischenspeicher mit „geotafel-“ anfassen
 // und nur Anfragen innerhalb des eigenen Bereichs (scope) beantworten.
 // Die Dateiliste pflegt `node tests/sw-liste.mjs --schreiben`.
-const VERSION = '1.1.6';
+const VERSION = '1.2.0';
 const PREFIX = 'geotafel-';
 const CACHE = PREFIX + VERSION;
 
@@ -170,6 +170,7 @@ const FILES = [
   'js/modell/vorlagen.js',
   'js/oberflaeche/aktualisierung.js',
   'js/oberflaeche/fenster.js',
+  'js/oberflaeche/griechisch-tasten.js',
   'js/oberflaeche/hilfe-animation.js',
   'js/oberflaeche/kontextleiste.js',
   'js/oberflaeche/leiste.js',

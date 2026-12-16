@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.2.0 – 16.12.2026
+
+- **Einrasten beim Verschieben und Kopieren:** Wer mit dem Auswahlwerkzeug Objekte verschiebt (auch „Verschieben“ und
+  „Kopie verschieben“ aus dem Kontextmenü), spürt jetzt den Fang: Endpunkte, Ecken und Punkte rasten an den Punkten
+  anderer Objekte ein, sonst auf einer Linie, sonst am Raster. So setzt man einen Vektor parallel verschoben genau
+  Kopf an Fuß an den anderen (Vektorsumme) oder legt eine Kopie exakt an. Die orange Markierung zeigt die Stelle.
+  Am Raster rastet es nur nahe am Rasterpunkt, dazwischen bleibt die Bewegung frei; mit gedrückter Alt-Taste ganz
+  frei. Abschaltbar unter Einstellungen › Eingabe › „Einrasten beim Verschieben“.
+- **Bild / PDF einfügen** steht jetzt immer als eigener Knopf in der Werkzeugleiste (vorher im Aufklapper „Einfügen“),
+  dazu im Menü und im Kontextmenü auf freier Fläche („Bild oder PDF hier einfügen …“ – das Bild landet an der
+  angetippten Stelle). Die Dateiauswahl nimmt Bilder **und PDF**: Bilder kommen auf die aktuelle Seite, bei einer PDF
+  wird jede Seite eine Tafelseite.
+- **Bildschirmfoto einfügen:** neuer Punkt „Aus Zwischenablage einfügen (Bildschirmfoto)“ im Menü und im Kontextmenü –
+  für iPad und iPhone, wo es kein ⌘ + V gibt. Mit der Tastatur geht weiter Strg/⌘ + V; auch eine kopierte PDF-Datei
+  wird so importiert.
+- **Griechische Buchstaben in jedem Textfeld:** Sobald man Text eingibt (Text und Beschriftung auf der Tafel, Namen,
+  Einheiten, Titel …), erscheint neben dem Feld der Knopf **αβγ**. Er öffnet eine Tafel mit allen Buchstaben samt
+  Varianten und Großbuchstaben; ein Tipp setzt den Buchstaben an der Schreibmarke ein. Getippte LaTeX-Namen wie
+  \alpha, \varphi oder \Omega werden beim Weiterschreiben zum Zeichen. Reine Zahlenfelder bleiben ohne Knopf.
+
 ## 1.1.6 – 16.12.2026
 
 - Radierer: Auch der Teilradierer (Grundeinstellung) entfernt jetzt berührte **Maße** und **Punkte** ganz. Strecken,

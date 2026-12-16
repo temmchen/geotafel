@@ -1,6 +1,7 @@
 // fang.test.mjs – Rangfolge, Radius, Schnittpunkte von Kreisbögen, Raster, Winkel-Fang, ausser, Tempo.
 import { run, check, near } from './harness.mjs';
-import { fange } from '../js/kern/fang.js';
+import { fange, fangeVersatz } from '../js/kern/fang.js';
+import '../js/modell/typen-vektor.js';
 import '../js/modell/typen-basis.js';
 import '../js/modell/typen-geo.js';
 
@@ -127,4 +128,39 @@ run('Fang: 5 000 Objekte', () => {
   const mittel = (Date.now() - t0) / n;
   check(mittel < 5, `im Mittel unter 5 ms (gemessen ${mittel.toFixed(2)} ms)`);
   check(gefangen > 0, 'es wird auch gefangen');
+});
+
+const nah = (a, b, tol) => Math.abs(a - b) <= tol;
+run('Fang beim Verschieben: Kopf an Fuß, Linie, Raster, frei', () => {
+  const vek = (id, von, bis) => ({ id, typ: 'vektor', von, bis, stil });
+  const a = vek('a', [0, 0], [30, 0]);
+  const b = vek('b', [3, 40], [13, 20]);
+  // b so verschieben, dass sein Fuß fast an der Spitze von a liegt → Fuß genau auf (30|0)
+  let f = fangeVersatz([b], [a, b], 26, -39, { radius: 3, ausser: new Set(['b']) });
+  check(f.art === 'ende' && nah(f.dx, 27, T) && nah(f.dy, -40, T), 'Fuß von b rastet an der Spitze von a ein');
+  check(f.x === 30 && f.y === 0 && f.objekte[0] === 'a', 'Markierung an der Spitze, Ziel a');
+  // Spitze von b an den Fuß von a (Differenz): Spitze (13|20) → (0|0)
+  f = fangeVersatz([b], [a, b], -12, -21, { radius: 3, ausser: new Set(['b']) });
+  check(f.art === 'ende' && nah(f.dx, -13, T) && nah(f.dy, -20, T), 'Spitze von b an den Fuß von a');
+  // außerhalb des Radius: frei, Versatz unverändert
+  f = fangeVersatz([b], [a, b], 50, 50, { radius: 3, ausser: new Set(['b']) });
+  check(f.art === 'frei' && f.dx === 50 && f.dy === 50, 'frei außerhalb des Radius');
+  // Endpunkt auf eine Linie: Fuß von b nahe der Mitte des Schafts von a … die Mitte (Rang 2) geht vor der Linie
+  f = fangeVersatz([b], [a, b], 7, -39, { radius: 3, ausser: new Set(['b']) });
+  check(f.art === 'linie' && nah(f.dy, -40, T) && nah(f.dx, 7, T), 'Fuß rastet auf dem Schaft ein');
+  // Raster: nur nahe am Rasterpunkt (höchstens 35 % der Rasterweite)
+  f = fangeVersatz([b], [], 1.2, 0.8, { radius: 4, raster: 5 });
+  check(f.art === 'raster' && nah(f.dx, 2, T) && nah(f.dy, 0, T), 'Raster: Fuß (3|40) → (5|40)');
+  f = fangeVersatz([b], [], 0, 2.5, { radius: 4, raster: 5 });
+  check(f.art === 'frei', 'Raster: zwischen den Rasterpunkten frei');
+  // Kopie (ohne ausser): die Kopie von a rastet mit dem Fuß an der eigenen Spitze ein (2·a)
+  f = fangeVersatz([a], [a], 29, 1, { radius: 3 });
+  check(f.art === 'ende' && nah(f.dx, 30, T) && nah(f.dy, 0, T), 'Kopie Kopf an Fuß am Original');
+  // ohne Radius, ohne Objekte, ohne Fangpunkte: frei
+  check(fangeVersatz([b], [a], 26, -39, { radius: 0 }).art === 'frei', 'Radius 0');
+  check(fangeVersatz([], [a], 1, 1, { radius: 3 }).art === 'frei', 'nichts bewegt');
+  check(fangeVersatz([{ id: 't', typ: 'gibtsnicht' }], [a], 1, 1, { radius: 3, raster: 5 }).art === 'frei', 'ohne Fangpunkte');
+  // versteckte Ziele fangen nicht
+  f = fangeVersatz([b], [{ ...a, versteckt: true }], 26, -39, { radius: 3 });
+  check(f.art === 'frei', 'verstecktes Ziel');
 });

@@ -188,6 +188,7 @@ export function einrichten(k) {
     zeile(s, 'einst.fangRadius', regler('fangRadius', 6, 30, 1, (v) => zahl(v, 0) + ' px'));
     zeile(s, 'einst.rasterFang', schalter('rasterFang'));
     zeile(s, 'einst.winkelFang', schalter('winkelFang'));
+    zeile(s, 'einst.objektFang', schalter('objektFang'), 'einst.objektFang.hinweis');
     zeile(s, 'instrumente.einstellung.mmFang', schalter('mmFang'));
     zeile(s, 'instrumente.einstellung.drehRasten', schalter('drehRasten'));
     zeile(s, 'instrumente.einstellung.groesse', wahl('instrumentGroesse', ['normal', 'gross'], 'instrumente.einstellung.'), null, true);

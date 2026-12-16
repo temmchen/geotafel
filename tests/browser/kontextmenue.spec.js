@@ -248,7 +248,7 @@ test('Kopieren im Menü, Rechtsklick ins Leere: „Hier einfügen“ setzt die K
   await rechtsklick(page, 70, 70);
   await punkt(page, 'Kopieren').click();
   await rechtsklick(page, 60, 120);                       // (auch am schmalen Bildschirm im Sichtbaren)
-  expect(await menue(page)).toEqual(['Hier einfügen', 'Alles wählen']);
+  expect(await menue(page)).toEqual(['Hier einfügen', 'Bild oder PDF hier einfügen …', 'Aus Zwischenablage einfügen (Bildschirmfoto)', 'Alles wählen']);
   await punkt(page, 'Hier einfügen').click();
   const liste = await objekte(page);
   expect(liste).toHaveLength(2);

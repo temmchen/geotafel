@@ -97,7 +97,7 @@ export function zeigeMenue(sx, sy, punkte) {
     e.preventDefault();
     e.stopPropagation();
   };
-  const daneben = (e) => { if (offen && !el.contains(e.target)) schliesseMenue(false); };
+  const daneben = (e) => { if (offen && !el.contains(e.target) && !(e.target.closest && e.target.closest('.gt-griechisch'))) schliesseMenue(false); };
   const weg = () => schliesseMenue(false);
 
   window.addEventListener('keydown', taste, true);

@@ -136,7 +136,7 @@ export function aufklapper(k, anker, titel, inhalt) {
   pop.appendChild(kopf);
   abschirmen(pop);
 
-  function draussen(e) { if (!pop.contains(e.target) && !anker.contains(e.target)) schliessen(); }
+  function draussen(e) { if (!pop.contains(e.target) && !anker.contains(e.target) && !(e.target.closest && e.target.closest('.gt-griechisch'))) schliessen(); }
   function taste(e) { if (e.key === 'Escape') { e.stopPropagation(); schliessen(); anker.focus(); } }
   function schliessen() {
     if (!offen || offen.pop !== pop) return;
@@ -538,6 +538,8 @@ function dauerleiste(k) {
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
       for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren', 'meineApps']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      if (!k.einstellungen.einfach && aktion('bildEinfuegen')) punkt('bildEinfuegen', k.t('werkzeug.bildEinfuegen'), () => aktion('bildEinfuegen').ausfuehren(k));
+      if (!k.einstellungen.einfach && aktion('bildAblage')) punkt('bildAblage', k.t('werkzeug.bildAblage'), () => aktion('bildAblage').ausfuehren(k));
       punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
       punkt('einstellungen', k.t('ui.einstellungen'), () => k.melde('einstellungen-oeffnen'));
       punkt('hilfe', k.t('ui.hilfe'), () => k.melde('hilfe'));

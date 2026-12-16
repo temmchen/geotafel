@@ -1,5 +1,5 @@
 // bild.js – Bilder einfügen und bearbeiten.
-// Einfügen: Aktion 'bildEinfuegen' (Dateiauswahl), Zwischenablage (Strg/⌘ + V bzw. Einfügen-Ereignis, wenn ein Bild
+// Einfügen: Aktion 'bildEinfuegen' (Dateiauswahl; Knopf in der Leiste, Menü, Kontextmenü „Bild hier einfügen …“), Zwischenablage (Strg/⌘ + V bzw. Einfügen-Ereignis, wenn ein Bild
 // darin ist) und Ziehen einer Bilddatei auf die Tafel. Große Bilder werden auf höchstens 2 560 px Kantenlänge
 // verkleinert (JPEG 0,9, bei Transparenz PNG); die Daten legt js/speicher/bilder.js ab, im Dokument steht nur die
 // Kennung.
@@ -7,7 +7,8 @@
 // an Ecken und Kanten; Ziehen im Bild verschiebt den Ausschnitt; Enter/Fertig übernimmt, Esc bricht ab),
 // 90° nach links / rechts drehen und „in den Hintergrund sperren“ (nach hinten und gesperrt). Freies Drehen und
 // Skalieren macht die Auswahl über `transformiert` (modell/typen-bild.js). Doppeltipp auf ein Bild = Zuschneiden.
-import { registriereAktion } from './register.js';
+import { registriereAktion, aktion } from './register.js';
+import { istPdf } from '../kern/pdfseiten.js';
 import { registriereSymbol, symbol } from '../oberflaeche/symbole.js';
 import { meldung } from '../oberflaeche/meldung.js';
 import { neueId, STANDARD_STIL, treffer } from '../modell/objekte.js';
@@ -29,6 +30,7 @@ let k = null;
 let feldEl = null;
 let leisteEl = null;
 let zuschnitt = null;        // { id, o (Stand beim Start), z: [x0, y0, x1, y1] }
+let wahlOrt = null;          // Ort für das nächste Bild aus der Dateiauswahl ([x, y] in mm) oder null
 let wartetAufEinfuegen = 0;  // Zeitgeber: Strg/⌘ + V ohne Einfügen-Ereignis (Safari) → interne Ablage
 
 registriereSymbol('bildEinfuegen',
@@ -43,11 +45,25 @@ registriereSymbol('bildHintergrund',
 registriereSymbol('bildFertig', '<path d="M5 12.5l4.5 4.5L19 7.5"/>');
 registriereSymbol('bildGanz', '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 12h8M12 8v8"/>');
 
+registriereSymbol('bildAblage',
+  '<rect x="5.5" y="4.5" width="13" height="16" rx="2"/><path d="M9 4.5V3.5h6v1M9 4.5h6v2H9z"/>' +
+  '<path d="M7.5 17l3-3 2 2 1.5-1.5 2.5 2.5"/>');
+
+registriereAktion({
+  id: 'bildAblage',
+  leiste: false,    // nur im Menü und im Kontextmenü
+  gruppe: 'einfuegen',
+  einfach: false,
+  ausfuehren: (kk, opt) => { k = k || kk; fuegeAusAblageEin(k, opt && opt.ort); },
+});
+
 registriereAktion({
   id: 'bildEinfuegen',
   gruppe: 'einfuegen',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
-  ausfuehren: (kk) => { k = k || kk; waehleDatei(); },
+  fest: true,       // immer als eigener Knopf in der Leiste, nie im Aufklapper der Gruppe
+  /// opt.ort = [x, y] in mm: Mitte des Bildes (Kontextmenü „Bild hier einfügen“); sonst Mitte der Ansicht
+  ausfuehren: (kk, opt) => { k = k || kk; waehleDatei(opt && opt.ort); },
 });
 
 // MARK: Bilddaten vorbereiten
@@ -179,7 +195,7 @@ function feld() {
   if (feldEl && feldEl.isConnected) return feldEl;
   feldEl = document.createElement('input');
   feldEl.type = 'file';
-  feldEl.accept = 'image/*';
+  feldEl.accept = 'image/*,application/pdf,.pdf';
   feldEl.multiple = true;
   feldEl.className = 'bild-feld';
   feldEl.hidden = true;
@@ -188,13 +204,51 @@ function feld() {
   feldEl.addEventListener('change', () => {
     const liste = Array.from(feldEl.files || []);
     feldEl.value = '';
-    if (liste.length) fuegeDateienEin(k, liste);
+    const ort = wahlOrt;
+    wahlOrt = null;
+    if (!liste.length) return;
+    // PDF: jede Seite wird eine Tafelseite (Paket PDF-Import); Bilder kommen auf die aktuelle Seite
+    const pdfs = liste.filter(istPdf);
+    if (pdfs.length) importierePdfs(pdfs);
+    fuegeDateienEin(k, liste, ort);
   });
   k.app.appendChild(feldEl);
   return feldEl;
 }
 
-export function waehleDatei() {
+function importierePdfs(pdfs) {
+  const a = aktion('pdfImport');
+  if (a) a.ausfuehren(k, { dateien: pdfs });
+}
+
+/// fügt ein Bild (Bildschirmfoto) oder eine PDF aus der System-Zwischenablage ein – für Menü und Kontextmenü, wo
+/// kein Tastendruck ⌘/Strg + V möglich ist (iPad, iPhone). Der Browser fragt dabei gegebenenfalls nach („Einfügen“).
+export async function fuegeAusAblageEin(kk, ort = null) {
+  k = k || kk;
+  const taste = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent || '') ? '⌘' : 'Strg';
+  if (!navigator.clipboard || !navigator.clipboard.read) { meldung(k.t('bild.ablage.taste', taste), { dauer: 6000 }); return 0; }
+  let eintraege;
+  try { eintraege = await navigator.clipboard.read(); } catch (e) {
+    meldung(k.t('bild.ablage.taste', taste), { dauer: 6000 });
+    return 0;
+  }
+  const bilder = [], pdfs = [];
+  for (const it of eintraege) {
+    const typ = it.types.find((x) => /^image\//.test(x)) || it.types.find((x) => x === 'application/pdf');
+    if (!typ) continue;
+    try {
+      const blob = await it.getType(typ);
+      if (typ === 'application/pdf') pdfs.push(new File([blob], 'Zwischenablage.pdf', { type: typ }));
+      else bilder.push(blob);
+    } catch (e) { if (typeof console !== 'undefined') console.warn(e); }
+  }
+  if (pdfs.length) importierePdfs(pdfs);
+  if (!bilder.length && !pdfs.length) { meldung(k.t('bild.ablage.leer'), { dauer: 5000 }); return 0; }
+  return (await fuegeDateienEin(k, bilder, ort)) + pdfs.length;
+}
+
+export function waehleDatei(ort = null) {
+  wahlOrt = Array.isArray(ort) ? ort : null;
   feld().click();
 }
 
@@ -226,8 +280,10 @@ function beimEinfuegen(e) {
   clearTimeout(wartetAufEinfuegen);
   wartetAufEinfuegen = 0;
   if (e.defaultPrevented) return;     // schon übernommen (z. B. Messwerte in ein gewähltes Diagramm)
-  if (bilder.length) {
+  const pdfs = e.clipboardData ? Array.from(e.clipboardData.files || []).filter(istPdf) : [];
+  if (bilder.length || pdfs.length) {
     e.preventDefault();
+    if (pdfs.length) importierePdfs(pdfs);
     fuegeDateienEin(k, bilder);
     return;
   }

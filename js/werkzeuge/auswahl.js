@@ -9,7 +9,7 @@
 // verschieben“ – die Auswahl folgt danach dem Zeiger (Maus) bzw. dem nächsten Zug (Finger); Klick oder Loslassen
 // legt sie ab, Esc bricht ab (freier Zug, siehe beginneFrei).
 // Einfache Ansicht: nur Tipp-Auswahl, Verschieben und Löschen.
-import { registriereWerkzeug } from './register.js';
+import { registriereWerkzeug, aktion } from './register.js';
 import { grenzen, gesamtGrenzen, klon, neueId, typDef } from '../modell/objekte.js';
 import '../modell/typen-gruppe.js';
 import '../ansicht/zeichner-gruppe.js';
@@ -362,6 +362,17 @@ export function beginneFrei(k, art, ort = null, kopie = false) {
   return true;
 }
 
+/// Verschieben mit Einrasten: setzt z.x, z.y so, dass Endpunkte, Ecken und Punkte der bewegten Objekte an anderen
+/// Objekten oder am Raster einrasten (Einstellung „Einrasten beim Verschieben“; Alt gedrückt: frei)
+function schiebeNach(z, e, k) {
+  const liste = z.quelle || beweglich(k);
+  const f = k.fangVersatz(liste, e.x - z.x0, e.y - z.y0, {
+    finger: e.art === 'finger', aus: !!e.alt, ausser: z.quelle ? null : liste.map((o) => o.id),
+  });
+  z.x = z.x0 + f.dx;
+  z.y = z.y0 + f.dy;
+}
+
 /// führt den freien Zug an den Zeigerort e
 function freiNach(z, e, k) {
   if (z.art === 'drehen') {
@@ -381,8 +392,7 @@ function freiNach(z, e, k) {
     z.syLetzt = e.sy;
   } else {
     if (!z.bezug) { z.bezug = true; z.x0 = e.x; z.y0 = e.y; }
-    z.x = e.x;
-    z.y = e.y;
+    schiebeNach(z, e, k);
   }
   k.plane();
 }
@@ -392,6 +402,7 @@ function freiFertig(k) {
   const z = ziehen;
   ziehen = null;
   zeigerForm(k);
+  k.fangAus();
   if (z.bezug) {
     const dx = z.x - z.x0, dy = z.y - z.y0;
     if (z.quelle) {
@@ -597,6 +608,7 @@ function plakette(ctx, u, k, text, sx, sy) {
 
 function beendeZiehen(k) {
   ziehen = null;
+  if (k.fangAus) k.fangAus();
   zeigerForm(k);
   k.plane();
 }
@@ -691,6 +703,7 @@ export const auswahl = registriereWerkzeug({
       ziehen.spur.push(e.sx, e.sy);
       ziehen.welt.push(e.x, e.y);
     }
+    if (ziehen.art === 'schieben') schiebeNach(ziehen, e, k);
     k.plane();
   },
 
@@ -700,7 +713,9 @@ export const auswahl = registriereWerkzeug({
     ziehen = null;
     if (z.art === 'offen') tippAuf({ ...e, x: z.x0, y: z.y0, umschalt: z.umschalt }, k);
     else if (z.art === 'schieben') {
-      const op = verschiebeOps(k.seite().id, beweglich(k), e.x - z.x0, e.y - z.y0);
+      schiebeNach(z, e, k);
+      k.fangAus();
+      const op = verschiebeOps(k.seite().id, beweglich(k), z.x - z.x0, z.y - z.y0);
       if (op) k.fuehreAus(op);
     } else if (z.art === 'drehen' || z.art === 'skalieren') {
       const m = abbildungVon(z, e);
@@ -869,6 +884,10 @@ function zeigeKontextmenue(e, k) {
     punkte = [];
     if (!einfach(k)) {
       if (hatAblage()) punkte.push({ text: t('auswahl.einfuegen-hier'), symbol: 'einfuegen', fn: () => fuegeEin(k, [e.x, e.y]) });
+      const bild = aktion('bildEinfuegen');
+      if (bild) punkte.push({ text: t('auswahl.bild-hier'), symbol: 'bildEinfuegen', fn: () => bild.ausfuehren(k, { ort: [e.x, e.y] }) });
+      const abl = aktion('bildAblage');
+      if (abl) punkte.push({ text: t('werkzeug.bildAblage'), symbol: 'bildAblage', fn: () => abl.ausfuehren(k, { ort: [e.x, e.y] }) });
       punkte.push({ text: t('auswahl.alles'), symbol: 'alles-waehlen', aus: !waehlbare(k).length, fn: () => waehleAlles(k) });
       const n = ausgeblendete(k).length;
       if (n) punkte.push({ text: t('auswahl.einblenden-n', n), symbol: 'einblenden', fn: () => zeigeAusgeblendete(k) });

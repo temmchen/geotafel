@@ -130,3 +130,88 @@ function winkelStrahl(x, y, opt) {
   const r = Math.round(w / opt.winkelSchritt) * opt.winkelSchritt * Math.PI / 180;
   return { art: 'halbgerade', a: [vx, vy], b: [vx + Math.cos(r), vy - Math.sin(r)] };
 }
+
+// MARK: Fang beim Verschieben ganzer Objekte
+
+const MAX_BEWEGT = 400;         // höchstens so viele Fangpunkte der bewegten Objekte werden geprüft
+const RASTER_ANTEIL = 0.35;     // Raster-Fang beim Verschieben: höchstens dieser Anteil der Rasterweite
+
+/// Fang beim Verschieben (und beim Verschieben einer Kopie): Die Objekte `bewegt` sollen um (dx|dy) mm versetzt
+/// werden; gesucht ist der nächstliegende Versatz, bei dem einer ihrer Fangpunkte genau auf einem Fangpunkt der
+/// Objekte `uebrige` liegt (Kopf an Fuß bei Vektoren, Ecke an Ecke, Punkt auf Punkt).
+///   opt = { radius (mm), raster (mm oder 0), ausser (Set von ids, die nicht als Ziel zählen), linien: true }
+///   → { dx, dy, art: 'ende' | 'punkt' | 'mitte' | 'zentrum' | 'linie' | 'raster' | 'frei', x, y, objekte }
+/// Rangfolge wie bei fange(): 1. Punkt/Endpunkt auf Punkt/Endpunkt; 2. Paare mit Mitte oder Zentrum; 3. Punkt oder
+/// Endpunkt auf eine Linie; 4. Raster (ein Punkt oder Endpunkt auf einen Rasterpunkt, kleinste Korrektur); 5. frei.
+/// (x|y) ist die Stelle der Markierung. Objekte ohne Fangpunkte (Freihand, Text) bleiben frei.
+export function fangeVersatz(bewegt, uebrige, dx, dy, opt = {}) {
+  const frei = { dx, dy, art: 'frei', x: 0, y: 0, objekte: [] };
+  const R = opt.radius || 0;
+  if (!(R > 0) || !bewegt || !bewegt.length) return frei;
+  const ausser = opt.ausser || null;
+
+  // Fangpunkte der bewegten Objekte am neuen Ort und ihre Grenzen
+  const eigene = [];
+  let g = null;
+  for (const o of bewegt) {
+    if (o.versteckt) continue;
+    for (const p of fangPunkte(o)) {
+      if (eigene.length >= MAX_BEWEGT) break;
+      const x = p[0] + dx, y = p[1] + dy;
+      eigene.push([x, y, p[2] || 'punkt']);
+      if (!g) g = [x, y, x, y];
+      else { if (x < g[0]) g[0] = x; if (y < g[1]) g[1] = y; if (x > g[2]) g[2] = x; if (y > g[3]) g[3] = y; }
+    }
+  }
+  if (!eigene.length) return frei;
+
+  const rang = (a) => RANG[a] || 1;
+  let best1 = null, best2 = null, bestL = null;   // { ex, ey, d, x, y, art, id }
+  const starke = eigene.filter((p) => rang(p[2]) === 1);
+  for (const o of uebrige || []) {
+    if (o.versteckt || (ausser && ausser.has(o.id))) continue;
+    if (!unbegrenzt(o)) {
+      const d = typDef(o);
+      const b = d.fangGrenzen ? d.fangGrenzen(o) : grenzen(o);
+      if (g[2] < b[0] - R || g[3] < b[1] - R || g[0] > b[2] + R || g[1] > b[3] + R) continue;
+    }
+    for (const q of fangPunkte(o)) {
+      const rq = rang(q[2] || 'punkt');
+      for (const p of eigene) {
+        const ex = q[0] - p[0], ey = q[1] - p[1];
+        if (Math.abs(ex) > R || Math.abs(ey) > R) continue;
+        const d = Math.hypot(ex, ey);
+        if (d > R) continue;
+        const r = Math.max(rq, rang(p[2]));
+        const b = r === 1 ? best1 : best2;
+        if (b && d >= b.d - 1e-9) continue;
+        const k = { ex, ey, d, x: q[0], y: q[1], art: r === 1 ? (q[2] || 'punkt') : (rq === 2 ? q[2] : p[2]), id: o.id };
+        if (r === 1) best1 = k; else best2 = k;
+      }
+    }
+    if (opt.linien !== false && !best1) {
+      for (const l of fangLinien(o)) {
+        for (const p of starke) {
+          const n = naechsterPunkt(l, p[0], p[1]);
+          if (n.abstand > R || (bestL && n.abstand >= bestL.d - 1e-9)) continue;
+          bestL = { ex: n.x - p[0], ey: n.y - p[1], d: n.abstand, x: n.x, y: n.y, art: 'linie', id: o.id };
+        }
+      }
+    }
+  }
+  const b = best1 || best2 || bestL;
+  if (b) return { dx: dx + b.ex, dy: dy + b.ey, art: b.art, x: b.x, y: b.y, objekte: idsVon(b.id) };
+
+  // Raster: der Punkt oder Endpunkt mit der kleinsten Korrektur
+  if (opt.raster > 0) {
+    const s = opt.raster, rr = Math.min(R, s * RASTER_ANTEIL);
+    let br = null;
+    for (const p of starke.length ? starke : eigene) {
+      const gx = Math.round(p[0] / s) * s, gy = Math.round(p[1] / s) * s;
+      const d = Math.hypot(gx - p[0], gy - p[1]);
+      if (d <= rr && (!br || d < br.d - 1e-9)) br = { ex: gx - p[0], ey: gy - p[1], d, x: gx, y: gy };
+    }
+    if (br) return { dx: dx + br.ex, dy: dy + br.ey, art: 'raster', x: br.x, y: br.y, objekte: [] };
+  }
+  return frei;
+}
