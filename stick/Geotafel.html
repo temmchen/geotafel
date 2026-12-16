@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.1.5 · Stick-Fassung · 16.12.2026 -->
+<!-- Geotafel 1.1.6 · Stick-Fassung · 16.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2592,7 +2592,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.1.5';
+const VERSION = '1.1.6';
 };
 
 // ── js/modell/objekte.js ──
@@ -3844,13 +3844,18 @@ __exportiere(__ns, { "istEingabefeld": () => istEingabefeld, "Eingabe": () => Ei
 //   ein Zeiger            → Vorrang-Griffe (Instrumente), sonst das aktive Werkzeug
 //   zwei Finger           → Tafel verschieben und zoomen (auf einem Instrument: dessen Geste)
 //   Leertaste/Mitteltaste → Tafel verschieben;  Mausrad → zoomen
-//   langes Drücken, rechte Maustaste (am Mac auch ctrl + Klick) → Ereignis 'kontextmenue'
+//   langes Drücken, rechte Maustaste (am Mac auch ctrl + Klick) → Ereignis 'kontextmenue'; mit dem Stift langes
+//   Halten bei Auswahl, Bemaßung, Text, Formel, Zeiger, Vektor, Punkt (nicht beim Zeichnen) und das Drücken am
+//   Apple Pencil Pro (die App ruft window.geotafelStiftMenue(x, y) auf)
 //   Doppeltipp            → Ereignis 'doppeltipp'
 // Ereignis für Werkzeuge: { id, art: 'stift'|'finger'|'maus', sx, sy (Bildschirm), x, y (Welt, mm), druck, t,
 //   umschalt, alt, strg, gross (große Kontaktfläche), punkte: [{ x, y, druck, t }] (alle Zwischenpunkte) }
 // Vorrang-Griff: Funktion (e, k) → null oder { zug(e), ende(e), abbruch(), geste?({ dx, dy, drehung, faktor, sx, sy }) }
 
 const LANG_MS = 550;
+const LANG_STIFT_MS = 700;   // Stift: etwas länger, damit ruhiges Ansetzen kein Menü öffnet
+// Werkzeuge, bei denen langes Halten mit dem Stift das Kontextmenü öffnet (beim Zeichnen bleibt der Stift ruhig)
+const STIFT_LANG = new Set(['auswahl', 'masse', 'text', 'formel', 'zeiger', 'vektor', 'punkt']);
 const TIPP_PX = 8;
 const DOPPEL_MS = 320;
 // Kontaktfläche (Breite/Höhe des Zeigers in CSS-Pixeln), ab der eine Berührung als Handballen gilt. Ein Finger meldet
@@ -3872,6 +3877,7 @@ class Eingabe {
     this.leertaste = false;
     this.stiftGesehen = false;
     this.langTimer = 0;
+    this.letzterStift = null;  // letzte Lage des Stifts (schwebend oder aufgesetzt), Fensterkoordinaten
     this.letzterTipp = null;
     this.zwei = null;
 
@@ -3882,6 +3888,8 @@ class Eingabe {
     el.addEventListener('pointercancel', (e) => this.hoch(e, true));
     el.addEventListener('wheel', (e) => this.rad(e), { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Drücken am Apple Pencil Pro (die App meldet es): Kontextmenü wie mit der rechten Maustaste
+    if (typeof window !== 'undefined') window.geotafelStiftMenue = (cx, cy) => this.stiftMenue(cx, cy);
     // Safari am Mac: Zoomgeste des Trackpads
     el.addEventListener('gesturestart', (e) => { e.preventDefault(); this.gesteZ = 1; });
     el.addEventListener('gesturechange', (e) => {
@@ -3935,7 +3943,7 @@ class Eingabe {
   }
 
   runter(pe) {
-    if (pe.pointerType === 'pen') this.stiftGesehen = true;
+    if (pe.pointerType === 'pen') { this.stiftGesehen = true; this.letzterStift = [pe.clientX, pe.clientY]; }
     const e = this.baue(pe, false);
     try { this.el.setPointerCapture(pe.pointerId); } catch (err) { /* Zeiger schon weg */ }
     const z = { id: e.id, art: e.art, sx: e.sx, sy: e.sy, x0: e.sx, y0: e.sy, t0: e.t, bewegt: false };
@@ -3994,9 +4002,30 @@ class Eingabe {
     };
   }
 
+  /// Kontextmenü an einer Stelle des Fensters (Drücken am Apple Pencil Pro); ohne Lage an der letzten Stiftlage.
+  /// Ein laufender Zug wird abgebrochen. Liefert true, wenn das Menü geöffnet wurde.
+  stiftMenue(cx, cy) {
+    const p = Number.isFinite(cx) && Number.isFinite(cy) ? [cx, cy] : this.letzterStift;
+    if (!p) return false;
+    const r = this.el.getBoundingClientRect();
+    if (p[0] < r.left || p[0] > r.right || p[1] < r.top || p[1] > r.bottom) return false;
+    const k = this.k, w = k.werkzeug();
+    clearTimeout(this.langTimer);
+    if (this.modus === 'werkzeug' && w && w.abbruch) w.abbruch(k.kontext);
+    if (this.modus === 'griff' && this.griff && this.griff.abbruch) this.griff.abbruch();
+    if (this.modus !== null) this.modus = 'rest';
+    const e = this.baue({ clientX: p[0], clientY: p[1], pointerType: 'pen', pointerId: -1, pressure: 0, timeStamp: performance.now(), button: 0 }, false);
+    k.melde('kontextmenue', e);
+    return true;
+  }
+
   langStart(e) {
     clearTimeout(this.langTimer);
-    if (e.art === 'stift') return;
+    const stift = e.art === 'stift';
+    if (stift) {
+      const w0 = this.k.werkzeug();
+      if (!w0 || !STIFT_LANG.has(w0.id)) return;
+    }
     this.langTimer = setTimeout(() => {
       const z = this.zeiger.get(e.id);
       if (!z || z.bewegt || this.zeiger.size !== 1) return;
@@ -4006,10 +4035,11 @@ class Eingabe {
       if (this.modus === 'griff' && this.griff && this.griff.abbruch) this.griff.abbruch();
       this.modus = 'rest';
       k.melde('kontextmenue', e);
-    }, LANG_MS);
+    }, stift ? LANG_STIFT_MS : LANG_MS);
   }
 
   bewegt(pe) {
+    if (pe.pointerType === 'pen') this.letzterStift = [pe.clientX, pe.clientY];
     const z = this.zeiger.get(pe.pointerId);
     const k = this.k;
     if (!z) {
@@ -14091,9 +14121,9 @@ function runde(punkte) {
 // ── js/werkzeuge/radierer.js ──
 __def["js/werkzeuge/radierer.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "seiteLeeren": () => seiteLeeren, "radierer": () => radierer });
-// radierer.js – Radierer: Teilradierer (zerschneidet Freihandstriche) und Objektradierer (entfernt berührte
-// Objekte ganz); Wischradierer mit der Handfläche; „Seite leeren“ mit Rückfrage. Gesperrte Objekte bleiben.
+__exportiere(__ns, { "seiteLeeren": () => seiteLeeren, "TEIL_GANZ": () => TEIL_GANZ, "radierer": () => radierer });
+// radierer.js – Radierer: Teilradierer (zerschneidet Freihandstriche und entfernt berührte Maße und Punkte ganz)
+// und Objektradierer (entfernt alle berührten Objekte ganz); Wischradierer mit der Handfläche; „Seite leeren“ mit Rückfrage. Gesperrte Objekte bleiben.
 // Radiert wird schon beim Ziehen; alle Operationen eines Zuges bilden über `kette` einen Rückgängig-Schritt.
 const { registriereWerkzeug } = __hole('js/werkzeuge/register.js');
 const { neueId, klon, grenzen, treffer } = __hole('js/modell/objekte.js');
@@ -14121,14 +14151,41 @@ function grenzenVon(o) {
   return g;
 }
 
-/// Teilradierer: Operationen für alle Freihandstriche, die der Weg berührt
+/// Typen, die auch der Teilradierer ganz entfernt (klein, ohne Teile: Bemaßung, Punkt)
+const TEIL_GANZ = new Set(['mass', 'punkt']);
+
+/// Proben entlang des Weges im Abstand von höchstens r/2 (schnelle Züge überspringen nichts)
+function proben(pfad, r) {
+  const p = [pfad[0], pfad[1]];
+  for (let j = 0; j + 3 < pfad.length; j += 2) {
+    const ax = pfad[j], ay = pfad[j + 1], bx = pfad[j + 2], by = pfad[j + 3];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r / 2)));
+    for (let s = 1; s <= n; s++) p.push(ax + (bx - ax) * s / n, ay + (by - ay) * s / n);
+  }
+  return p;
+}
+
+function beruehrt(o, pr, r) {
+  for (let s = 0; s + 1 < pr.length; s += 2) if (treffer(o, pr[s], pr[s + 1], r)) return true;
+  return false;
+}
+
+/// Teilradierer: Operationen für alle Freihandstriche, die der Weg berührt (dazu ganz: Maße und Punkte)
 function teilOps(seite, pfad, r) {
   const ops = [];
   const liste = seite.objekte;
+  let pr = null;
   // von hinten nach vorn, damit die Plätze der vorderen Objekte gültig bleiben
   for (let i = liste.length - 1; i >= 0; i--) {
     const o = liste[i];
-    if (o.typ !== 'strich' || o.gesperrt || o.versteckt) continue;
+    if (o.gesperrt || o.versteckt) continue;
+    if (TEIL_GANZ.has(o.typ)) {
+      if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
+      if (!pr) pr = proben(pfad, r);
+      if (beruehrt(o, pr, r)) ops.push({ art: 'entfernen', seite: seite.id, id: o.id });
+      continue;
+    }
+    if (o.typ !== 'strich') continue;
     const halb = ((o.stil && o.stil.staerke) || 0) / 2;
     if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
     const rest = radiereStrich(o.punkte, o.druck || null, pfad, r + halb);
@@ -14148,22 +14205,14 @@ function teilOps(seite, pfad, r) {
 
 /// Objektradierer: Operationen für alle Objekte, die der Weg berührt
 function objektOps(seite, pfad, r) {
-  // Weg in Schritte von höchstens r/2 zerlegen, damit schnelle Züge nichts überspringen
-  const proben = [pfad[0], pfad[1]];
-  for (let j = 0; j + 3 < pfad.length; j += 2) {
-    const ax = pfad[j], ay = pfad[j + 1], bx = pfad[j + 2], by = pfad[j + 3];
-    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r / 2)));
-    for (let s = 1; s <= n; s++) proben.push(ax + (bx - ax) * s / n, ay + (by - ay) * s / n);
-  }
+  const pr = proben(pfad, r);
   const ops = [];
   const liste = seite.objekte;
   for (let i = liste.length - 1; i >= 0; i--) {
     const o = liste[i];
     if (o.gesperrt || o.versteckt) continue;
     if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
-    for (let s = 0; s + 1 < proben.length; s += 2) {
-      if (treffer(o, proben[s], proben[s + 1], r)) { ops.push({ art: 'entfernen', seite: seite.id, id: o.id }); break; }
-    }
+    if (beruehrt(o, pr, r)) ops.push({ art: 'entfernen', seite: seite.id, id: o.id });
   }
   return ops;
 }
@@ -48251,7 +48300,7 @@ const de = {
   'werkzeug.hand': 'Hand',
   'werkzeug.hand.hilfe': 'Tafel verschieben. Mit zwei Fingern verschieben und zoomen geht mit jedem Werkzeug.',
   'werkzeug.radierer': 'Radierer',
-  'werkzeug.radierer.hilfe': 'Über Striche wischen, um sie wegzuradieren. Der Teilradierer schneidet Freihandstriche, der Objektradierer entfernt ganze Objekte.',
+  'werkzeug.radierer.hilfe': 'Über Striche wischen, um sie wegzuradieren. Der Teilradierer schneidet Freihandstriche und entfernt berührte Maße und Punkte, der Objektradierer entfernt ganze Objekte.',
   'zeichnen.radierer.art': 'Radierart',
   'zeichnen.radierer.teil': 'Teil',
   'zeichnen.radierer.objekt': 'Objekt',
@@ -48275,7 +48324,7 @@ const fr = {
   'werkzeug.hand': 'Main',
   'werkzeug.hand.hilfe': 'Déplacer le tableau. Avec deux doigts, on déplace et on zoome avec n’importe quel outil.',
   'werkzeug.radierer': 'Gomme',
-  'werkzeug.radierer.hilfe': 'Passer sur les traits pour les effacer. La gomme partielle coupe les traits à main levée, la gomme d’objet supprime des objets entiers.',
+  'werkzeug.radierer.hilfe': 'Passer sur les traits pour les effacer. La gomme partielle coupe les traits à main levée et supprime les cotes et points touchés, la gomme d’objet supprime des objets entiers.',
   'zeichnen.radierer.art': 'Type de gomme',
   'zeichnen.radierer.teil': 'Partielle',
   'zeichnen.radierer.objekt': 'Objet',
@@ -48299,7 +48348,7 @@ const en = {
   'werkzeug.hand': 'Hand',
   'werkzeug.hand.hilfe': 'Move the board. Two fingers move and zoom with any tool.',
   'werkzeug.radierer': 'Eraser',
-  'werkzeug.radierer.hilfe': 'Wipe over strokes to erase them. The partial eraser cuts freehand strokes, the object eraser removes whole objects.',
+  'werkzeug.radierer.hilfe': 'Wipe over strokes to erase them. The partial eraser cuts freehand strokes and removes touched dimensions and points, the object eraser removes whole objects.',
   'zeichnen.radierer.art': 'Eraser type',
   'zeichnen.radierer.teil': 'Partial',
   'zeichnen.radierer.objekt': 'Object',

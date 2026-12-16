@@ -2,13 +2,18 @@
 //   ein Zeiger            → Vorrang-Griffe (Instrumente), sonst das aktive Werkzeug
 //   zwei Finger           → Tafel verschieben und zoomen (auf einem Instrument: dessen Geste)
 //   Leertaste/Mitteltaste → Tafel verschieben;  Mausrad → zoomen
-//   langes Drücken, rechte Maustaste (am Mac auch ctrl + Klick) → Ereignis 'kontextmenue'
+//   langes Drücken, rechte Maustaste (am Mac auch ctrl + Klick) → Ereignis 'kontextmenue'; mit dem Stift langes
+//   Halten bei Auswahl, Bemaßung, Text, Formel, Zeiger, Vektor, Punkt (nicht beim Zeichnen) und das Drücken am
+//   Apple Pencil Pro (die App ruft window.geotafelStiftMenue(x, y) auf)
 //   Doppeltipp            → Ereignis 'doppeltipp'
 // Ereignis für Werkzeuge: { id, art: 'stift'|'finger'|'maus', sx, sy (Bildschirm), x, y (Welt, mm), druck, t,
 //   umschalt, alt, strg, gross (große Kontaktfläche), punkte: [{ x, y, druck, t }] (alle Zwischenpunkte) }
 // Vorrang-Griff: Funktion (e, k) → null oder { zug(e), ende(e), abbruch(), geste?({ dx, dy, drehung, faktor, sx, sy }) }
 
 const LANG_MS = 550;
+const LANG_STIFT_MS = 700;   // Stift: etwas länger, damit ruhiges Ansetzen kein Menü öffnet
+// Werkzeuge, bei denen langes Halten mit dem Stift das Kontextmenü öffnet (beim Zeichnen bleibt der Stift ruhig)
+const STIFT_LANG = new Set(['auswahl', 'masse', 'text', 'formel', 'zeiger', 'vektor', 'punkt']);
 const TIPP_PX = 8;
 const DOPPEL_MS = 320;
 // Kontaktfläche (Breite/Höhe des Zeigers in CSS-Pixeln), ab der eine Berührung als Handballen gilt. Ein Finger meldet
@@ -30,6 +35,7 @@ export class Eingabe {
     this.leertaste = false;
     this.stiftGesehen = false;
     this.langTimer = 0;
+    this.letzterStift = null;  // letzte Lage des Stifts (schwebend oder aufgesetzt), Fensterkoordinaten
     this.letzterTipp = null;
     this.zwei = null;
 
@@ -40,6 +46,8 @@ export class Eingabe {
     el.addEventListener('pointercancel', (e) => this.hoch(e, true));
     el.addEventListener('wheel', (e) => this.rad(e), { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Drücken am Apple Pencil Pro (die App meldet es): Kontextmenü wie mit der rechten Maustaste
+    if (typeof window !== 'undefined') window.geotafelStiftMenue = (cx, cy) => this.stiftMenue(cx, cy);
     // Safari am Mac: Zoomgeste des Trackpads
     el.addEventListener('gesturestart', (e) => { e.preventDefault(); this.gesteZ = 1; });
     el.addEventListener('gesturechange', (e) => {
@@ -93,7 +101,7 @@ export class Eingabe {
   }
 
   runter(pe) {
-    if (pe.pointerType === 'pen') this.stiftGesehen = true;
+    if (pe.pointerType === 'pen') { this.stiftGesehen = true; this.letzterStift = [pe.clientX, pe.clientY]; }
     const e = this.baue(pe, false);
     try { this.el.setPointerCapture(pe.pointerId); } catch (err) { /* Zeiger schon weg */ }
     const z = { id: e.id, art: e.art, sx: e.sx, sy: e.sy, x0: e.sx, y0: e.sy, t0: e.t, bewegt: false };
@@ -152,9 +160,30 @@ export class Eingabe {
     };
   }
 
+  /// Kontextmenü an einer Stelle des Fensters (Drücken am Apple Pencil Pro); ohne Lage an der letzten Stiftlage.
+  /// Ein laufender Zug wird abgebrochen. Liefert true, wenn das Menü geöffnet wurde.
+  stiftMenue(cx, cy) {
+    const p = Number.isFinite(cx) && Number.isFinite(cy) ? [cx, cy] : this.letzterStift;
+    if (!p) return false;
+    const r = this.el.getBoundingClientRect();
+    if (p[0] < r.left || p[0] > r.right || p[1] < r.top || p[1] > r.bottom) return false;
+    const k = this.k, w = k.werkzeug();
+    clearTimeout(this.langTimer);
+    if (this.modus === 'werkzeug' && w && w.abbruch) w.abbruch(k.kontext);
+    if (this.modus === 'griff' && this.griff && this.griff.abbruch) this.griff.abbruch();
+    if (this.modus !== null) this.modus = 'rest';
+    const e = this.baue({ clientX: p[0], clientY: p[1], pointerType: 'pen', pointerId: -1, pressure: 0, timeStamp: performance.now(), button: 0 }, false);
+    k.melde('kontextmenue', e);
+    return true;
+  }
+
   langStart(e) {
     clearTimeout(this.langTimer);
-    if (e.art === 'stift') return;
+    const stift = e.art === 'stift';
+    if (stift) {
+      const w0 = this.k.werkzeug();
+      if (!w0 || !STIFT_LANG.has(w0.id)) return;
+    }
     this.langTimer = setTimeout(() => {
       const z = this.zeiger.get(e.id);
       if (!z || z.bewegt || this.zeiger.size !== 1) return;
@@ -164,10 +193,11 @@ export class Eingabe {
       if (this.modus === 'griff' && this.griff && this.griff.abbruch) this.griff.abbruch();
       this.modus = 'rest';
       k.melde('kontextmenue', e);
-    }, LANG_MS);
+    }, stift ? LANG_STIFT_MS : LANG_MS);
   }
 
   bewegt(pe) {
+    if (pe.pointerType === 'pen') this.letzterStift = [pe.clientX, pe.clientY];
     const z = this.zeiger.get(pe.pointerId);
     const k = this.k;
     if (!z) {

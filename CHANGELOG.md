@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.1.6 – 16.12.2026
+
+- Radierer: Auch der Teilradierer (Grundeinstellung) entfernt jetzt berührte **Maße** und **Punkte** ganz. Strecken,
+  Kreise und andere Konstruktionen bleiben wie bisher; die entfernt weiter der Objektradierer.
+- Apple Pencil: Langes Halten (0,7 s) öffnet bei Auswahl, Bemaßung, Punkt, Text, Formel, Zeiger und Vektor das
+  Kontextmenü wie die rechte Maustaste. Beim Zeichnen bleibt das aus, damit ruhiges Ansetzen kein Menü öffnet.
+- iPad-App: **Drücken am Apple Pencil Pro** öffnet das Kontextmenü an der Stiftspitze, bei jedem Werkzeug. Die
+  Einstellung des iPad für das Drücken (Kurzbefehl oder Ignorieren) wird beachtet.
+
 ## 1.1.5 – 16.12.2026
 
 - Griechische Buchstaben wie in LaTeX: Auf der Tafel (Bemaßung, Winkel, Punktnamen, Beschriftungen, Zeiger) stehen

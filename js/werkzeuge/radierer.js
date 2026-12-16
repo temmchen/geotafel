@@ -1,5 +1,5 @@
-// radierer.js – Radierer: Teilradierer (zerschneidet Freihandstriche) und Objektradierer (entfernt berührte
-// Objekte ganz); Wischradierer mit der Handfläche; „Seite leeren“ mit Rückfrage. Gesperrte Objekte bleiben.
+// radierer.js – Radierer: Teilradierer (zerschneidet Freihandstriche und entfernt berührte Maße und Punkte ganz)
+// und Objektradierer (entfernt alle berührten Objekte ganz); Wischradierer mit der Handfläche; „Seite leeren“ mit Rückfrage. Gesperrte Objekte bleiben.
 // Radiert wird schon beim Ziehen; alle Operationen eines Zuges bilden über `kette` einen Rückgängig-Schritt.
 import { registriereWerkzeug } from './register.js';
 import { neueId, klon, grenzen, treffer } from '../modell/objekte.js';
@@ -27,14 +27,41 @@ function grenzenVon(o) {
   return g;
 }
 
-/// Teilradierer: Operationen für alle Freihandstriche, die der Weg berührt
+/// Typen, die auch der Teilradierer ganz entfernt (klein, ohne Teile: Bemaßung, Punkt)
+export const TEIL_GANZ = new Set(['mass', 'punkt']);
+
+/// Proben entlang des Weges im Abstand von höchstens r/2 (schnelle Züge überspringen nichts)
+function proben(pfad, r) {
+  const p = [pfad[0], pfad[1]];
+  for (let j = 0; j + 3 < pfad.length; j += 2) {
+    const ax = pfad[j], ay = pfad[j + 1], bx = pfad[j + 2], by = pfad[j + 3];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r / 2)));
+    for (let s = 1; s <= n; s++) p.push(ax + (bx - ax) * s / n, ay + (by - ay) * s / n);
+  }
+  return p;
+}
+
+function beruehrt(o, pr, r) {
+  for (let s = 0; s + 1 < pr.length; s += 2) if (treffer(o, pr[s], pr[s + 1], r)) return true;
+  return false;
+}
+
+/// Teilradierer: Operationen für alle Freihandstriche, die der Weg berührt (dazu ganz: Maße und Punkte)
 function teilOps(seite, pfad, r) {
   const ops = [];
   const liste = seite.objekte;
+  let pr = null;
   // von hinten nach vorn, damit die Plätze der vorderen Objekte gültig bleiben
   for (let i = liste.length - 1; i >= 0; i--) {
     const o = liste[i];
-    if (o.typ !== 'strich' || o.gesperrt || o.versteckt) continue;
+    if (o.gesperrt || o.versteckt) continue;
+    if (TEIL_GANZ.has(o.typ)) {
+      if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
+      if (!pr) pr = proben(pfad, r);
+      if (beruehrt(o, pr, r)) ops.push({ art: 'entfernen', seite: seite.id, id: o.id });
+      continue;
+    }
+    if (o.typ !== 'strich') continue;
     const halb = ((o.stil && o.stil.staerke) || 0) / 2;
     if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
     const rest = radiereStrich(o.punkte, o.druck || null, pfad, r + halb);
@@ -54,22 +81,14 @@ function teilOps(seite, pfad, r) {
 
 /// Objektradierer: Operationen für alle Objekte, die der Weg berührt
 function objektOps(seite, pfad, r) {
-  // Weg in Schritte von höchstens r/2 zerlegen, damit schnelle Züge nichts überspringen
-  const proben = [pfad[0], pfad[1]];
-  for (let j = 0; j + 3 < pfad.length; j += 2) {
-    const ax = pfad[j], ay = pfad[j + 1], bx = pfad[j + 2], by = pfad[j + 3];
-    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r / 2)));
-    for (let s = 1; s <= n; s++) proben.push(ax + (bx - ax) * s / n, ay + (by - ay) * s / n);
-  }
+  const pr = proben(pfad, r);
   const ops = [];
   const liste = seite.objekte;
   for (let i = liste.length - 1; i >= 0; i--) {
     const o = liste[i];
     if (o.gesperrt || o.versteckt) continue;
     if (!beruehrtGrenzen(grenzenVon(o), pfad, r)) continue;
-    for (let s = 0; s + 1 < proben.length; s += 2) {
-      if (treffer(o, proben[s], proben[s + 1], r)) { ops.push({ art: 'entfernen', seite: seite.id, id: o.id }); break; }
-    }
+    if (beruehrt(o, pr, r)) ops.push({ art: 'entfernen', seite: seite.id, id: o.id });
   }
   return ops;
 }
