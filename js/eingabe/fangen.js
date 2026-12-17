@@ -57,7 +57,7 @@ export function einrichten(k) {
       raster: e.rasterFang ? rasterSchritt(seite) : 0,
       ausser,
     });
-    const neu = r.art === 'frei' ? null : { x: r.x, y: r.y, art: r.art };
+    const neu = r.art === 'frei' ? null : { x: r.x, y: r.y, art: r.art, flucht: r.flucht || null };
     if (neu || marke) { marke = neu; k.plane('aktiv'); }
     return r;
   };
@@ -86,8 +86,25 @@ export function einrichten(k) {
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = akzent;
       ctx.fillStyle = akzent;
+      if (marke.flucht) {
+        // Fluchtlinien (Rahmen an Rahmen): gestrichelt vom Ziel bis zum bewegten Rahmen
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        for (const l of marke.flucht) {
+          const [ax, ay] = k.kamera.zuSchirm(l[0], l[1]), [bx, by] = k.kamera.zuSchirm(l[2], l[3]);
+          const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len * 24, uy = (by - ay) / len * 24;
+          ctx.moveTo(ax - ux, ay - uy);
+          ctx.lineTo(bx + ux, by + uy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.beginPath();
-      if (marke.art === 'raster') {
+      if (marke.flucht) {
+        // nur die Linien
+      } else if (marke.art === 'raster') {
         ctx.arc(sx, sy, 4, 0, 2 * Math.PI);
         ctx.globalAlpha = 0.7;
         ctx.stroke();

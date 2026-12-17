@@ -100,7 +100,14 @@ registriereWerkzeug({
     }
     if (!druck.weit) return;
     if (druck.art === 'drehen') druck.neu = gedreht(druck.dreh, e.sx - druck.sx, e.sy - druck.sy);
-    else if (druck.art === 'schieben') { druck.dx = e.x - druck.start[0]; druck.dy = e.y - druck.start[1]; }
+    else if (druck.art === 'schieben') {
+      // Einrasten wie im Auswahl-Werkzeug (Ecken an Punkten, Linien und am Raster; Alt = frei)
+      const f = k.fangVersatz([druck.o], e.x - druck.start[0], e.y - druck.start[1], {
+        finger: e.art === 'finger', aus: !!e.alt, ausser: [druck.o.id],
+      });
+      druck.dx = f.dx;
+      druck.dy = f.dy;
+    }
     k.plane('aktiv');
   },
   ende(e, k) {

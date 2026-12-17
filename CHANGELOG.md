@@ -1,5 +1,22 @@
 # Änderungen
 
+## 1.2.1 – 17.12.2026
+
+- **Einrasten beim Verschieben neu gebaut** – es greift jetzt bei allen Objekten, nicht nur bei Vektoren und Strecken:
+  - **Raster:** Bei sichtbarem Raster liegt ein verschobenes Objekt danach wie ein gezeichnetes auf dem Raster
+    (waagrecht und senkrecht getrennt, im ganzen Fangradius). Vorher rastete es nur ganz nahe am Rasterpunkt ein –
+    meist blieb das Objekt neben dem Raster liegen.
+  - **Kreise** rasten auch mit ihren vier Scheitelpunkten an Punkten und Endpunkten ein (der Kreis läuft dann durch
+    den Punkt), nicht nur mit dem Mittelpunkt.
+  - **Linien an Punkte:** Eine verschobene Strecke, Gerade oder ein Kreis legt sich mit der Linie an einen fremden
+    Punkt oder Endpunkt (bisher nur umgekehrt: eigener Punkt auf fremde Linie).
+  - **Texte, Formeln, Stempel und Maße** stellen sich mit ihrem Rahmen in eine Flucht mit anderen solchen Objekten
+    (Kante an Kante, Mitte an Mitte, Ecke auf Ecke); gestrichelte Linien zeigen die Flucht. Neben einem Punkt bleibt
+    ein Text frei – Beschriftungen kleben nicht.
+  - **Körper-Werkzeug:** Ein mit dem Körper-Werkzeug verschobener Körper rastet jetzt ebenso ein.
+  - Freihandstriche bleiben bewusst frei. Mit gedrückter Alt-Taste ist jede Bewegung frei; abschaltbar unter
+    Einstellungen › Eingabe („Einrasten beim Verschieben“, Raster über „Raster-Fang“).
+
 ## 1.2.0 – 16.12.2026
 
 - **Einrasten beim Verschieben und Kopieren:** Wer mit dem Auswahlwerkzeug Objekte verschiebt (auch „Verschieben“ und

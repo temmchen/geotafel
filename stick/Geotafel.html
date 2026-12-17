@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.2.0 · Stick-Fassung · 16.12.2026 -->
+<!-- Geotafel 1.2.1 · Stick-Fassung · 17.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2638,7 +2638,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 };
 
 // ── js/modell/objekte.js ──
@@ -3581,7 +3581,7 @@ function linienGrenzen(l) {
 // ── js/kern/fang.js ──
 __def["js/kern/fang.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "fange": () => fange, "fangeVersatz": () => fangeVersatz });
+__exportiere(__ns, { "fange": () => fange, "versatzPunkte": () => versatzPunkte, "fangeVersatz": () => fangeVersatz });
 // fang.js – Fangen (Magnet) an Punkten, Schnittpunkten, Linien, Raster und Winkeln (rein, ohne DOM).
 //   fange(x, y, quellen, opt) → { x, y, art, objekte: [ids], linie? }
 //   art: 'punkt' | 'ende' | 'schnitt' | 'mitte' | 'zentrum' | 'linie' | 'raster' | 'winkel' | 'frei'
@@ -3718,50 +3718,94 @@ function winkelStrahl(x, y, opt) {
 // MARK: Fang beim Verschieben ganzer Objekte
 
 const MAX_BEWEGT = 400;         // höchstens so viele Fangpunkte der bewegten Objekte werden geprüft
-const RASTER_ANTEIL = 0.35;     // Raster-Fang beim Verschieben: höchstens dieser Anteil der Rasterweite
+const MAX_LINIEN_BEWEGT = 60;   // höchstens so viele Linien der bewegten Objekte werden an fremde Punkte gelegt
+const OHNE_RAHMEN = new Set(['strich']);   // Freihand bleibt beim Verschieben frei (Handschrift soll nicht kleben)
+
+/// Fangpunkte eines Objekts für das Verschieben: seine Fangpunkte, beim Kreis zusätzlich die vier Scheitel; Objekte
+/// ohne eigene Fangpunkte (Text, Formel, Stempel, Maß …) bekommen die Ecken und die Mitte ihres Rahmens (Art 'rahmen').
+function versatzPunkte(o) {
+  const p = fangPunkte(o).map((q) => [q[0], q[1], q[2] || 'punkt']);
+  if (o.typ === 'kreis' && o.mitte && o.r > 0) {
+    const [mx, my] = o.mitte, r = o.r;
+    p.push([mx + r, my, 'punkt'], [mx - r, my, 'punkt'], [mx, my + r, 'punkt'], [mx, my - r, 'punkt']);
+  }
+  if (!p.length && !unbegrenzt(o) && !OHNE_RAHMEN.has(o.typ)) {
+    const g = grenzen(o);
+    if (g && g.every(Number.isFinite) && (g[2] > g[0] || g[3] > g[1])) {
+      p.push([g[0], g[1], 'rahmen'], [g[2], g[1], 'rahmen'], [g[2], g[3], 'rahmen'], [g[0], g[3], 'rahmen'],
+        [(g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 'rahmen']);
+    }
+  }
+  return p;
+}
 
 /// Fang beim Verschieben (und beim Verschieben einer Kopie): Die Objekte `bewegt` sollen um (dx|dy) mm versetzt
-/// werden; gesucht ist der nächstliegende Versatz, bei dem einer ihrer Fangpunkte genau auf einem Fangpunkt der
-/// Objekte `uebrige` liegt (Kopf an Fuß bei Vektoren, Ecke an Ecke, Punkt auf Punkt).
+/// werden; gesucht ist der nächstliegende Versatz, bei dem sie an den Objekten `uebrige` oder am Raster einrasten.
 ///   opt = { radius (mm), raster (mm oder 0), ausser (Set von ids, die nicht als Ziel zählen), linien: true }
-///   → { dx, dy, art: 'ende' | 'punkt' | 'mitte' | 'zentrum' | 'linie' | 'raster' | 'frei', x, y, objekte }
-/// Rangfolge wie bei fange(): 1. Punkt/Endpunkt auf Punkt/Endpunkt; 2. Paare mit Mitte oder Zentrum; 3. Punkt oder
-/// Endpunkt auf eine Linie; 4. Raster (ein Punkt oder Endpunkt auf einen Rasterpunkt, kleinste Korrektur); 5. frei.
-/// (x|y) ist die Stelle der Markierung. Objekte ohne Fangpunkte (Freihand, Text) bleiben frei.
+///   → { dx, dy, art: 'ende' | 'punkt' | 'mitte' | 'zentrum' | 'rahmen' | 'linie' | 'raster' | 'flucht' | 'frei',
+///       x, y, objekte, flucht?: [[x1, y1, x2, y2], …] }
+/// Rangfolge: 1. Punkt/Endpunkt/Ecke auf Punkt/Endpunkt/Ecke (Kopf an Fuß, Kreis-Scheitel, Rahmenecke auf Rahmenecke);
+/// 2. Paare mit Mitte oder Zentrum; 3. Punkt auf eine fremde Linie oder eigene Linie an einen fremden Punkt;
+/// 4. Raster – waagrecht und senkrecht getrennt, im ganzen Fangradius (höchstens die halbe Rasterweite): Bei sichtbarem
+/// Raster liegt ein verschobenes Objekt wie ein gezeichnetes auf dem Raster; 5. Rahmen von Text, Formel, Stempel …
+/// in einer Flucht mit anderen solchen Rahmen (Kante an Kante, Mitte an Mitte; je Achse getrennt); 6. frei.
+/// (x|y) ist die Stelle der Markierung. Rahmenpunkte rasten nur an Rahmenpunkten ein (ein Text neben einem Punkt
+/// bleibt frei), Freihandstriche gar nicht.
 function fangeVersatz(bewegt, uebrige, dx, dy, opt = {}) {
   const frei = { dx, dy, art: 'frei', x: 0, y: 0, objekte: [] };
   const R = opt.radius || 0;
   if (!(R > 0) || !bewegt || !bewegt.length) return frei;
   const ausser = opt.ausser || null;
+  const rang = (a) => RANG[a] || 1;
 
-  // Fangpunkte der bewegten Objekte am neuen Ort und ihre Grenzen
-  const eigene = [];
+  // Fangpunkte und Linien der bewegten Objekte am neuen Ort und ihre Grenzen
+  const eigene = [];          // echte Fangpunkte
+  const rahmen = [];          // Rahmenpunkte der Objekte ohne Fangpunkte
+  const eigeneLinien = [];
   let g = null;
   for (const o of bewegt) {
     if (o.versteckt) continue;
-    for (const p of fangPunkte(o)) {
-      if (eigene.length >= MAX_BEWEGT) break;
+    for (const p of versatzPunkte(o)) {
+      if (eigene.length + rahmen.length >= MAX_BEWEGT) break;
       const x = p[0] + dx, y = p[1] + dy;
-      eigene.push([x, y, p[2] || 'punkt']);
+      (p[2] === 'rahmen' ? rahmen : eigene).push([x, y, p[2]]);
       if (!g) g = [x, y, x, y];
       else { if (x < g[0]) g[0] = x; if (y < g[1]) g[1] = y; if (x > g[2]) g[2] = x; if (y > g[3]) g[3] = y; }
     }
+    if (opt.linien !== false) {
+      for (const l of fangLinien(o)) if (eigeneLinien.length < MAX_LINIEN_BEWEGT) eigeneLinien.push(l);
+    }
   }
-  if (!eigene.length) return frei;
+  if (!g && !eigeneLinien.length) return frei;
 
-  const rang = (a) => RANG[a] || 1;
   let best1 = null, best2 = null, bestL = null;   // { ex, ey, d, x, y, art, id }
+  let fluchtX = null, fluchtY = null;             // { e, d, px, py, qx, qy, id }
   const starke = eigene.filter((p) => rang(p[2]) === 1);
   for (const o of uebrige || []) {
     if (o.versteckt || (ausser && ausser.has(o.id))) continue;
-    if (!unbegrenzt(o)) {
+    let nahX = true, nahY = true;
+    if (g && !unbegrenzt(o)) {
       const d = typDef(o);
       const b = d.fangGrenzen ? d.fangGrenzen(o) : grenzen(o);
-      if (g[2] < b[0] - R || g[3] < b[1] - R || g[0] > b[2] + R || g[1] > b[3] + R) continue;
+      nahX = !(g[2] < b[0] - R || g[0] > b[2] + R);
+      nahY = !(g[3] < b[1] - R || g[1] > b[3] + R);
     }
-    for (const q of fangPunkte(o)) {
-      const rq = rang(q[2] || 'punkt');
-      for (const p of eigene) {
+    if (!nahX && !nahY) continue;
+    const nah = nahX && nahY;
+    const ziele = (nah || rahmen.length) ? versatzPunkte(o) : [];
+    for (const q of ziele) {
+      const istRahmen = q[2] === 'rahmen';
+      if (istRahmen) {
+        // Flucht: Rahmen an Rahmen, je Achse getrennt
+        for (const p of rahmen) {
+          const ex = q[0] - p[0], ey = q[1] - p[1];
+          if (Math.abs(ex) <= R && (!fluchtX || Math.abs(ex) < fluchtX.d - 1e-9)) fluchtX = { e: ex, d: Math.abs(ex), px: p[0], py: p[1], qx: q[0], qy: q[1], id: o.id };
+          if (Math.abs(ey) <= R && (!fluchtY || Math.abs(ey) < fluchtY.d - 1e-9)) fluchtY = { e: ey, d: Math.abs(ey), px: p[0], py: p[1], qx: q[0], qy: q[1], id: o.id };
+        }
+      }
+      if (!nah) continue;
+      const rq = rang(q[2]);
+      for (const p of istRahmen ? rahmen : eigene) {
         const ex = q[0] - p[0], ey = q[1] - p[1];
         if (Math.abs(ex) > R || Math.abs(ey) > R) continue;
         const d = Math.hypot(ex, ey);
@@ -3769,11 +3813,19 @@ function fangeVersatz(bewegt, uebrige, dx, dy, opt = {}) {
         const r = Math.max(rq, rang(p[2]));
         const b = r === 1 ? best1 : best2;
         if (b && d >= b.d - 1e-9) continue;
-        const k = { ex, ey, d, x: q[0], y: q[1], art: r === 1 ? (q[2] || 'punkt') : (rq === 2 ? q[2] : p[2]), id: o.id };
+        const k = { ex, ey, d, x: q[0], y: q[1], art: r === 1 ? q[2] : (rq === 2 ? q[2] : p[2]), id: o.id };
         if (r === 1) best1 = k; else best2 = k;
       }
+      // eigene Linie an einen fremden Punkt oder Endpunkt
+      if (!best1 && !istRahmen && rq === 1) {
+        for (const l of eigeneLinien) {
+          const n = naechsterPunkt(l, q[0] - dx, q[1] - dy);
+          if (n.abstand > R || (bestL && n.abstand >= bestL.d - 1e-9)) continue;
+          bestL = { ex: q[0] - dx - n.x, ey: q[1] - dy - n.y, d: n.abstand, x: q[0], y: q[1], art: 'linie', id: o.id };
+        }
+      }
     }
-    if (opt.linien !== false && !best1) {
+    if (nah && opt.linien !== false && !best1) {
       for (const l of fangLinien(o)) {
         for (const p of starke) {
           const n = naechsterPunkt(l, p[0], p[1]);
@@ -3786,16 +3838,34 @@ function fangeVersatz(bewegt, uebrige, dx, dy, opt = {}) {
   const b = best1 || best2 || bestL;
   if (b) return { dx: dx + b.ex, dy: dy + b.ey, art: b.art, x: b.x, y: b.y, objekte: idsVon(b.id) };
 
-  // Raster: der Punkt oder Endpunkt mit der kleinsten Korrektur
-  if (opt.raster > 0) {
-    const s = opt.raster, rr = Math.min(R, s * RASTER_ANTEIL);
+  // Raster: je Achse getrennt; es zählt der Punkt oder Endpunkt mit der kleinsten Korrektur
+  if (opt.raster > 0 && eigene.length) {
+    const s = opt.raster, rr = Math.min(R, s / 2);
     let br = null;
     for (const p of starke.length ? starke : eigene) {
       const gx = Math.round(p[0] / s) * s, gy = Math.round(p[1] / s) * s;
-      const d = Math.hypot(gx - p[0], gy - p[1]);
-      if (d <= rr && (!br || d < br.d - 1e-9)) br = { ex: gx - p[0], ey: gy - p[1], d, x: gx, y: gy };
+      let ex = gx - p[0], ey = gy - p[1];
+      const okX = Math.abs(ex) <= rr + 1e-9, okY = Math.abs(ey) <= rr + 1e-9;
+      if (!okX && !okY) continue;
+      if (!okX) ex = 0;
+      if (!okY) ey = 0;
+      const d = (okX ? Math.abs(ex) : 2 * rr) + (okY ? Math.abs(ey) : 2 * rr);
+      if (!br || d < br.d - 1e-9) br = { ex, ey, d, x: p[0] + ex, y: p[1] + ey };
     }
     if (br) return { dx: dx + br.ex, dy: dy + br.ey, art: 'raster', x: br.x, y: br.y, objekte: [] };
+  }
+
+  // Flucht der Rahmen
+  if (fluchtX || fluchtY) {
+    const ex = fluchtX ? fluchtX.e : 0, ey = fluchtY ? fluchtY.e : 0;
+    const flucht = [];
+    if (fluchtX) flucht.push([fluchtX.qx, fluchtX.qy, fluchtX.qx, fluchtX.py + ey]);
+    if (fluchtY) flucht.push([fluchtY.qx, fluchtY.qy, fluchtY.px + ex, fluchtY.qy]);
+    const erst = fluchtX || fluchtY;
+    return {
+      dx: dx + ex, dy: dy + ey, art: 'flucht', x: erst.qx, y: erst.qy, flucht,
+      objekte: idsVon(fluchtX && fluchtX.id, fluchtY && fluchtY.id),
+    };
   }
   return frei;
 }
@@ -3864,7 +3934,7 @@ function einrichten(k) {
       raster: e.rasterFang ? rasterSchritt(seite) : 0,
       ausser,
     });
-    const neu = r.art === 'frei' ? null : { x: r.x, y: r.y, art: r.art };
+    const neu = r.art === 'frei' ? null : { x: r.x, y: r.y, art: r.art, flucht: r.flucht || null };
     if (neu || marke) { marke = neu; k.plane('aktiv'); }
     return r;
   };
@@ -3893,8 +3963,25 @@ function einrichten(k) {
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = akzent;
       ctx.fillStyle = akzent;
+      if (marke.flucht) {
+        // Fluchtlinien (Rahmen an Rahmen): gestrichelt vom Ziel bis zum bewegten Rahmen
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        for (const l of marke.flucht) {
+          const [ax, ay] = k.kamera.zuSchirm(l[0], l[1]), [bx, by] = k.kamera.zuSchirm(l[2], l[3]);
+          const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len * 24, uy = (by - ay) / len * 24;
+          ctx.moveTo(ax - ux, ay - uy);
+          ctx.lineTo(bx + ux, by + uy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.beginPath();
-      if (marke.art === 'raster') {
+      if (marke.flucht) {
+        // nur die Linien
+      } else if (marke.art === 'raster') {
         ctx.arc(sx, sy, 4, 0, 2 * Math.PI);
         ctx.globalAlpha = 0.7;
         ctx.stroke();
@@ -40457,7 +40544,14 @@ registriereWerkzeug({
     }
     if (!druck.weit) return;
     if (druck.art === 'drehen') druck.neu = gedreht(druck.dreh, e.sx - druck.sx, e.sy - druck.sy);
-    else if (druck.art === 'schieben') { druck.dx = e.x - druck.start[0]; druck.dy = e.y - druck.start[1]; }
+    else if (druck.art === 'schieben') {
+      // Einrasten wie im Auswahl-Werkzeug (Ecken an Punkten, Linien und am Raster; Alt = frei)
+      const f = k.fangVersatz([druck.o], e.x - druck.start[0], e.y - druck.start[1], {
+        finger: e.art === 'finger', aus: !!e.alt, ausser: [druck.o.id],
+      });
+      druck.dx = f.dx;
+      druck.dy = f.dy;
+    }
     k.plane('aktiv');
   },
   ende(e, k) {
@@ -49288,7 +49382,7 @@ const __standard = {
     'einst.rasterFang': 'Raster-Fang',
     'einst.winkelFang': 'Winkel-Fang (15°)',
     'einst.objektFang': 'Einrasten beim Verschieben',
-    'einst.objektFang.hinweis': 'Beim Verschieben und beim Verschieben einer Kopie rasten Endpunkte, Ecken und Punkte an anderen Objekten und am Raster ein (z. B. Vektor Kopf an Fuß). Mit gedrückter Alt-Taste bleibt die Bewegung frei.',
+    'einst.objektFang.hinweis': 'Beim Verschieben und beim Verschieben einer Kopie rasten Endpunkte, Ecken, Punkte und Kreise an anderen Objekten ein (z. B. Vektor Kopf an Fuß), Linien legen sich an Punkte, und bei sichtbarem Raster liegt das Objekt danach auf dem Raster. Texte und Formeln stellen sich in eine Flucht mit anderen. Freihandstriche bleiben frei. Mit gedrückter Alt-Taste bleibt die Bewegung frei.',
     'einst.papier': 'Papier',
     'einst.tafel': 'Tafelfarbe',
     'einst.kal.text': 'Lege ein echtes Lineal an die Strecke und stelle sie so ein, dass sie genau {0} cm lang ist.',
@@ -49387,7 +49481,7 @@ const __standard = {
     'einst.rasterFang': 'Accrochage à la grille',
     'einst.winkelFang': 'Accrochage angulaire (15°)',
     'einst.objektFang': 'Accrochage au déplacement',
-    'einst.objektFang.hinweis': 'Lors du déplacement (aussi d’une copie), les extrémités, sommets et points s’accrochent aux autres objets et à la grille (p. ex. vecteurs bout à bout). Avec la touche Alt, le déplacement reste libre.',
+    'einst.objektFang.hinweis': 'Lors du déplacement (aussi d’une copie), les extrémités, sommets, points et cercles s’accrochent aux autres objets (p. ex. vecteurs bout à bout), les lignes se posent sur les points et, si la grille est visible, l’objet se place sur la grille. Les textes et formules s’alignent sur les autres. Les traits à main levée restent libres. Avec la touche Alt, le déplacement reste libre.',
     'einst.papier': 'Papier',
     'einst.tafel': 'Couleur du tableau',
     'einst.kal.text': 'Pose une vraie règle contre le segment et règle-le pour qu’il mesure exactement {0} cm.',
@@ -49486,7 +49580,7 @@ const __standard = {
     'einst.rasterFang': 'Snap to grid',
     'einst.winkelFang': 'Angle snap (15°)',
     'einst.objektFang': 'Snap while moving',
-    'einst.objektFang.hinweis': 'While moving objects (or a copy), end points, corners and points snap to other objects and to the grid (e.g. vectors head to tail). Hold Alt to move freely.',
+    'einst.objektFang.hinweis': 'While moving objects (or a copy), end points, corners, points and circles snap to other objects (e.g. vectors head to tail), lines snap onto points and, with a visible grid, the object lands on the grid. Texts and formulas align with each other. Freehand strokes stay free. Hold Alt to move freely.',
     'einst.papier': 'Paper',
     'einst.tafel': 'Board colour',
     'einst.kal.text': 'Hold a real ruler against the line and adjust it until it is exactly {0} cm long.',

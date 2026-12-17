@@ -60,7 +60,7 @@ test('Einstellung „Einrasten beim Verschieben“ aus: die Bewegung bleibt frei
   expect(Math.hypot(b.von[0] - 90, b.von[1] - 80)).toBeGreaterThan(0.5);
 });
 
-test('Verschieben am Raster: Endpunkte rasten nahe am Rasterpunkt ein, dazwischen frei', async ({ page }) => {
+test('Verschieben am Raster: Endpunkte liegen danach wie gezeichnet auf dem Raster, ohne Raster-Fang frei', async ({ page }) => {
   await oeffne(page, '?lang=de');
   await lege(page, [{ id: 's', typ: 'strecke', von: [40, 40], bis: [70, 40], stil: STIL }]);
   await werkzeug(page, 'auswahl');
@@ -68,11 +68,62 @@ test('Verschieben am Raster: Endpunkte rasten nahe am Rasterpunkt ein, dazwische
   let s = await vek(page, 's');
   expect(s.von[0]).toBeCloseTo(60, 6);
   expect(s.von[1]).toBeCloseTo(70, 6);
-  // 2,5 mm neben dem Raster: bleibt, wo es abgelegt wurde
-  await zieheWelt(page, [[75, 70], [75 + 2.5, 70 + 2.5]], 'maus');
+  // auch mitten zwischen den Rasterpunkten abgelegt: rastet ein (Karo 5 mm)
+  await zieheWelt(page, [[75, 70], [75 + 2.2, 70 + 2.2]], 'maus');
   s = await vek(page, 's');
-  expect(Math.abs(s.von[0] - 62.5)).toBeLessThan(0.6);
-  expect(Math.abs(s.von[1] - 72.5)).toBeLessThan(0.6);
+  expect(s.von[0] % 5).toBeCloseTo(0, 6);
+  expect(s.von[1] % 5).toBeCloseTo(0, 6);
+  // Raster-Fang aus: bleibt, wo es abgelegt wurde
+  await einstellung(page, 'rasterFang', false);
+  await zieheWelt(page, [[75, 70], [75 + 2.2, 70 + 2.2]], 'maus');
+  s = await vek(page, 's');
+  expect(Math.abs(s.von[0] - 62.2)).toBeLessThan(0.6);
+  expect(Math.abs((s.von[0] % 5) - 2.5)).toBeLessThan(1.5);
+});
+
+test('Verschieben: Kreis rastet mit dem Scheitel an einem Punkt ein, eine Strecke legt sich an einen Punkt', async ({ page }) => {
+  await oeffne(page, '?lang=de');
+  await lege(page, [
+    { id: 'p', typ: 'punkt', x: 121.3, y: 62.7, stil: STIL },
+    { id: 'k', typ: 'kreis', mitte: [60, 60], r: 15, stil: STIL },
+    { id: 's', typ: 'strecke', von: [40, 120], bis: [80, 120], stil: STIL },
+  ]);
+  await werkzeug(page, 'auswahl');
+  // Kreis am Rand greifen; sein rechter Scheitel (75|60) kommt fast auf den Punkt
+  await zieheWelt(page, [[60, 45], [60 + 45.5, 45 + 3.4]], 'maus');
+  const k = await vek(page, 'k');
+  expect(k.mitte[0] + k.r).toBeCloseTo(121.3, 6);
+  expect(k.mitte[1]).toBeCloseTo(62.7, 6);
+  // Strecke so verschieben, dass sie fast durch den Punkt läuft → sie läuft genau hindurch
+  await zieheWelt(page, [[50, 120], [50 + 62, 120 - 56.4]], 'maus');
+  const s = await vek(page, 's');
+  expect(s.von[1]).toBeCloseTo(62.7, 6);
+  expect(s.bis[1]).toBeCloseTo(62.7, 6);
+});
+
+test('Verschieben: Texte stellen sich in eine Flucht', async ({ page }) => {
+  await oeffne(page, '?lang=de');
+  await werkzeug(page, 'text');
+  const texte = async () => (await objekte(page)).filter((o) => o.typ === 'text');
+  for (const [x, y, t] of [[40, 40, 'Erste Zeile'], [83.7, 71.3, 'Zweite']]) {
+    const p = await ort(page, x, y);
+    await page.mouse.click(p[0], p[1]);
+    await page.keyboard.type(t);
+    await page.keyboard.press('Escape');
+  }
+  await expect.poll(async () => (await texte()).length).toBe(2);
+  await werkzeug(page, 'auswahl');
+  const grenzen = () => page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const { grenzen: g } = await import(new URL('js/modell/objekte.js', document.baseURI).href);
+    return k.seite().objekte.filter((o) => o.typ === 'text').map((o) => g(o));
+  });
+  let [g1, g2] = await grenzen();
+  // zweiten Text greifen und fast linksbündig unter den ersten schieben
+  const gx = (g2[0] + g2[2]) / 2, gy = (g2[1] + g2[3]) / 2;
+  await zieheWelt(page, [[gx, gy], [gx - (g2[0] - g1[0]) + 1.2, gy + 9.3]], 'maus');
+  [g1, g2] = await grenzen();
+  expect(g2[0]).toBeCloseTo(g1[0], 5);
 });
 
 test.describe('mit Maus', () => {
