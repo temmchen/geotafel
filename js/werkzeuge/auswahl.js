@@ -888,6 +888,8 @@ function zeigeKontextmenue(e, k) {
       if (bild) punkte.push({ text: t('auswahl.bild-hier'), symbol: 'bildEinfuegen', fn: () => bild.ausfuehren(k, { ort: [e.x, e.y] }) });
       const abl = aktion('bildAblage');
       if (abl) punkte.push({ text: t('werkzeug.bildAblage'), symbol: 'bildAblage', fn: () => abl.ausfuehren(k, { ort: [e.x, e.y] }) });
+      const tw = aktion('tafelWahl');
+      if (tw) punkte.push({ text: t('werkzeug.tafelWahl'), symbol: 'tafelWahl', fn: () => tw.ausfuehren(k) });
       punkte.push({ text: t('auswahl.alles'), symbol: 'alles-waehlen', aus: !waehlbare(k).length, fn: () => waehleAlles(k) });
       const n = ausgeblendete(k).length;
       if (n) punkte.push({ text: t('auswahl.einblenden-n', n), symbol: 'einblenden', fn: () => zeigeAusgeblendete(k) });

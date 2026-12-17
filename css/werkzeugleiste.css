@@ -337,3 +337,7 @@ html[data-leiste="links"] .gt-kl-name, html[data-leiste="rechts"] .gt-kl-name { 
 .gt-kl-knopf .gt-text { font-size: 0.85rem; }
 .gt-schalter .symbol { opacity: 0.25; }
 .gt-schalter[aria-pressed="true"] .symbol { opacity: 1; }
+
+/* Firefox nimmt eine rollbare Leiste selbst in die Tab-Reihenfolge: gut sichtbarer Fokusrahmen in jedem Thema */
+.gt-werkzeugleiste:focus-visible, .gt-kontextleiste:focus-visible, .gt-leiste:focus-visible,
+.gt-werkzeugleiste > :focus-visible, .gt-rollbar:focus-visible { outline: 3px solid var(--schrift); outline-offset: -3px; }

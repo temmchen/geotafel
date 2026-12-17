@@ -7,4 +7,5 @@ export const hand = registriereWerkzeug({
   taste: 'H',
   zeiger: 'grab',
   langDruck: false,
+  fest: true,        // immer als eigener Knopf in der Leiste (frei über die Tafel bewegen), nie im Aufklapper
 });

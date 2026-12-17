@@ -8,6 +8,9 @@ export const TAFELN = {
   kreide:  { grund: '#2C5545', dunkel: true,  raster: 'rgba(255,255,255,0.14)', rasterStark: 'rgba(255,255,255,0.28)', achse: '#E6EFE9' },
   grau:    { grund: '#3A3D44', dunkel: true,  raster: 'rgba(255,255,255,0.13)', rasterStark: 'rgba(255,255,255,0.26)', achse: '#E4E6EA' },
   schwarz: { grund: '#111214', dunkel: true,  raster: 'rgba(255,255,255,0.13)', rasterStark: 'rgba(255,255,255,0.26)', achse: '#E8E8E8' },
+  // seit 1.3.0: dunkelblaue Tafel und gelber Notizblock (ältere Fassungen zeigen dafür Weiß)
+  nachtblau: { grund: '#1B3355', dunkel: true,  raster: 'rgba(255,255,255,0.14)', rasterStark: 'rgba(255,255,255,0.28)', achse: '#E3EAF5' },
+  notizgelb: { grund: '#FFF6BF', dunkel: false, raster: 'rgba(60,110,170,0.26)', rasterStark: 'rgba(60,110,170,0.46)', achse: '#4A4320' },
 };
 
 export const TAFEL_NAMEN = Object.keys(TAFELN);

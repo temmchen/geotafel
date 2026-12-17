@@ -1,5 +1,22 @@
 # Änderungen
 
+## 1.3.0 – 17.12.2026
+
+- **Tafel wählen:** neuer Knopf in der Werkzeugleiste (auch im Menü und im Kontextmenü auf freier Fläche). Große
+  Kacheln mit Vorschau stellen die Seite um oder legen eine neue an:
+  - **Notizen:** Notizblatt liniert, Papier liniert, gelber Notizblock, Heft kariert, Punktraster, Blanko.
+  - **Tafeln:** grüne Tafel (leer, mit Kästchen, mit Linien), schwarze Tafel, blaue Tafel, Schiefertafel, Whiteboard.
+  - **Mathematik und Technik:** Kästchen 1 cm, Millimeterpapier, Koordinatensystem (auch auf grüner Tafel),
+    Polarpapier, isometrisch.
+  Nach einer Notiz- oder Tafel-Kachel ist der Stift gewählt; die Wahl gilt auch für weitere neue Seiten.
+- **Zwei neue Tafelfarben:** Tafelblau und Notizgelb (auch in der Seitenleiste und in den Einstellungen).
+- **Hand als eigener Knopf:** Das Hand-Werkzeug (Taste H) steht jetzt immer sichtbar in der Leiste – damit bewegt
+  man sich frei über das endlose Blatt. Wie bisher geht das auch mit zwei Fingern, der Leertaste oder der mittleren
+  Maustaste.
+- **Schreiben wie auf einem Notizblatt:** Im Fenster „Tafel wählen“ lässt sich „Nur der Stift schreibt – der Finger
+  verschiebt“ einschalten: Der Apple Pencil schreibt, der Finger bewegt das Blatt. Das Blatt ist endlos; der Export
+  (Menü › Exportieren, PNG „Ganze Seite“ oder PDF „passend“) nimmt alles Geschriebene.
+
 ## 1.2.2 – 17.12.2026
 
 - **Start auf PCs mit gesperrtem Speicher:** Auf Rechnern, deren Browser den Speicher der Seite sperrt (Einstellung

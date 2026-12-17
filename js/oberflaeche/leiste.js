@@ -538,6 +538,7 @@ function dauerleiste(k) {
       };
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
       for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren', 'meineApps']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
+      if (aktion('tafelWahl')) punkt('tafelWahl', k.t('werkzeug.tafelWahl'), () => aktion('tafelWahl').ausfuehren(k));
       if (!k.einstellungen.einfach && aktion('bildEinfuegen')) punkt('bildEinfuegen', k.t('werkzeug.bildEinfuegen'), () => aktion('bildEinfuegen').ausfuehren(k));
       if (!k.einstellungen.einfach && aktion('bildAblage')) punkt('bildAblage', k.t('werkzeug.bildAblage'), () => aktion('bildAblage').ausfuehren(k));
       punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
