@@ -43,8 +43,9 @@ export function vergissToken() {
 
 /// löscht alle Spuren der Kopplung und des Kontos auf diesem Gerät (Speicher, Sitzungsspeicher)
 export function loescheAlles() {
-  for (const [s, liste] of [[typeof localStorage !== 'undefined' ? localStorage : null, SPEICHER_SCHLUESSEL],
-    [typeof sessionStorage !== 'undefined' ? sessionStorage : null, SITZUNG_SCHLUESSEL]]) {
+  // gesperrter Speicher (Cookies blockiert): schon der Zugriff wirft
+  const hole = (name) => { try { return globalThis[name] || null; } catch (e) { return null; } };
+  for (const [s, liste] of [[hole('localStorage'), SPEICHER_SCHLUESSEL], [hole('sessionStorage'), SITZUNG_SCHLUESSEL]]) {
     if (!s) continue;
     try {
       for (const k of liste) s.removeItem(k);

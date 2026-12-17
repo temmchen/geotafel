@@ -42,6 +42,63 @@
   <link rel="stylesheet" href="css/kopplung.css">
   <link rel="stylesheet" href="css/meine-apps.css">
   <link rel="stylesheet" href="css/ablauf.css">
+  <!-- STARTHILFE-ANFANG -->
+  <script>
+    // Starthilfe (ohne Module, läuft auch in alten Browsern): Bleibt die Tafel leer – Browser zu alt, Dateien nicht
+    // ladbar, Seite direkt als Datei geöffnet –, steht nach kurzer Zeit ein Hinweis da statt einer leeren Seite.
+    // Sobald die App bereit ist (window.geotafelBereit), verschwindet er wieder.
+    (function () {
+      var kasten = null, grund = '';
+      function zeige(text) {
+        if (window.geotafelBereit) return;
+        if (text && !grund) grund = String(text).slice(0, 300);
+        if (!document.body) { document.addEventListener('DOMContentLoaded', function () { zeige(''); }); return; }
+        if (!kasten) {
+          kasten = document.createElement('div');
+          kasten.id = 'starthilfe';
+          kasten.setAttribute('role', 'alert');
+          kasten.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(560px,90vw);' +
+            'z-index:99999;background:#fff;color:#111;border:2px solid #E8590C;border-radius:12px;padding:18px 22px;' +
+            'font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)';
+          document.body.appendChild(kasten);
+        }
+        var datei = location.protocol === 'file:';
+        kasten.innerHTML = '<p style="margin:0 0 8px;font-weight:600;font-size:18px">Geotafel</p>' +
+          (datei
+            ? '<p style="margin:0 0 8px">Diese Datei l\u00e4uft nicht per Doppelklick. Bitte die Seite im Internet \u00f6ffnen oder die Stick-Fassung <b>stick/Geotafel.html</b> benutzen.</p>' +
+              '<p style="margin:0 0 8px;color:#444">Ce fichier ne fonctionne pas par double-clic. · This file does not run by double-click.</p>'
+            : '<p style="margin:0 0 8px">Die Tafel l\u00e4dt noch oder kann in diesem Browser nicht starten. Bitte einen aktuellen Browser benutzen (Edge, Chrome, Firefox oder Safari) und die Seite neu laden.</p>' +
+              '<p style="margin:0 0 8px;color:#444">Le tableau ne d\u00e9marre pas : utilisez un navigateur r\u00e9cent et rechargez la page. · The board cannot start: please use a current browser and reload.</p>') +
+          '<p style="margin:0 0 10px"><a href="https://temmchen.github.io/geotafel/" style="color:#1B5FC9">https://temmchen.github.io/geotafel/</a></p>' +
+          (datei ? '' : '<button type="button" style="font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #888;background:#f3f3f3;cursor:pointer">Neu laden · Recharger · Reload</button>') +
+          '<p id="starthilfe-grund" style="margin:10px 0 0;color:#777;font-size:12px;word-break:break-word"></p>';
+        kasten.querySelector('#starthilfe-grund').textContent = grund;
+        var knopf = kasten.querySelector('button');
+        if (knopf) knopf.onclick = function () { location.reload(); };
+      }
+      function weg() {
+        if (kasten && kasten.parentNode) kasten.parentNode.removeChild(kasten);
+        kasten = null;
+      }
+      // Fehler beim Laden eines Skripts oder im Start der App
+      window.addEventListener('error', function (e) {
+        if (window.geotafelBereit) return;
+        var z = e && e.target;
+        if (z && z.tagName === 'SCRIPT') zeige('Skript nicht geladen: ' + (z.src || ''));
+        else if (e && e.message) zeige(e.message);
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        if (!window.geotafelBereit) zeige(e && e.reason && (e.reason.message || e.reason));
+      });
+      var warten = setInterval(function () { if (window.geotafelBereit) { clearInterval(warten); weg(); } }, 300);
+      setTimeout(function () { zeige(''); }, location.protocol === 'file:' ? 1500 : 12000);
+    })();
+  </script>
+  <script nomodule>
+    // Browser ohne Module (sehr alt): sofort Bescheid geben
+    window.addEventListener('DOMContentLoaded', function () { window.dispatchEvent(new ErrorEvent('error', { message: 'Dieser Browser ist zu alt (keine Module).' })); });
+  </script>
+  <!-- STARTHILFE-ENDE -->
   <script type="module" src="js/app.js"></script>
 </head>
 <body>

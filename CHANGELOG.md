@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.2.2 – 17.12.2026
+
+- **Start auf PCs mit gesperrtem Speicher:** Auf Rechnern, deren Browser den Speicher der Seite sperrt (Einstellung
+  „alle Cookies blockieren“, viele Schul- und Firmen-PCs, strenge Datenschutz-Einstellungen), blieb die Geotafel
+  eine leere Seite. Jetzt startet sie auch dort – ohne gemerkte Einstellungen und mit dem Hinweis, dass die Tafel
+  nur im Arbeitsspeicher liegt.
+- **Datenbank antwortet nicht:** Reagiert der Browser-Speicher nicht (beschädigtes Profil, ein anderer Tab
+  blockiert), startet die Tafel nach vier Sekunden im Arbeitsspeicher, statt nie fertig zu werden.
+- **Hinweis statt leerer Seite:** Kann die Tafel gar nicht starten (sehr alter Browser, Dateien nicht ladbar,
+  `index.html` aus einer heruntergeladenen Kopie per Doppelklick geöffnet), steht jetzt ein Hinweis mit der
+  richtigen Adresse und einem Knopf „Neu laden“ da (DE/FR/EN). Für den Doppelklick gibt es die Stick-Fassung
+  `stick/Geotafel.html`.
+
 ## 1.2.1 – 17.12.2026
 
 - **Einrasten beim Verschieben neu gebaut** – es greift jetzt bei allen Objekten, nicht nur bei Vektoren und Strecken:

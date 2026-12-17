@@ -12,7 +12,10 @@ export function einrichten(k) {
   if (istStick()) return;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
-  const sw = navigator.serviceWorker;
+  // gesperrter Seitenspeicher (Cookies blockiert, privates Fenster in Firefox): schon der Zugriff kann werfen
+  let sw = null;
+  try { sw = navigator.serviceWorker; } catch (e) { sw = null; }
+  if (!sw) return;
   const lokal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const url = k.url || new URLSearchParams(location.search);
   if (lokal && url.get('sw') === '0') {

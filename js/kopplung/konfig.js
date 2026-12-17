@@ -19,7 +19,7 @@ export function istEntwicklung(ort = (typeof location !== 'undefined' ? location
 
 /// Adresse des Servers ohne Schrägstrich am Ende; '' = nicht eingerichtet
 export function serverAdresse(ort = (typeof location !== 'undefined' ? location : null),
-  speicher = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  speicher = (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } })()) {
   let s = SERVER;
   if (istEntwicklung(ort) && speicher) {
     try {

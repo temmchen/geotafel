@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.2.1 · Stick-Fassung · 17.12.2026 -->
+<!-- Geotafel 1.2.2 · Stick-Fassung · 17.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2638,7 +2638,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 };
 
 // ── js/modell/objekte.js ──
@@ -3127,7 +3127,10 @@ zustand.verlauf = new Verlauf(zustand.dok);
 zustand.seitenId = zustand.dok.seiten[0].id;
 
 const SCHLUESSEL = 'geotafel.einstellungen';
-const speicher = (typeof localStorage !== 'undefined') ? localStorage : null;
+// Ist der Speicher der Seite gesperrt (PC mit „alle Cookies blockieren“, Schul- und Firmenrechner), wirft schon der
+// Zugriff auf localStorage – dann läuft die Tafel ohne gemerkte Einstellungen.
+let speicher = null;
+try { speicher = (typeof localStorage !== 'undefined') ? localStorage : null; } catch (e) { speicher = null; }
 
 function ladeEinstellungen() {
   if (!speicher) return;
@@ -18987,7 +18990,7 @@ function istEntwicklung(ort = (typeof location !== 'undefined' ? location : null
 
 /// Adresse des Servers ohne Schrägstrich am Ende; '' = nicht eingerichtet
 function serverAdresse(ort = (typeof location !== 'undefined' ? location : null),
-  speicher = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  speicher = (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } })()) {
   let s = SERVER;
   if (istEntwicklung(ort) && speicher) {
     try {
@@ -19648,8 +19651,9 @@ function vergissToken() {
 
 /// löscht alle Spuren der Kopplung und des Kontos auf diesem Gerät (Speicher, Sitzungsspeicher)
 function loescheAlles() {
-  for (const [s, liste] of [[typeof localStorage !== 'undefined' ? localStorage : null, SPEICHER_SCHLUESSEL],
-    [typeof sessionStorage !== 'undefined' ? sessionStorage : null, SITZUNG_SCHLUESSEL]]) {
+  // gesperrter Speicher (Cookies blockiert): schon der Zugriff wirft
+  const hole = (name) => { try { return globalThis[name] || null; } catch (e) { return null; } };
+  for (const [s, liste] of [[hole('localStorage'), SPEICHER_SCHLUESSEL], [hole('sessionStorage'), SITZUNG_SCHLUESSEL]]) {
     if (!s) continue;
     try {
       for (const k of liste) s.removeItem(k);
@@ -20588,12 +20592,18 @@ function datenbank() {
       const db = a.result;
       if (!db.objectStoreNames.contains(SPEICHER)) db.createObjectStore(SPEICHER, { keyPath: 'kennung' });
     };
+    // antwortet die Datenbank nicht, geht es nach kurzer Frist ohne sie weiter (Bilder bleiben im Arbeitsspeicher)
+    let entschieden = false;
+    const frist = setTimeout(() => { if (!entschieden) { entschieden = true; fertig(null); } }, 4000);
     a.onsuccess = () => {
       const db = a.result;
+      if (entschieden) { try { db.close(); } catch (e) { /* schon zu */ } return; }
+      entschieden = true;
+      clearTimeout(frist);
       db.onversionchange = () => { db.close(); offen = null; };
       fertig(db);
     };
-    a.onerror = () => fertig(null);
+    a.onerror = () => { if (!entschieden) { entschieden = true; clearTimeout(frist); fertig(null); } };
     a.onblocked = () => { /* wartet auf andere Tabs */ };
   });
   return offen;
@@ -21937,6 +21947,8 @@ const TAG = 24 * 60 * 60 * 1000;
 let offen = null;               // Promise<IDBDatabase | null>
 const ersatz = { tafeln: new Map(), meta: new Map() };
 
+const OEFFNEN_FRIST_MS = 4000;   // so lange darf das Öffnen der Datenbank dauern
+
 function ersatzMelden() {
   // erst bei Bedarf laden: das Modul bleibt ohne DOM ladbar
   Promise.resolve().then(() => __hole('js/oberflaeche/meldung.js'))
@@ -21952,6 +21964,15 @@ function datenbank() {
     if (!idb) { ersatzMelden(); fertig(null); return; }
     let anfrage;
     try { anfrage = idb.open(NAME, VERSION_DB); } catch (e) { ersatzMelden(); fertig(null); return; }
+    // antwortet die Datenbank nicht (beschädigtes Profil, anderer Tab blockiert, gesperrter Speicher), startet die
+    // Tafel nach kurzer Frist im Arbeitsspeicher statt leer zu bleiben
+    let entschieden = false;
+    const frist = setTimeout(() => {
+      if (entschieden) return;
+      entschieden = true;
+      ersatzMelden();
+      fertig(null);
+    }, OEFFNEN_FRIST_MS);
     anfrage.onupgradeneeded = () => {
       const db = anfrage.result;
       if (!db.objectStoreNames.contains('tafeln')) db.createObjectStore('tafeln', { keyPath: 'id' });
@@ -21959,11 +21980,20 @@ function datenbank() {
     };
     anfrage.onsuccess = () => {
       const db = anfrage.result;
+      if (entschieden) { try { db.close(); } catch (e) { /* schon zu */ } return; }   // zu spät: es gilt der Arbeitsspeicher
+      entschieden = true;
+      clearTimeout(frist);
       // eine neuere Fassung in einem anderen Tab will umbauen: Verbindung freigeben
       db.onversionchange = () => { db.close(); offen = null; };
       fertig(db);
     };
-    anfrage.onerror = () => { ersatzMelden(); fertig(null); };
+    anfrage.onerror = () => {
+      if (entschieden) return;
+      entschieden = true;
+      clearTimeout(frist);
+      ersatzMelden();
+      fertig(null);
+    };
     anfrage.onblocked = () => { /* wartet, bis andere Tabs freigeben */ };
   });
   return offen;
@@ -44689,7 +44719,10 @@ function einrichten(k) {
   if (istStick()) return;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
-  const sw = navigator.serviceWorker;
+  // gesperrter Seitenspeicher (Cookies blockiert, privates Fenster in Firefox): schon der Zugriff kann werfen
+  let sw = null;
+  try { sw = navigator.serviceWorker; } catch (e) { sw = null; }
+  if (!sw) return;
   const lokal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const url = k.url || new URLSearchParams(location.search);
   if (lokal && url.get('sw') === '0') {

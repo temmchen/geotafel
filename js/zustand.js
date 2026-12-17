@@ -71,7 +71,10 @@ zustand.verlauf = new Verlauf(zustand.dok);
 zustand.seitenId = zustand.dok.seiten[0].id;
 
 const SCHLUESSEL = 'geotafel.einstellungen';
-const speicher = (typeof localStorage !== 'undefined') ? localStorage : null;
+// Ist der Speicher der Seite gesperrt (PC mit „alle Cookies blockieren“, Schul- und Firmenrechner), wirft schon der
+// Zugriff auf localStorage – dann läuft die Tafel ohne gemerkte Einstellungen.
+let speicher = null;
+try { speicher = (typeof localStorage !== 'undefined') ? localStorage : null; } catch (e) { speicher = null; }
 
 export function ladeEinstellungen() {
   if (!speicher) return;

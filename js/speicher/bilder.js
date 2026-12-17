@@ -145,12 +145,18 @@ function datenbank() {
       const db = a.result;
       if (!db.objectStoreNames.contains(SPEICHER)) db.createObjectStore(SPEICHER, { keyPath: 'kennung' });
     };
+    // antwortet die Datenbank nicht, geht es nach kurzer Frist ohne sie weiter (Bilder bleiben im Arbeitsspeicher)
+    let entschieden = false;
+    const frist = setTimeout(() => { if (!entschieden) { entschieden = true; fertig(null); } }, 4000);
     a.onsuccess = () => {
       const db = a.result;
+      if (entschieden) { try { db.close(); } catch (e) { /* schon zu */ } return; }
+      entschieden = true;
+      clearTimeout(frist);
       db.onversionchange = () => { db.close(); offen = null; };
       fertig(db);
     };
-    a.onerror = () => fertig(null);
+    a.onerror = () => { if (!entschieden) { entschieden = true; clearTimeout(frist); fertig(null); } };
     a.onblocked = () => { /* wartet auf andere Tabs */ };
   });
   return offen;

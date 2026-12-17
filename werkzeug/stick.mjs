@@ -293,6 +293,8 @@ function baueHtml() {
   // Stylesheets inline
   html = html.replace(/^([ \t]*)<link rel="stylesheet" href="([^"]+)">\n/gm, (_, einzug, p) =>
     `${einzug}<style>/* ${p} */\n${sicherFuerHtml(cssMitDaten(lies(p).replace(/\r\n/g, '\n').replace(/\s+$/, ''), p), 'style')}\n${einzug}</style>\n`);
+  // die Starthilfe (Hinweis bei gescheitertem Start im Browser) gehört nur zur Internet-Fassung
+  html = html.replace(/^[ \t]*<!-- STARTHILFE-ANFANG -->\n[\s\S]*?<!-- STARTHILFE-ENDE -->\n/m, '');
   // Modul-Skript → klassisches Skript am Ende von <body> (dann steht das DOM schon)
   const skriptTag = /^[ \t]*<script type="module" src="([^"]+)"><\/script>\n/m;
   const m = skriptTag.exec(html);

@@ -13,6 +13,8 @@ const TAG = 24 * 60 * 60 * 1000;
 let offen = null;               // Promise<IDBDatabase | null>
 const ersatz = { tafeln: new Map(), meta: new Map() };
 
+const OEFFNEN_FRIST_MS = 4000;   // so lange darf das Öffnen der Datenbank dauern
+
 function ersatzMelden() {
   // erst bei Bedarf laden: das Modul bleibt ohne DOM ladbar
   import('../oberflaeche/meldung.js')
@@ -28,6 +30,15 @@ function datenbank() {
     if (!idb) { ersatzMelden(); fertig(null); return; }
     let anfrage;
     try { anfrage = idb.open(NAME, VERSION_DB); } catch (e) { ersatzMelden(); fertig(null); return; }
+    // antwortet die Datenbank nicht (beschädigtes Profil, anderer Tab blockiert, gesperrter Speicher), startet die
+    // Tafel nach kurzer Frist im Arbeitsspeicher statt leer zu bleiben
+    let entschieden = false;
+    const frist = setTimeout(() => {
+      if (entschieden) return;
+      entschieden = true;
+      ersatzMelden();
+      fertig(null);
+    }, OEFFNEN_FRIST_MS);
     anfrage.onupgradeneeded = () => {
       const db = anfrage.result;
       if (!db.objectStoreNames.contains('tafeln')) db.createObjectStore('tafeln', { keyPath: 'id' });
@@ -35,11 +46,20 @@ function datenbank() {
     };
     anfrage.onsuccess = () => {
       const db = anfrage.result;
+      if (entschieden) { try { db.close(); } catch (e) { /* schon zu */ } return; }   // zu spät: es gilt der Arbeitsspeicher
+      entschieden = true;
+      clearTimeout(frist);
       // eine neuere Fassung in einem anderen Tab will umbauen: Verbindung freigeben
       db.onversionchange = () => { db.close(); offen = null; };
       fertig(db);
     };
-    anfrage.onerror = () => { ersatzMelden(); fertig(null); };
+    anfrage.onerror = () => {
+      if (entschieden) return;
+      entschieden = true;
+      clearTimeout(frist);
+      ersatzMelden();
+      fertig(null);
+    };
     anfrage.onblocked = () => { /* wartet, bis andere Tabs freigeben */ };
   });
   return offen;
