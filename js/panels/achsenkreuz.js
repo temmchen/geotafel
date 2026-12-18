@@ -8,7 +8,7 @@
 // logarithmisch) mit Gleichung und R².
 // Ist ein Achsenkreuz gebunden (eben eingefügt oder per Doppeltipp geöffnet), gelten Änderungen sofort für dieses.
 //   oeffneAchsenkreuz(k, id?), achsenkreuzOffen(), lies() (Werte der Felder), setze(werte)
-import { beiSprachwechsel, uebersetze } from '../i18n.js';
+import { beiSprachwechsel, uebersetze, t } from '../i18n.js';
 import { fenster } from '../oberflaeche/fenster.js';
 import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import { neueId } from '../modell/objekte.js';
@@ -16,9 +16,9 @@ import { TAFELN, farbe as stilFarbe } from '../ansicht/stile.js';
 import { zeichneAchsenkreuz } from '../ansicht/zeichner-achsenkreuz.js';
 import {
   ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent, uebersetzt, pruefeFunktionen, legendenHoehe,
-  MAX_FUNKTIONEN, NAMEN, FARBEN,
+  MAX_FUNKTIONEN, NAMEN, FARBEN, achsenFuerPunkte,
 } from '../kern/achsenkreuz.js';
-import { ARTEN as REG_ARTEN, liesPunkte, regression } from '../kern/regression.js';
+import { ARTEN as REG_ARTEN, liesPunkte, regression, besteRegression } from '../kern/regression.js';
 import { zahl } from '../kern/zahlformat.js';
 
 const MASSSTAEBE = [1, 2, 5, 10];            // „1 cm ≙ n Einheiten“
@@ -39,7 +39,7 @@ const PERIODEN = [
   ['0° … 360°', { art: 'lin', min: 0, max: 360, schritt: 90, mm: 0.25 }, 'grad'],
   ['0° … 720°', { art: 'lin', min: 0, max: 720, schritt: 90, mm: 0.15 }, 'grad'],
 ];
-let werte = { art: 'linear', ...vorgabe('linear'), gitter: true, funktionen: [], punkte: [], punkteText: '', winkel: 'rad', regArt: 'linear' };
+let werte = { art: 'linear', ...vorgabe('linear'), gitter: true, funktionen: [], punkte: [], punkteText: '', winkel: 'rad', regArt: 'auto', punkteAchsen: true };
 let gebunden = null;     // id des Achsenkreuzes, das die Felder sofort ändern
 let teile = {};          // DOM-Stücke
 
@@ -293,12 +293,31 @@ function bauePerioden() {
   return box;
 }
 
-function rechneRegression() {
+/// Achsen so legen, dass alle Messpunkte zu sehen sind (nur lineares Achsenkreuz, nur wenn angehakt)
+function passeAchsenAn() {
+  if (!werte.punkteAchsen || werte.art !== 'linear' || werte.punkte.length < 2) return;
+  const a = achsenFuerPunkte(werte.punkte, { x: werte.xa.name, y: werte.ya.name });
+  if (!a) return;
+  werte.xa = a.xa;
+  werte.ya = a.ya;
+  baueAchsen();
+}
+
+/// Ausgleichskurve rechnen und eintragen. leise = beim Tippen: ohne Fehlermeldung, zu wenige Punkte nehmen die Kurve weg
+function rechneRegression(leise = false) {
   const punkte = liesPunkte(teile.punkte.value);
   werte.punkteText = teile.punkte.value;
   werte.punkte = punkte;
-  const r = regression(punkte, werte.regArt);
+  passeAchsenAn();
+  const r = werte.regArt === 'auto' ? besteRegression(punkte) : regression(punkte, werte.regArt);
   const aus = teile.regErgebnis;
+  if (r.fehler && leise) {
+    aus.hidden = true;
+    const alt = werte.funktionen.findIndex((z) => z.reg);
+    if (alt >= 0 && punkte.length < 2) { werte.funktionen.splice(alt, 1); baueFunktionen(); }
+    geaendert();
+    return null;
+  }
   aus.hidden = false;
   if (r.fehler) {
     aus.dataset.t = 'achsenkreuz.reg.fehler.' + r.fehler;
@@ -309,7 +328,8 @@ function rechneRegression() {
   }
   aus.classList.remove('ak-fehler');
   delete aus.dataset.t;
-  aus.textContent = `y = ${r.term.replace(/\*/g, '·')}   R² = ${zahl(r.r2, 4)}`;
+  const artName = werte.regArt === 'auto' ? `${t('achsenkreuz.reg.' + r.art)}: ` : '';
+  aus.textContent = `${artName}y = ${r.term.replace(/\*/g, '·')}   R² = ${zahl(r.r2, 4)}`;
   // die Ausgleichskurve ersetzt die vorige (gemerkt am Kennzeichen reg)
   const alt = werte.funktionen.findIndex((z) => z.reg);
   if (alt >= 0) werte.funktionen[alt].term = r.term;
@@ -389,22 +409,30 @@ function baue(k) {
   punkte.dataset.name = 'punkte';
   punkte.dataset.tAria = 'achsenkreuz.punkte';
   punkte.placeholder = '1 2,1\n2 3,9\n3 6,2';
-  punkte.addEventListener('input', () => { werte.punkteText = punkte.value; werte.punkte = liesPunkte(punkte.value); geaendert(); });
+  // schon beim Tippen: Punkte zeichnen, Achsen anpassen und die passende Ausgleichskurve durchlegen
+  punkte.addEventListener('input', () => rechneRegression(true));
   const regZeile = el('div', 'ak-schnell');
   const regWahl = el('select');
   regWahl.dataset.name = 'regArt';
   regWahl.dataset.tAria = 'achsenkreuz.reg.art';
-  for (const a of REG_ARTEN) { const o = el('option', '', 'achsenkreuz.reg.' + a); o.value = a; regWahl.append(o); }
-  regWahl.addEventListener('change', () => { werte.regArt = regWahl.value; });
+  for (const a of ['auto', ...REG_ARTEN]) { const o = el('option', '', 'achsenkreuz.reg.' + a); o.value = a; regWahl.append(o); }
+  regWahl.addEventListener('change', () => { werte.regArt = regWahl.value; rechneRegression(true); });
   const regKnopf = el('button', 'knopf', 'achsenkreuz.reg.rechnen');
   regKnopf.type = 'button';
   regKnopf.dataset.name = 'regression';
-  regKnopf.addEventListener('click', rechneRegression);
+  regKnopf.addEventListener('click', () => rechneRegression(false));
   regZeile.append(regWahl, regKnopf);
   const regErgebnis = el('p', 'ak-reg');
   regErgebnis.setAttribute('role', 'status');
   regErgebnis.hidden = true;
-  mp.append(punkte, regZeile, regErgebnis);
+  const paZeile = el('label', 'tw-schalter');
+  const punkteAchsen = el('input');
+  punkteAchsen.type = 'checkbox';
+  punkteAchsen.checked = werte.punkteAchsen !== false;
+  punkteAchsen.dataset.name = 'punkteAchsen';
+  punkteAchsen.addEventListener('change', () => { werte.punkteAchsen = punkteAchsen.checked; if (punkteAchsen.checked) rechneRegression(true); });
+  paZeile.append(punkteAchsen, el('span', '', 'achsenkreuz.punkte.achsen'));
+  mp.append(punkte, regZeile, regErgebnis, paZeile, el('p', 'ak-bindung', 'achsenkreuz.punkte.hinweis'));
   const fehler = el('p', 'ak-fehler', 'achsenkreuz.fehler');
   fehler.setAttribute('role', 'alert');
   fehler.hidden = true;

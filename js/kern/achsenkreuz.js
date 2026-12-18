@@ -84,6 +84,35 @@ export function vorgabe(art = 'linear') {
   return { xa: lin('x'), ya: { ...lin('y'), min: -4, max: 4 } };
 }
 
+/// „runde“ Schrittweite (1, 2 oder 5 mal Zehnerpotenz) für etwa n Schritte über die Spanne
+function runderSchritt(spanne, n) {
+  const roh = spanne / n, e = Math.floor(Math.log10(roh)), m = roh / 10 ** e;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * 10 ** e;
+}
+
+/// eine lineare Achse, die die Werte umfasst: runde Grenzen und Schritte, etwa „ziel“ mm lang; der Nullpunkt kommt mit
+/// aufs Blatt, wenn die Werte nahe bei ihm liegen
+function achseFuer(werte, ziel, name) {
+  let lo = Math.min(...werte), hi = Math.max(...werte);
+  if (!(hi > lo)) { const d = Math.abs(lo) > 0 ? Math.abs(lo) * 0.5 : 1; lo -= d; hi += d; }
+  if (lo > 0 && lo < 0.6 * hi) lo = 0;
+  if (hi < 0 && hi > 0.6 * lo) hi = 0;
+  const s = runderSchritt(hi - lo, 8);
+  const glatt = (v) => Number(v.toPrecision(12));
+  let min = glatt(Math.floor(lo / s + 1e-9) * s), max = glatt(Math.ceil(hi / s - 1e-9) * s);
+  if (!(max > min)) max = glatt(min + s);
+  return { art: 'lin', min, max, schritt: s, mm: Number((ziel / (max - min)).toPrecision(3)), name };
+}
+
+/// lineare Achsen { xa, ya }, die alle Messpunkte zeigen (für „Achsen an die Punkte anpassen“); null ohne Punkte
+export function achsenFuerPunkte(punkte, namen = {}) {
+  const p = pruefePunkte(punkte);
+  if (!p.length) return null;
+  const xa = pruefeAchse(achseFuer(p.map((q) => q[0]), 120, namen.x || 'x'));
+  const ya = pruefeAchse(achseFuer(p.map((q) => q[1]), 90, namen.y || 'y'));
+  return xa && ya ? { xa, ya } : null;
+}
+
 /// Art eines Achsenkreuzes aus seinen Achsen
 export function artVon(o) {
   const lx = o.xa.art === 'log', ly = o.ya.art === 'log';

@@ -3,6 +3,7 @@
 // Linearisierung (ln y bzw. ln x). Ergebnis: Term für den Funktionsplotter (Punkt als Dezimalzeichen), die Funktion
 // selbst und das Bestimmtheitsmaß R² (in den Originalwerten gerechnet).
 //   ARTEN, liesPunkte(text) → [[x, y]], regression(punkte, art) → { art, koeff, term, f, r2 } | { fehler }
+//   besteRegression(punkte) → dasselbe für die am besten passende Art (zusätzlich r2k = korrigiertes R²)
 
 export const ARTEN = ['linear', 'quadratisch', 'kubisch', 'exponentiell', 'potenz', 'logarithmisch'];
 export const MAX_PUNKTE = 500;
@@ -88,13 +89,17 @@ function polynom(xs, ys, g) {
   return aus.every(fin) ? aus : null;
 }
 
-function polyTerm(c) {
+/// xMax = größter Betrag der x-Werte: Glieder, die dort gegenüber dem größten Glied nur Rechenrauschen sind
+/// (unter 10⁻⁹), fallen weg – so wird aus „1·x² + 1,8·10⁻¹⁵·x + 1“ wieder „x² + 1“
+function polyTerm(c, xMax = 1) {
   const teile = [];
+  const beitrag = c.map((v, i) => Math.abs(v) * Math.max(xMax, 1e-300) ** i);
+  const groesster = Math.max(...beitrag);
   for (let i = c.length - 1; i >= 0; i--) {
     const v = Number(c[i].toPrecision(6));
-    if (v === 0 && c.length > 1) continue;
+    if ((v === 0 || beitrag[i] < 1e-9 * groesster) && c.length > 1) continue;
     const z = termZahl(Math.abs(v));
-    const kern = i === 0 ? z : `${z}*x${i > 1 ? '^' + i : ''}`;
+    const kern = i === 0 ? z : `${z === '1' ? '' : z + '*'}x${i > 1 ? '^' + i : ''}`;
     teile.push((v < 0 ? (teile.length ? ' - ' : '-') : (teile.length ? ' + ' : '')) + kern);
   }
   return teile.join('') || '0';
@@ -118,7 +123,7 @@ export function regression(punkte, art = 'linear') {
     if (p.length < grad + 1) return { fehler: 'punkte' };
     koeff = polynom(xs, ys, grad);
     if (!koeff) return { fehler: 'rechnung' };
-    term = polyTerm(koeff);
+    term = polyTerm(koeff, Math.max(...xs.map(Math.abs)));
     f = (x) => koeff.reduce((s, c, i) => s + c * x ** i, 0);
   } else if (art === 'exponentiell') {
     if (p.length < 2) return { fehler: 'punkte' };
@@ -148,4 +153,28 @@ export function regression(punkte, art = 'linear') {
   } else return { fehler: 'rechnung' };
   if (!koeff.every(fin)) return { fehler: 'rechnung' };
   return { art, koeff, term, f, r2: bestimmtheit(xs, ys, f) };
+}
+
+// Reihenfolge „einfach vor aufwendig“ und Zahl der freien Größen je Art (für die automatische Wahl)
+const EINFACH = [['linear', 2], ['exponentiell', 2], ['potenz', 2], ['logarithmisch', 2], ['quadratisch', 3], ['kubisch', 4]];
+const TOLERANZ = 0.002;   // so viel schlechter darf die einfachere Kurve sein und gewinnt trotzdem
+
+/// die am besten passende Ausgleichskurve: verglichen wird das korrigierte R² (bestraft zusätzliche Größen); eine Kurve
+/// braucht mindestens einen Punkt mehr als freie Größen (sonst ginge jedes Polynom genau durch die Punkte). Unter den
+/// praktisch gleich guten gewinnt die einfachste. Zwei Punkte geben immer die Gerade.
+export function besteRegression(punkte) {
+  const p = (punkte || []).filter((q) => q && fin(q[0]) && fin(q[1]));
+  const n = p.length;
+  if (n < 2) return { fehler: 'punkte' };
+  if (n === 2) return regression(p, 'linear');
+  const kandidaten = [];
+  for (const [art, k] of EINFACH) {
+    if (n < k + 1) continue;
+    const r = regression(p, art);
+    if (r.fehler || !fin(r.r2)) continue;
+    kandidaten.push({ ...r, r2k: 1 - (1 - r.r2) * (n - 1) / (n - k) });
+  }
+  if (!kandidaten.length) return regression(p, 'linear');
+  const best = Math.max(...kandidaten.map((r) => r.r2k));
+  return kandidaten.find((r) => r.r2k >= best - TOLERANZ);
 }

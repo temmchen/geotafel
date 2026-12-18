@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.5.0 · Stick-Fassung · 18.12.2026 -->
+<!-- Geotafel 1.5.1 · Stick-Fassung · 18.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2705,7 +2705,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 };
 
 // ── js/modell/objekte.js ──
@@ -37314,7 +37314,7 @@ function einrichten(k) {
 // ── js/kern/achsenkreuz.js ──
 __def["js/kern/achsenkreuz.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "exponent": () => exponent, "laenge": () => laenge, "pruefeAchse": () => pruefeAchse, "felder": () => felder, "vorgabe": () => vorgabe, "artVon": () => artVon, "pruefeFunktionen": () => pruefeFunktionen, "pruefePunkte": () => pruefePunkte, "neuesAchsenkreuz": () => neuesAchsenkreuz, "uebersetzt": () => uebersetzt, "kurven": () => kurven, "legendenHoehe": () => legendenHoehe, "abbildung": () => abbildung, "linien": () => linien, "zahlText": () => zahlText, "piText": () => piText, "achsenLage": () => achsenLage, "fangPunkte": () => fangPunkte, "skaliert": () => skaliert, "RAND": () => RAND, "MIN_LAENGE": () => MIN_LAENGE, "MAX_LAENGE": () => MAX_LAENGE, "MAX_STRICHE": () => MAX_STRICHE, "ARTEN": () => ARTEN, "MAX_FUNKTIONEN": () => MAX_FUNKTIONEN, "MAX_PUNKTE": () => MAX_PUNKTE, "LEGENDE_ZEILE": () => LEGENDE_ZEILE, "NAMEN": () => NAMEN, "FARBEN": () => FARBEN });
+__exportiere(__ns, { "exponent": () => exponent, "laenge": () => laenge, "pruefeAchse": () => pruefeAchse, "felder": () => felder, "vorgabe": () => vorgabe, "achsenFuerPunkte": () => achsenFuerPunkte, "artVon": () => artVon, "pruefeFunktionen": () => pruefeFunktionen, "pruefePunkte": () => pruefePunkte, "neuesAchsenkreuz": () => neuesAchsenkreuz, "uebersetzt": () => uebersetzt, "kurven": () => kurven, "legendenHoehe": () => legendenHoehe, "abbildung": () => abbildung, "linien": () => linien, "zahlText": () => zahlText, "piText": () => piText, "achsenLage": () => achsenLage, "fangPunkte": () => fangPunkte, "skaliert": () => skaliert, "RAND": () => RAND, "MIN_LAENGE": () => MIN_LAENGE, "MAX_LAENGE": () => MAX_LAENGE, "MAX_STRICHE": () => MAX_STRICHE, "ARTEN": () => ARTEN, "MAX_FUNKTIONEN": () => MAX_FUNKTIONEN, "MAX_PUNKTE": () => MAX_PUNKTE, "LEGENDE_ZEILE": () => LEGENDE_ZEILE, "NAMEN": () => NAMEN, "FARBEN": () => FARBEN });
 // achsenkreuz.js – Rechenkern des Achsenkreuzes (rein, ohne DOM, mit JavaScriptCore testbar).
 // Ein leeres Koordinatenkreuz zum Hineinzeichnen: jede Achse linear oder logarithmisch – also linear, halblogarithmisch
 // (x oder y logarithmisch) und doppeltlogarithmisch. Anders als der Funktionsgraph (kern/graph.js) trägt es keine Terme.
@@ -37399,6 +37399,35 @@ function vorgabe(art = 'linear') {
   if (art === 'halblogY') return { xa: linPos('x'), ya: log('y') };
   if (art === 'doppeltlog') return { xa: log('x'), ya: log('y') };
   return { xa: lin('x'), ya: { ...lin('y'), min: -4, max: 4 } };
+}
+
+/// „runde“ Schrittweite (1, 2 oder 5 mal Zehnerpotenz) für etwa n Schritte über die Spanne
+function runderSchritt(spanne, n) {
+  const roh = spanne / n, e = Math.floor(Math.log10(roh)), m = roh / 10 ** e;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * 10 ** e;
+}
+
+/// eine lineare Achse, die die Werte umfasst: runde Grenzen und Schritte, etwa „ziel“ mm lang; der Nullpunkt kommt mit
+/// aufs Blatt, wenn die Werte nahe bei ihm liegen
+function achseFuer(werte, ziel, name) {
+  let lo = Math.min(...werte), hi = Math.max(...werte);
+  if (!(hi > lo)) { const d = Math.abs(lo) > 0 ? Math.abs(lo) * 0.5 : 1; lo -= d; hi += d; }
+  if (lo > 0 && lo < 0.6 * hi) lo = 0;
+  if (hi < 0 && hi > 0.6 * lo) hi = 0;
+  const s = runderSchritt(hi - lo, 8);
+  const glatt = (v) => Number(v.toPrecision(12));
+  let min = glatt(Math.floor(lo / s + 1e-9) * s), max = glatt(Math.ceil(hi / s - 1e-9) * s);
+  if (!(max > min)) max = glatt(min + s);
+  return { art: 'lin', min, max, schritt: s, mm: Number((ziel / (max - min)).toPrecision(3)), name };
+}
+
+/// lineare Achsen { xa, ya }, die alle Messpunkte zeigen (für „Achsen an die Punkte anpassen“); null ohne Punkte
+function achsenFuerPunkte(punkte, namen = {}) {
+  const p = pruefePunkte(punkte);
+  if (!p.length) return null;
+  const xa = pruefeAchse(achseFuer(p.map((q) => q[0]), 120, namen.x || 'x'));
+  const ya = pruefeAchse(achseFuer(p.map((q) => q[1]), 90, namen.y || 'y'));
+  return xa && ya ? { xa, ya } : null;
 }
 
 /// Art eines Achsenkreuzes aus seinen Achsen
@@ -37778,12 +37807,13 @@ registriereZeichner('achsenkreuz', zeichneAchsenkreuz);
 // ── js/kern/regression.js ──
 __def["js/kern/regression.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "liesPunkte": () => liesPunkte, "termZahl": () => termZahl, "regression": () => regression, "ARTEN": () => ARTEN, "MAX_PUNKTE": () => MAX_PUNKTE });
+__exportiere(__ns, { "liesPunkte": () => liesPunkte, "termZahl": () => termZahl, "regression": () => regression, "besteRegression": () => besteRegression, "ARTEN": () => ARTEN, "MAX_PUNKTE": () => MAX_PUNKTE });
 // regression.js – Ausgleichskurven durch Messpunkte (rein, ohne DOM, mit JavaScriptCore testbar).
 // Kleinste Quadrate: Polynome 1. bis 3. Grades direkt, Exponential-, Potenz- und Logarithmusfunktion über die übliche
 // Linearisierung (ln y bzw. ln x). Ergebnis: Term für den Funktionsplotter (Punkt als Dezimalzeichen), die Funktion
 // selbst und das Bestimmtheitsmaß R² (in den Originalwerten gerechnet).
 //   ARTEN, liesPunkte(text) → [[x, y]], regression(punkte, art) → { art, koeff, term, f, r2 } | { fehler }
+//   besteRegression(punkte) → dasselbe für die am besten passende Art (zusätzlich r2k = korrigiertes R²)
 
 const ARTEN = ['linear', 'quadratisch', 'kubisch', 'exponentiell', 'potenz', 'logarithmisch'];
 const MAX_PUNKTE = 500;
@@ -37869,13 +37899,17 @@ function polynom(xs, ys, g) {
   return aus.every(fin) ? aus : null;
 }
 
-function polyTerm(c) {
+/// xMax = größter Betrag der x-Werte: Glieder, die dort gegenüber dem größten Glied nur Rechenrauschen sind
+/// (unter 10⁻⁹), fallen weg – so wird aus „1·x² + 1,8·10⁻¹⁵·x + 1“ wieder „x² + 1“
+function polyTerm(c, xMax = 1) {
   const teile = [];
+  const beitrag = c.map((v, i) => Math.abs(v) * Math.max(xMax, 1e-300) ** i);
+  const groesster = Math.max(...beitrag);
   for (let i = c.length - 1; i >= 0; i--) {
     const v = Number(c[i].toPrecision(6));
-    if (v === 0 && c.length > 1) continue;
+    if ((v === 0 || beitrag[i] < 1e-9 * groesster) && c.length > 1) continue;
     const z = termZahl(Math.abs(v));
-    const kern = i === 0 ? z : `${z}*x${i > 1 ? '^' + i : ''}`;
+    const kern = i === 0 ? z : `${z === '1' ? '' : z + '*'}x${i > 1 ? '^' + i : ''}`;
     teile.push((v < 0 ? (teile.length ? ' - ' : '-') : (teile.length ? ' + ' : '')) + kern);
   }
   return teile.join('') || '0';
@@ -37899,7 +37933,7 @@ function regression(punkte, art = 'linear') {
     if (p.length < grad + 1) return { fehler: 'punkte' };
     koeff = polynom(xs, ys, grad);
     if (!koeff) return { fehler: 'rechnung' };
-    term = polyTerm(koeff);
+    term = polyTerm(koeff, Math.max(...xs.map(Math.abs)));
     f = (x) => koeff.reduce((s, c, i) => s + c * x ** i, 0);
   } else if (art === 'exponentiell') {
     if (p.length < 2) return { fehler: 'punkte' };
@@ -37930,6 +37964,30 @@ function regression(punkte, art = 'linear') {
   if (!koeff.every(fin)) return { fehler: 'rechnung' };
   return { art, koeff, term, f, r2: bestimmtheit(xs, ys, f) };
 }
+
+// Reihenfolge „einfach vor aufwendig“ und Zahl der freien Größen je Art (für die automatische Wahl)
+const EINFACH = [['linear', 2], ['exponentiell', 2], ['potenz', 2], ['logarithmisch', 2], ['quadratisch', 3], ['kubisch', 4]];
+const TOLERANZ = 0.002;   // so viel schlechter darf die einfachere Kurve sein und gewinnt trotzdem
+
+/// die am besten passende Ausgleichskurve: verglichen wird das korrigierte R² (bestraft zusätzliche Größen); eine Kurve
+/// braucht mindestens einen Punkt mehr als freie Größen (sonst ginge jedes Polynom genau durch die Punkte). Unter den
+/// praktisch gleich guten gewinnt die einfachste. Zwei Punkte geben immer die Gerade.
+function besteRegression(punkte) {
+  const p = (punkte || []).filter((q) => q && fin(q[0]) && fin(q[1]));
+  const n = p.length;
+  if (n < 2) return { fehler: 'punkte' };
+  if (n === 2) return regression(p, 'linear');
+  const kandidaten = [];
+  for (const [art, k] of EINFACH) {
+    if (n < k + 1) continue;
+    const r = regression(p, art);
+    if (r.fehler || !fin(r.r2)) continue;
+    kandidaten.push({ ...r, r2k: 1 - (1 - r.r2) * (n - 1) / (n - k) });
+  }
+  if (!kandidaten.length) return regression(p, 'linear');
+  const best = Math.max(...kandidaten.map((r) => r.r2k));
+  return kandidaten.find((r) => r.r2k >= best - TOLERANZ);
+}
 };
 
 // ── js/panels/achsenkreuz.js ──
@@ -37946,17 +38004,17 @@ __exportiere(__ns, { "lies": () => lies, "setze": () => setze, "achsenkreuzOffen
 // logarithmisch) mit Gleichung und R².
 // Ist ein Achsenkreuz gebunden (eben eingefügt oder per Doppeltipp geöffnet), gelten Änderungen sofort für dieses.
 //   oeffneAchsenkreuz(k, id?), achsenkreuzOffen(), lies() (Werte der Felder), setze(werte)
-const { beiSprachwechsel, uebersetze } = __hole('js/i18n.js');
+const { beiSprachwechsel, uebersetze, t } = __hole('js/i18n.js');
 const { fenster } = __hole('js/oberflaeche/fenster.js');
 const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 const { neueId } = __hole('js/modell/objekte.js');
 const { TAFELN, farbe: stilFarbe } = __hole('js/ansicht/stile.js');
 const { zeichneAchsenkreuz } = __hole('js/ansicht/zeichner-achsenkreuz.js');
-const { ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent, uebersetzt, pruefeFunktionen, legendenHoehe, MAX_FUNKTIONEN, NAMEN, FARBEN } = __hole('js/kern/achsenkreuz.js');
+const { ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent, uebersetzt, pruefeFunktionen, legendenHoehe, MAX_FUNKTIONEN, NAMEN, FARBEN, achsenFuerPunkte } = __hole('js/kern/achsenkreuz.js');
 
 
 
-const { ARTEN: REG_ARTEN, liesPunkte, regression } = __hole('js/kern/regression.js');
+const { ARTEN: REG_ARTEN, liesPunkte, regression, besteRegression } = __hole('js/kern/regression.js');
 const { zahl } = __hole('js/kern/zahlformat.js');
 
 const MASSSTAEBE = [1, 2, 5, 10];            // „1 cm ≙ n Einheiten“
@@ -37977,7 +38035,7 @@ const PERIODEN = [
   ['0° … 360°', { art: 'lin', min: 0, max: 360, schritt: 90, mm: 0.25 }, 'grad'],
   ['0° … 720°', { art: 'lin', min: 0, max: 720, schritt: 90, mm: 0.15 }, 'grad'],
 ];
-let werte = { art: 'linear', ...vorgabe('linear'), gitter: true, funktionen: [], punkte: [], punkteText: '', winkel: 'rad', regArt: 'linear' };
+let werte = { art: 'linear', ...vorgabe('linear'), gitter: true, funktionen: [], punkte: [], punkteText: '', winkel: 'rad', regArt: 'auto', punkteAchsen: true };
 let gebunden = null;     // id des Achsenkreuzes, das die Felder sofort ändern
 let teile = {};          // DOM-Stücke
 
@@ -38231,12 +38289,31 @@ function bauePerioden() {
   return box;
 }
 
-function rechneRegression() {
+/// Achsen so legen, dass alle Messpunkte zu sehen sind (nur lineares Achsenkreuz, nur wenn angehakt)
+function passeAchsenAn() {
+  if (!werte.punkteAchsen || werte.art !== 'linear' || werte.punkte.length < 2) return;
+  const a = achsenFuerPunkte(werte.punkte, { x: werte.xa.name, y: werte.ya.name });
+  if (!a) return;
+  werte.xa = a.xa;
+  werte.ya = a.ya;
+  baueAchsen();
+}
+
+/// Ausgleichskurve rechnen und eintragen. leise = beim Tippen: ohne Fehlermeldung, zu wenige Punkte nehmen die Kurve weg
+function rechneRegression(leise = false) {
   const punkte = liesPunkte(teile.punkte.value);
   werte.punkteText = teile.punkte.value;
   werte.punkte = punkte;
-  const r = regression(punkte, werte.regArt);
+  passeAchsenAn();
+  const r = werte.regArt === 'auto' ? besteRegression(punkte) : regression(punkte, werte.regArt);
   const aus = teile.regErgebnis;
+  if (r.fehler && leise) {
+    aus.hidden = true;
+    const alt = werte.funktionen.findIndex((z) => z.reg);
+    if (alt >= 0 && punkte.length < 2) { werte.funktionen.splice(alt, 1); baueFunktionen(); }
+    geaendert();
+    return null;
+  }
   aus.hidden = false;
   if (r.fehler) {
     aus.dataset.t = 'achsenkreuz.reg.fehler.' + r.fehler;
@@ -38247,7 +38324,8 @@ function rechneRegression() {
   }
   aus.classList.remove('ak-fehler');
   delete aus.dataset.t;
-  aus.textContent = `y = ${r.term.replace(/\*/g, '·')}   R² = ${zahl(r.r2, 4)}`;
+  const artName = werte.regArt === 'auto' ? `${t('achsenkreuz.reg.' + r.art)}: ` : '';
+  aus.textContent = `${artName}y = ${r.term.replace(/\*/g, '·')}   R² = ${zahl(r.r2, 4)}`;
   // die Ausgleichskurve ersetzt die vorige (gemerkt am Kennzeichen reg)
   const alt = werte.funktionen.findIndex((z) => z.reg);
   if (alt >= 0) werte.funktionen[alt].term = r.term;
@@ -38327,22 +38405,30 @@ function baue(k) {
   punkte.dataset.name = 'punkte';
   punkte.dataset.tAria = 'achsenkreuz.punkte';
   punkte.placeholder = '1 2,1\n2 3,9\n3 6,2';
-  punkte.addEventListener('input', () => { werte.punkteText = punkte.value; werte.punkte = liesPunkte(punkte.value); geaendert(); });
+  // schon beim Tippen: Punkte zeichnen, Achsen anpassen und die passende Ausgleichskurve durchlegen
+  punkte.addEventListener('input', () => rechneRegression(true));
   const regZeile = el('div', 'ak-schnell');
   const regWahl = el('select');
   regWahl.dataset.name = 'regArt';
   regWahl.dataset.tAria = 'achsenkreuz.reg.art';
-  for (const a of REG_ARTEN) { const o = el('option', '', 'achsenkreuz.reg.' + a); o.value = a; regWahl.append(o); }
-  regWahl.addEventListener('change', () => { werte.regArt = regWahl.value; });
+  for (const a of ['auto', ...REG_ARTEN]) { const o = el('option', '', 'achsenkreuz.reg.' + a); o.value = a; regWahl.append(o); }
+  regWahl.addEventListener('change', () => { werte.regArt = regWahl.value; rechneRegression(true); });
   const regKnopf = el('button', 'knopf', 'achsenkreuz.reg.rechnen');
   regKnopf.type = 'button';
   regKnopf.dataset.name = 'regression';
-  regKnopf.addEventListener('click', rechneRegression);
+  regKnopf.addEventListener('click', () => rechneRegression(false));
   regZeile.append(regWahl, regKnopf);
   const regErgebnis = el('p', 'ak-reg');
   regErgebnis.setAttribute('role', 'status');
   regErgebnis.hidden = true;
-  mp.append(punkte, regZeile, regErgebnis);
+  const paZeile = el('label', 'tw-schalter');
+  const punkteAchsen = el('input');
+  punkteAchsen.type = 'checkbox';
+  punkteAchsen.checked = werte.punkteAchsen !== false;
+  punkteAchsen.dataset.name = 'punkteAchsen';
+  punkteAchsen.addEventListener('change', () => { werte.punkteAchsen = punkteAchsen.checked; if (punkteAchsen.checked) rechneRegression(true); });
+  paZeile.append(punkteAchsen, el('span', '', 'achsenkreuz.punkte.achsen'));
+  mp.append(punkte, regZeile, regErgebnis, paZeile, el('p', 'ak-bindung', 'achsenkreuz.punkte.hinweis'));
   const fehler = el('p', 'ak-fehler', 'achsenkreuz.fehler');
   fehler.setAttribute('role', 'alert');
   fehler.hidden = true;
@@ -38416,6 +38502,9 @@ const __standard = {
     'achsenkreuz.funktion.neu': '+ Funktion',
     'achsenkreuz.funktion.entfernen': 'Funktion entfernen',
     'achsenkreuz.punkte': 'Messpunkte und Ausgleichskurve',
+    'achsenkreuz.punkte.achsen': 'Achsen an die Punkte anpassen',
+    'achsenkreuz.punkte.hinweis': 'Je Zeile „x y“. Die Punkte werden sofort gezeichnet und mit der passenden Ausgleichskurve verbunden.',
+    'achsenkreuz.reg.auto': 'Automatisch (beste Kurve)',
     'achsenkreuz.reg.art': 'Art der Ausgleichskurve',
     'achsenkreuz.reg.linear': 'Linear (Gerade)',
     'achsenkreuz.reg.quadratisch': 'Quadratisch',
@@ -38460,6 +38549,9 @@ const __standard = {
     'achsenkreuz.funktion.neu': '+ Fonction',
     'achsenkreuz.funktion.entfernen': 'Supprimer la fonction',
     'achsenkreuz.punkte': 'Points de mesure et courbe d’ajustement',
+    'achsenkreuz.punkte.achsen': 'Adapter les axes aux points',
+    'achsenkreuz.punkte.hinweis': 'Une ligne par point « x y ». Les points sont tracés aussitôt et reliés par la courbe d’ajustement la mieux adaptée.',
+    'achsenkreuz.reg.auto': 'Automatique (meilleure courbe)',
     'achsenkreuz.reg.art': 'Type de courbe d’ajustement',
     'achsenkreuz.reg.linear': 'Linéaire (droite)',
     'achsenkreuz.reg.quadratisch': 'Quadratique',
@@ -38504,6 +38596,9 @@ const __standard = {
     'achsenkreuz.funktion.neu': '+ Function',
     'achsenkreuz.funktion.entfernen': 'Remove function',
     'achsenkreuz.punkte': 'Data points and fitted curve',
+    'achsenkreuz.punkte.achsen': 'Fit axes to the points',
+    'achsenkreuz.punkte.hinweis': 'One point “x y” per line. The points are drawn at once and joined by the best-fitting curve.',
+    'achsenkreuz.reg.auto': 'Automatic (best curve)',
     'achsenkreuz.reg.art': 'Type of fitted curve',
     'achsenkreuz.reg.linear': 'Linear (line)',
     'achsenkreuz.reg.quadratisch': 'Quadratic',

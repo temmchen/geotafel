@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.5.1 – 18.12.2026
+
+- **Achsenkreuz – Ausgleichskurve von selbst:** Es genügt, die Messpunkte als „x y“ je Zeile einzutippen. Die Punkte
+  werden sofort gezeichnet, die Achsen passen sich an die Punkte an (abschaltbar) und die am besten passende
+  Ausgleichskurve wird durchgelegt – linear, quadratisch, kubisch, exponentiell, Potenz oder logarithmisch. Gewählt
+  wird nach dem korrigierten Bestimmtheitsmaß; unter praktisch gleich guten Kurven gewinnt die einfachste. Eine feste
+  Art lässt sich weiterhin wählen.
+- Gleichungen der Ausgleichskurven ohne Rechenrauschen („x² + 1“ statt „1·x² + 1,8·10⁻¹⁵·x + 1“).
+
 ## 1.5.0 – 18.12.2026
 
 - **Achsenkreuz als Funktionsplotter:** im Fenster „Achsenkreuz“ lassen sich bis zu sechs Funktionen eintragen

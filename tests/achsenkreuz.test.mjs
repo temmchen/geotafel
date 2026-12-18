@@ -3,9 +3,9 @@
 import { run, check } from './harness.mjs';
 import {
   pruefeAchse, felder, vorgabe, neuesAchsenkreuz, abbildung, linien, zahlText, achsenLage, fangPunkte, skaliert, artVon, laenge,
-  piText, uebersetzt, kurven, pruefeFunktionen, legendenHoehe,
+  piText, uebersetzt, kurven, pruefeFunktionen, legendenHoehe, achsenFuerPunkte,
 } from '../js/kern/achsenkreuz.js';
-import { liesPunkte, regression, termZahl } from '../js/kern/regression.js';
+import { liesPunkte, regression, termZahl, besteRegression } from '../js/kern/regression.js';
 
 const nah = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
 const gleichText = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -118,7 +118,7 @@ check(zahlText({ art: 'lin', schritt: 0.5 }, 1.5).replace(',', '.') === '1.5', '
   r = regression([[1, 2.1], [2, 3.9], [3, 6.2], [4, 7.8]], 'linear');
   check(nah(r.koeff[1], 1.94, 1e-9) && nah(r.koeff[0], 0.15, 1e-9) && r.r2 > 0.99 && r.r2 < 1, 'Ausgleichsgerade mit Streuung');
   r = regression([[-2, 9], [-1, 2], [0, -1], [1, 0], [2, 5]], 'quadratisch');
-  check(nah(r.koeff[2], 2, 1e-9) && nah(r.koeff[1], -1, 1e-9) && nah(r.koeff[0], -1, 1e-9) && r.term === '2*x^2 - 1*x - 1', 'Parabel 2x² − x − 1');
+  check(nah(r.koeff[2], 2, 1e-9) && nah(r.koeff[1], -1, 1e-9) && nah(r.koeff[0], -1, 1e-9) && r.term === '2*x^2 - x - 1', 'Parabel 2x² − x − 1');
   r = regression([[0, 0], [1, 1], [2, 8], [3, 27], [4, 64]], 'kubisch');
   check(nah(r.koeff[3], 1, 1e-8) && Math.abs(r.koeff[0]) < 1e-8 && nah(r.f(5), 125, 1e-6), 'Kubik x³');
   r = regression([[0, 3], [1, 3 * Math.E ** 0.5], [2, 3 * Math.E], [4, 3 * Math.E ** 2]], 'exponentiell');
@@ -138,6 +138,40 @@ check(zahlText({ art: 'lin', schritt: 0.5 }, 1.5).replace(',', '.') === '1.5', '
     const z = uebersetzt({ funktionen: [{ term: q.term }] })[0];
     check(!!z.f && nah(z.f(2.5), q.f(2.5), 1e-4 * Math.max(1, Math.abs(q.f(2.5)))), 'Term lesbar: ' + art + ' ' + q.term);
   }
+}
+
+// automatische Wahl der Ausgleichskurve
+{
+  const reihe = (f, xs) => xs.map((x) => [x, f(x)]);
+  const xs = [1, 2, 3, 4, 5, 6, 7];
+  check(besteRegression(reihe((x) => 2 * x + 1, xs)).art === 'linear', 'beste: Gerade');
+  check(besteRegression(reihe((x) => x * x + 1, [0, 1, 2, 3, 4, 5, 6])).art === 'quadratisch', 'beste: Parabel');
+  check(besteRegression(reihe((x) => x ** 3 - 2 * x, [-3, -2, -1, 0, 1, 2, 3])).art === 'kubisch', 'beste: kubisch');
+  check(besteRegression(reihe((x) => 2 * 1.5 ** x, [0, 1, 2, 3, 4, 5])).art === 'exponentiell', 'beste: exponentiell');
+  check(besteRegression(reihe((x) => 3 * x ** 0.5, xs)).art === 'potenz', 'beste: Potenz');
+  check(besteRegression(reihe((x) => 1 + 2 * Math.log(x), xs)).art === 'logarithmisch', 'beste: logarithmisch');
+  // Gerade mit Streuung bleibt eine Gerade (kein Polynom dritten Grades durch das Rauschen)
+  check(besteRegression([[1, 2.1], [2, 3.9], [3, 6.2], [4, 7.8], [5, 10.1], [6, 12.2]]).art === 'linear', 'beste: Streuung → Gerade');
+  check(besteRegression([[1, 2], [3, 8]]).art === 'linear' && besteRegression([[1, 2]]).fehler === 'punkte', 'beste: zwei Punkte Gerade, einer Fehler');
+  // drei Punkte: nur Kurven mit zwei Größen kommen in Frage, nie das Polynom genau durch die Punkte
+  check(['linear', 'exponentiell', 'potenz', 'logarithmisch'].includes(besteRegression([[1, 1], [2, 4], [3, 9]]).art), 'beste: drei Punkte ohne Interpolation');
+  check(besteRegression([[-2, -1], [0, 0], [1, 3], [4, 2]]).art === 'linear' || besteRegression([[-2, -1], [0, 0], [1, 3], [4, 2]]).art === 'quadratisch', 'beste: negative Werte ohne Log-Kurven');
+  check(nah(besteRegression(reihe((x) => x * x + 1, [0, 1, 2, 3, 4, 5, 6])).r2k, 1, 1e-9), 'beste: korrigiertes R²');
+}
+
+// Achsen an die Punkte anpassen
+{
+  const a = achsenFuerPunkte([[0, 1], [6, 37]]);
+  check(a.xa.min === 0 && a.xa.max === 6 && a.xa.schritt === 1, 'Achsen: x 0…6 Schritt 1');
+  check(a.ya.min === 0 && a.ya.max === 40 && a.ya.schritt === 5, 'Achsen: y 0…40 Schritt 5');
+  check(nah(laenge(a.xa), 120, 1) && nah(laenge(a.ya), 90, 1), 'Achsen: Länge 120 × 90 mm');
+  const b = achsenFuerPunkte([[-3.2, 104], [4.7, 131]]);
+  check(b.xa.min <= -3.2 && b.xa.max >= 4.7 && b.ya.min <= 104 && b.ya.min > 0 && b.ya.max >= 131, 'Achsen: negative x, y ohne Nullpunkt');
+  const c = achsenFuerPunkte([[2, 5], [2, 5]]);
+  check(!!c && c.xa.max > c.xa.min && c.ya.max > c.ya.min, 'Achsen: gleiche Punkte geben trotzdem ein Kreuz');
+  const d = achsenFuerPunkte([[0.001, 2e6], [0.004, 9e6]]);
+  check(!!d && d.xa.max >= 0.004 && d.ya.max >= 9e6, 'Achsen: sehr kleine und sehr große Werte');
+  check(achsenFuerPunkte([]) === null, 'Achsen: ohne Punkte nichts');
 }
 
 // doppeltlog, Skalieren, Grenzen

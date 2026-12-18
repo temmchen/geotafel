@@ -115,6 +115,9 @@ test('Achsenkreuz als Plotter: Trigonometrie über Perioden, Standardfunktionen,
   await fen.locator('[data-name="punkte"]').fill('1 1');
   await fen.locator('[data-name="regression"]').click();
   await expect(fen.locator('.ak-reg')).toContainText('Zu wenige Messpunkte');
+  // ein einzelner Punkt nimmt die Ausgleichskurve wieder weg; mit den Punkten kommt sie von selbst zurück
+  expect(await page.evaluate(async () => { const { k } = await import(new URL('js/app.js', document.baseURI).href); return k.seite().objekte.find((q) => q.typ === 'achsenkreuz').funktionen.length; })).toBe(0);
+  await fen.locator('[data-name="punkte"]').fill('0 1\n1 3\n2 5\n3 7');
   // Datei hin und zurück, PNG-Export ohne Fehler
   const r = await page.evaluate(async () => {
     const { k } = await import(new URL('js/app.js', document.baseURI).href);
@@ -123,6 +126,48 @@ test('Achsenkreuz als Plotter: Trigonometrie über Perioden, Standardfunktionen,
     return d.seiten[0].objekte[0].funktionen.length;
   });
   expect(r).toBe(1);
+  expect(fehler).toEqual([]);
+});
+
+test('Achsenkreuz: nur Punkte eintippen – passende Ausgleichskurve und Achsen kommen von selbst', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await oeffneFenster(page);
+  const fen = page.locator('.fenster-achsenkreuz');
+  await expect(fen.locator('[data-name="regArt"]')).toHaveValue('auto');
+  await expect(fen.locator('[data-name="punkteAchsen"]')).toBeChecked();
+  const lies = () => page.evaluate(async () => (await import(new URL('js/panels/achsenkreuz.js', document.baseURI).href)).lies());
+  // Parabel y = x² + 1: quadratisch, Achsen umfassen alle Punkte
+  await fen.locator('[data-name="punkte"]').fill('0 1\n1 2\n2 5\n3 10\n4 17\n5 26\n6 37');
+  await expect(fen.locator('.ak-reg')).toContainText('Quadratisch');
+  await expect(fen.locator('.ak-reg')).toContainText('R² = 1');
+  let w = await lies();
+  expect(w.funktionen).toHaveLength(1);
+  expect(w.funktionen[0].term).toBe('x^2 + 1');
+  expect(w.xa.min).toBeLessThanOrEqual(0); expect(w.xa.max).toBeGreaterThanOrEqual(6);
+  expect(w.ya.min).toBeLessThanOrEqual(1); expect(w.ya.max).toBeGreaterThanOrEqual(37);
+  // Gerade mit Streuung: linear, obwohl ein Polynom höheren Grades etwas näher läge
+  await fen.locator('[data-name="punkte"]').fill('1 2,1\n2 3,9\n3 6,2\n4 7,8\n5 10,1\n6 12,2');
+  await expect(fen.locator('.ak-reg')).toContainText('Linear');
+  // exponentielles Wachstum
+  await fen.locator('[data-name="punkte"]').fill('0 2\n1 3\n2 4,5\n3 6,75\n4 10,125\n5 15,1875');
+  await expect(fen.locator('.ak-reg')).toContainText('Exponentiell');
+  // einfügen: Punkte und Kurve stehen im Objekt; ohne Haken bleiben die Achsen stehen
+  await fen.locator('[data-name="einfuegen"]').click();
+  const o = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const q = k.seite().objekte.find((z) => z.typ === 'achsenkreuz');
+    return { punkte: q.punkte.length, f: q.funktionen.length, xmax: q.xa.max };
+  });
+  expect(o).toMatchObject({ punkte: 6, f: 1 });
+  await fen.locator('[data-name="punkteAchsen"]').uncheck();
+  await fen.locator('[data-name="punkte"]').fill('0 2\n1 3\n2 4,5\n3 6,75\n4 10,125\n50 15');
+  w = await lies();
+  expect(w.xa.max).toBe(o.xmax);
+  // feste Art gewählt: sie gilt
+  await fen.locator('[data-name="regArt"]').selectOption('linear');
+  await expect(fen.locator('.ak-reg')).not.toContainText('Linear');
+  await expect(fen.locator('.ak-reg')).toContainText('y = ');
   expect(fehler).toEqual([]);
 });
 
