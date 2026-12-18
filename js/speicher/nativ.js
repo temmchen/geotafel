@@ -389,8 +389,12 @@ async function anschliessen(k, ersatz) {
     a.versucheWartende().finally(() => { a.seitenwechsel = false; });
   });
   let t = 0;
+  // Im Hintergrund bremst der Browser Zeitgeber beliebig lange (auf dem iPhone ruht die Seite kurz danach ganz):
+  // dort ohne Zeitgeber sofort melden, sonst kämen die letzten Striche erst beim nächsten Öffnen in den Bereich.
+  const versteckt = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
   const planeMelden = () => {
     clearTimeout(t);
+    if (versteckt()) { a.pruefeLokal().catch(() => {}); return; }
     t = setTimeout(() => { a.pruefeLokal().catch(() => {}); }, 1500);
   };
   if (typeof document !== 'undefined') {
@@ -399,8 +403,12 @@ async function anschliessen(k, ersatz) {
     document.addEventListener('pointerup', unten(false), true);
     document.addEventListener('pointercancel', unten(false), true);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') { clearTimeout(t); a.pruefeLokal().catch(() => {}); }
+      if (document.visibilityState !== 'hidden') return;
+      clearTimeout(t);
+      // erst sichern, dann melden: sonst sähe die Meldung noch den alten Stand
+      Promise.resolve(auto.sofort ? auto.sofort() : null).catch(() => {}).then(() => a.pruefeLokal()).catch(() => {});
     });
+    window.addEventListener('pagehide', () => { clearTimeout(t); a.pruefeLokal().catch(() => {}); });
     setInterval(() => { if (document.visibilityState === 'visible') a.pruefeLokal().catch(() => {}); }, 10000);
     setInterval(() => { a.versucheWartende().catch(() => {}); }, 3000);
   }

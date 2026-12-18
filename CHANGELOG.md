@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.3.1 – 18.12.2026
+
+- **Abgleich der App im Hintergrund:** Ist die Tafel nicht sichtbar (Fenster verdeckt, App gewechselt), wird eine
+  Änderung jetzt sofort gesichert und an die App gemeldet. Bisher hing beides an Zeitgebern, die der Browser im
+  Hintergrund beliebig lange bremst – die Tafel kam dann erst nach vielen Sekunden oder beim nächsten Öffnen im
+  iCloud-Bereich an. Beim Wegwechseln wird erst gesichert, dann gemeldet.
+
 ## 1.3.0 – 17.12.2026
 
 - **Tafel wählen:** neuer Knopf in der Werkzeugleiste (auch im Menü und im Kontextmenü auf freier Fläche). Große

@@ -64,6 +64,8 @@ export function sofort() {
 
 /// plant das Sichern; `verschieben` = entprellen (spätere Änderung schiebt hinaus, höchstens bis zur Frist)
 function plane(verzug, verschieben) {
+  // Seite im Hintergrund (App gewechselt, Fenster verdeckt): der Browser bremst Zeitgeber dort beliebig lange – gleich sichern
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') { sofort(); return; }
   const jetzt = Date.now();
   let ziel = jetzt + verzug;
   if (verschieben) {
