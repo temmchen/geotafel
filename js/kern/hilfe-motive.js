@@ -372,7 +372,7 @@ const DIREKT = {
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',
   tangente: 'tangente', masse: 'masse', hilfslinienAus: 'hilfslinien', text: 'text', formel: 'formel', pfeil: 'pfeil',
   stempel: 'stempel', schaltzeichen: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
-  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen', meineApps: 'vorlagen', tafelWahl: 'vorlagen', ablauf: 'hilfslinien',
+  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen', meineApps: 'vorlagen', tafelWahl: 'vorlagen', achsenkreuz: 'graph', ablauf: 'hilfslinien',
 };
 
 /// Muster im Namen für Werkzeuge anderer Pakete (Reihenfolge zählt)

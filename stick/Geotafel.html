@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.3.2 · Stick-Fassung · 18.12.2026 -->
+<!-- Geotafel 1.4.0 · Stick-Fassung · 18.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -139,6 +139,15 @@ body { font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sys
 .ebene { position: absolute; left: 0; top: 0; pointer-events: none; }
 /* nur für Vorlesehilfen sichtbar */
 .nur-leser { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Urhebervermerk mit Version: immer sichtbar, dezent, nimmt keine Zeiger an */
+.gt-urheber { position: absolute; z-index: 2; pointer-events: none; user-select: none; -webkit-user-select: none;
+  font: 500 11px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 0.02em;
+  white-space: nowrap; color: rgba(0, 0, 0, 0.62); }
+.gt-urheber[data-grund="dunkel"] { color: rgba(255, 255, 255, 0.7); }
+.gt-urheber[data-ecke="oben-links"] { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); }
+.gt-urheber[data-ecke="unten-links"] { left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+.gt-urheber[data-ecke="unten-rechts"] { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
   </style>
   <style>/* css/werkzeugleiste.css */
 /* werkzeugleiste.css – Werkzeugleiste, Kontextleiste, Dauerleiste und Aufklapper (js/oberflaeche/leiste.js,
@@ -1112,6 +1121,28 @@ html[data-leiste="links"] .seitenleiste {
 .tw-name { font-size: 0.92em; line-height: 1.25; overflow-wrap: anywhere; }
 @media (hover: hover) { .tw-kachel:hover { border-color: var(--akzent); } }
 @media (max-width: 520px) { .tw-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Fenster „Achsenkreuz“ */
+.ak { display: flex; flex-direction: column; gap: 12px; padding: 12px; color: var(--schrift); }
+.ak-arten { display: flex; flex-wrap: wrap; }
+.ak-arten .segment-knopf { flex: 1 1 45%; padding: 0 8px; }
+.ak-bildbox { position: relative; border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; }
+.ak-bild { display: block; width: 100%; height: 190px; }
+.ak-mass { position: absolute; right: 8px; bottom: 6px; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--flaeche); color: var(--schrift); }
+.ak-achsen { display: flex; flex-direction: column; gap: 10px; }
+.ak-achse { border: 1px solid var(--rand); border-radius: 10px; padding: 8px 10px 10px; margin: 0; min-width: 0; }
+.ak-achse legend { padding: 0 6px; font-weight: 600; }
+.ak-zeile { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.ak-feld { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.ak-feld input, .ak-feld select { min-height: var(--ziel); min-width: 62px; max-width: 96px; box-sizing: border-box; }
+.ak-schnell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ak-schnell-titel { font-size: 13px; margin-right: 4px; }
+.ak-chip { min-height: var(--ziel); padding: 0 10px; }
+.ak-chip[aria-pressed="true"] { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift); }
+.ak-fehler { margin: 0; color: var(--gefahr, #C0392B); font-size: 14px; }
+.ak-bindung { margin: 0; font-size: 13px; opacity: 0.8; }
+.ak-fuss { display: flex; justify-content: flex-end; }
+.ak-fuss .knopf { min-height: var(--ziel); padding: 0 18px; }
   </style>
   <style>/* css/tafeln.css */
 /* tafeln.css – Fenster „Meine Tafeln“: Liste der gespeicherten Tafeln und Papierkorb. */
@@ -2662,7 +2693,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.3.2';
+const VERSION = '1.4.0';
 };
 
 // ── js/modell/objekte.js ──
@@ -3132,6 +3163,7 @@ const STANDARD_EINSTELLUNGEN = {
   pxProMm: null,            // Kalibrierung der Echtgröße; null = 96 dpi
   tafel: 'weiss',           // Vorgabe für neue Seiten
   papier: 'karo5',
+  startLeer: false,         // beim Start immer eine leere Tafel (die letzte bleibt in „Meine Tafeln“)
   radierer: 'teil',         // teil | objekt
   radierGroesse: 6,         // mm
   wischRadierer: false,     // Handfläche radiert
@@ -15403,6 +15435,7 @@ function dauerleiste(k) {
       punkt('tafeln', k.t('ui.tafeln'), () => k.melde('tafeln-oeffnen'));
       for (const id of ['dateiSichern', 'dateiOeffnen', 'exportieren', 'meineApps']) if (aktion(id)) punkt(id, k.t('werkzeug.' + id), () => aktion(id).ausfuehren(k));
       if (aktion('tafelWahl')) punkt('tafelWahl', k.t('werkzeug.tafelWahl'), () => aktion('tafelWahl').ausfuehren(k));
+      if (!k.einstellungen.einfach && aktion('achsenkreuz')) punkt('achsenkreuz', k.t('werkzeug.achsenkreuz'), () => aktion('achsenkreuz').ausfuehren(k));
       if (!k.einstellungen.einfach && aktion('bildEinfuegen')) punkt('bildEinfuegen', k.t('werkzeug.bildEinfuegen'), () => aktion('bildEinfuegen').ausfuehren(k));
       if (!k.einstellungen.einfach && aktion('bildAblage')) punkt('bildAblage', k.t('werkzeug.bildAblage'), () => aktion('bildAblage').ausfuehren(k));
       punkt('radierer', k.t('zeichnen.leeren'), () => seiteLeeren(k), 'gt-menue-leeren');
@@ -18118,6 +18151,7 @@ function einrichten(k) {
 
   {
     const s = abschnitt('einst.abschnitt.seiten');
+    zeile(s, 'einst.startLeer', schalter('startLeer'), 'einst.startLeer.hinweis');
     zeile(s, 'einst.papier', segment(
       papiere().map((p) => ({ wert: p, text: 'papier.' + p })),
       () => wert('papier'),
@@ -18604,7 +18638,7 @@ const DIREKT = {
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',
   tangente: 'tangente', masse: 'masse', hilfslinienAus: 'hilfslinien', text: 'text', formel: 'formel', pfeil: 'pfeil',
   stempel: 'stempel', schaltzeichen: 'stempel', bildEinfuegen: 'bild', vektor: 'vektor', zeiger: 'zeiger', rotation: 'zeiger', diagramm: 'diagramm',
-  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen', meineApps: 'vorlagen', tafelWahl: 'vorlagen', ablauf: 'hilfslinien',
+  dateiSichern: 'datei', dateiOeffnen: 'datei', exportieren: 'datei', vorlagen: 'vorlagen', meineApps: 'vorlagen', tafelWahl: 'vorlagen', achsenkreuz: 'graph', ablauf: 'hilfslinien',
 };
 
 /// Muster im Namen für Werkzeuge anderer Pakete (Reihenfolge zählt)
@@ -22231,6 +22265,11 @@ async function legeAn(dok, felder = {}) {
   return id;
 }
 
+/// unberührte Tafel: kein Titel, keine Objekte auf irgendeiner Seite
+function istLeer(dok) {
+  return !!dok && !dok.titel && Array.isArray(dok.seiten) && dok.seiten.every((s) => !(s.objekte || []).length);
+}
+
 function leeresDokument(k) {
   const e = k.einstellungen || {};
   return neuesDokument('', { tafel: e.tafel || 'weiss', papier: e.papier || 'karo5' });
@@ -22244,7 +22283,10 @@ async function einrichten(k) {
   try {
     const id = await db.letzte();
     const e = id ? await db.lade(id) : null;
-    if (e && !e.geloescht) {
+    // Einstellung „Immer mit leerer Tafel starten“: die letzte Tafel bleibt in „Meine Tafeln“; war sie selbst noch
+    // leer, wird sie weiterbenutzt (sonst sammelten sich leere Tafeln an)
+    const leerStart = !!(k.einstellungen && k.einstellungen.startLeer) && !!e && !istLeer(e.dok);
+    if (e && !e.geloescht && !leerStart) {
       k.setzeDokument(ausDatei(e.dok), id);
       geladen = true;
     }
@@ -37257,6 +37299,751 @@ function einrichten(k) {
 }
 };
 
+// ── js/kern/achsenkreuz.js ──
+__def["js/kern/achsenkreuz.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "exponent": () => exponent, "laenge": () => laenge, "pruefeAchse": () => pruefeAchse, "felder": () => felder, "vorgabe": () => vorgabe, "artVon": () => artVon, "neuesAchsenkreuz": () => neuesAchsenkreuz, "abbildung": () => abbildung, "linien": () => linien, "zahlText": () => zahlText, "achsenLage": () => achsenLage, "fangPunkte": () => fangPunkte, "skaliert": () => skaliert, "RAND": () => RAND, "MIN_LAENGE": () => MIN_LAENGE, "MAX_LAENGE": () => MAX_LAENGE, "MAX_STRICHE": () => MAX_STRICHE, "ARTEN": () => ARTEN });
+// achsenkreuz.js – Rechenkern des Achsenkreuzes (rein, ohne DOM, mit JavaScriptCore testbar).
+// Ein leeres Koordinatenkreuz zum Hineinzeichnen: jede Achse linear oder logarithmisch – also linear, halblogarithmisch
+// (x oder y logarithmisch) und doppeltlogarithmisch. Anders als der Funktionsgraph (kern/graph.js) trägt es keine Terme.
+//
+// Objekt (Weltkoordinaten in mm, y nach unten; (x|y) ist die linke obere Ecke der Zeichenfläche b × h):
+//   achsenkreuz { x, y, b, h, xa: Achse, ya: Achse, gitter, stil }
+//   Achse { art: 'lin' | 'log', min, max, schritt, mm, name }
+//     lin: min … max in Einheiten, schritt = Abstand der beschrifteten Teilstriche, mm = Länge einer Einheit
+//     log: min und max sind Zehnerpotenzen (0,01 … 1000), mm = Länge einer Dekade; schritt ohne Bedeutung
+//   b und h folgen aus den Achsen (laenge) und stehen zur schnellen Prüfung der Grenzen mit im Objekt.
+const { zahl, MINUS } = __hole('js/kern/zahlformat.js');
+
+const RAND = { links: 13, rechts: 9, oben: 9, unten: 9 };   // mm um die Zeichenfläche: Zahlen, Pfeile, Namen
+const MIN_LAENGE = 20;      // mm
+const MAX_LAENGE = 3000;    // mm
+const MAX_STRICHE = 400;    // je Achse
+const ARTEN = ['linear', 'halblogX', 'halblogY', 'doppeltlog'];
+
+const fin = Number.isFinite;
+const HOCH = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+
+/// Exponent einer Zehnerpotenz (gerundet); NaN, wenn v nicht positiv ist
+function exponent(v) {
+  return v > 0 && fin(v) ? Math.round(Math.log10(v)) : NaN;
+}
+
+/// Länge einer Achse in mm
+function laenge(a) {
+  if (a.art === 'log') return (exponent(a.max) - exponent(a.min)) * a.mm;
+  return (a.max - a.min) * a.mm;
+}
+
+/// geprüfte Achse (Zahlen bereinigt) oder null
+function pruefeAchse(roh, vorgabeName = '') {
+  if (!roh) return null;
+  const art = roh.art === 'log' ? 'log' : 'lin';
+  const mm = Number(roh.mm);
+  if (!(mm > 0) || !fin(mm)) return null;
+  const name = typeof roh.name === 'string' ? roh.name.slice(0, 24) : vorgabeName;
+  if (art === 'log') {
+    const a = exponent(Number(roh.min)), b = exponent(Number(roh.max));
+    if (!fin(a) || !fin(b) || !(b > a) || a < -12 || b > 12 || b - a > 12) return null;
+    const achse = { art, min: 10 ** a, max: 10 ** b, schritt: 1, mm, name };
+    const l = laenge(achse);
+    return l >= MIN_LAENGE && l <= MAX_LAENGE ? achse : null;
+  }
+  const min = Number(roh.min), max = Number(roh.max);
+  let schritt = Number(roh.schritt);
+  if (!fin(min) || !fin(max) || !(max - min > 1e-9)) return null;
+  if (!(schritt > 0) || !fin(schritt)) schritt = 1;
+  if ((max - min) / schritt > MAX_STRICHE) return null;
+  const achse = { art, min, max, schritt, mm, name };
+  const l = laenge(achse);
+  return l >= MIN_LAENGE && l <= MAX_LAENGE ? achse : null;
+}
+
+/// Felder { xa, ya, b, h } aus zwei Achsen oder null bei unbrauchbaren Werten
+function felder(xa, ya) {
+  const x = pruefeAchse(xa, 'x'), y = pruefeAchse(ya, 'y');
+  if (!x || !y) return null;
+  return { xa: x, ya: y, b: laenge(x), h: laenge(y) };
+}
+
+/// Vorgaben je Art: linear (4 Quadranten, 1 Einheit ≙ 1 cm), halblogarithmisch, doppeltlogarithmisch
+function vorgabe(art = 'linear') {
+  const lin = (name) => ({ art: 'lin', min: -5, max: 5, schritt: 1, mm: 10, name });
+  const linPos = (name) => ({ art: 'lin', min: 0, max: 10, schritt: 1, mm: 10, name });
+  const log = (name) => ({ art: 'log', min: 1, max: 1000, schritt: 1, mm: 40, name });
+  if (art === 'halblogX') return { xa: log('x'), ya: linPos('y') };
+  if (art === 'halblogY') return { xa: linPos('x'), ya: log('y') };
+  if (art === 'doppeltlog') return { xa: log('x'), ya: log('y') };
+  return { xa: lin('x'), ya: { ...lin('y'), min: -4, max: 4 } };
+}
+
+/// Art eines Achsenkreuzes aus seinen Achsen
+function artVon(o) {
+  const lx = o.xa.art === 'log', ly = o.ya.art === 'log';
+  return lx && ly ? 'doppeltlog' : lx ? 'halblogX' : ly ? 'halblogY' : 'linear';
+}
+
+/// neues Achsenkreuz, Mitte der Zeichenfläche bei (mx|my); opt: { art, xa, ya, gitter }; null bei unbrauchbaren Achsen
+function neuesAchsenkreuz(mx, my, opt = {}) {
+  const v = vorgabe(opt.art);
+  const f = felder(opt.xa || v.xa, opt.ya || v.ya);
+  if (!f) return null;
+  return {
+    typ: 'achsenkreuz', x: mx - f.b / 2, y: my - f.h / 2, ...f, gitter: opt.gitter !== false,
+    stil: { farbe: 'tinte', staerke: 0.35, art: 'voll' },
+  };
+}
+
+/// Umrechnung zwischen Werten und mm: zuMm(x, y) → [mx, my], zuWert(mx, my) → [x, y]; x0 … y1 = Rand der Fläche
+function abbildung(o) {
+  const unten = o.y + o.h;
+  const hin = (a, w) => (a.art === 'log' ? (Math.log10(w) - exponent(a.min)) * a.mm : (w - a.min) * a.mm);
+  const her = (a, m) => (a.art === 'log' ? 10 ** (m / a.mm + exponent(a.min)) : m / a.mm + a.min);
+  return {
+    x0: o.x, y0: o.y, x1: o.x + o.b, y1: unten,
+    zuMm: (x, y) => [o.x + hin(o.xa, x), unten - hin(o.ya, y)],
+    zuWert: (mx, my) => [her(o.xa, mx - o.x), her(o.ya, unten - my)],
+  };
+}
+
+/// Linien einer Achse: [{ wert, haupt }] – haupt = beschrifteter Teilstrich (lin: jeder Schritt; log: Zehnerpotenz)
+function linien(a) {
+  const aus = [];
+  if (a.art === 'log') {
+    const e0 = exponent(a.min), e1 = exponent(a.max);
+    for (let e = e0; e <= e1; e++) {
+      aus.push({ wert: 10 ** e, haupt: true });
+      if (e < e1) for (let m = 2; m <= 9; m++) aus.push({ wert: m * 10 ** e, haupt: false });
+    }
+    return aus;
+  }
+  const s = a.schritt;
+  if (!(s > 0) || (a.max - a.min) / s > MAX_STRICHE) return aus;
+  for (let i = Math.ceil(a.min / s - 1e-9); i * s <= a.max + s * 1e-9; i++) {
+    let v = i * s;
+    if (Math.abs(v) < s * 1e-9) v = 0;
+    aus.push({ wert: Number(v.toPrecision(12)), haupt: true });
+  }
+  return aus;
+}
+
+/// Zahl an einem Teilstrich: linear mit so vielen Stellen, wie der Schritt braucht; logarithmisch 0,01 … 10 000
+/// ausgeschrieben, sonst als Zehnerpotenz (10⁵)
+function zahlText(a, wert) {
+  if (a.art === 'log') {
+    const e = exponent(wert);
+    if (e >= -3 && e <= 4) return zahl(wert, Math.max(0, -e), { kuerzen: true });
+    return '10' + String(e).split('').map((z) => HOCH[z] || '').join('');
+  }
+  const st = Math.max(0, Math.min(6, -Math.floor(Math.log10(a.schritt) + 1e-9)));
+  const nach = (String(a.schritt).split('.')[1] || '').length;
+  return zahl(wert, Math.max(st, Math.min(6, nach)), { kuerzen: true }).replace(/^-/, MINUS);
+}
+
+/// Lage der Achsen in mm: { ay (y der x-Achse), ax (x der y-Achse), nullX, nullY } – durch die Null, wo sie im Bereich
+/// liegt; sonst (und bei logarithmischer Gegenachse) am unteren bzw. linken Rand
+function achsenLage(o) {
+  const a = abbildung(o);
+  const nullY = o.ya.art === 'lin' && o.ya.min <= 0 && o.ya.max >= 0;   // die x-Achse liegt bei y = 0
+  const nullX = o.xa.art === 'lin' && o.xa.min <= 0 && o.xa.max >= 0;   // die y-Achse liegt bei x = 0
+  const ay = nullY ? o.y + o.h + o.ya.min * o.ya.mm : (o.ya.art === 'lin' && o.ya.max < 0 ? a.y0 : a.y1);
+  const ax = nullX ? o.x - o.xa.min * o.xa.mm : (o.xa.art === 'lin' && o.xa.max < 0 ? a.x1 : a.x0);
+  return { ax, ay, nullX, nullY };
+}
+
+/// Fangpunkte: Ecken, Ursprung und die Schnittpunkte der Gitterlinien (höchstens `max`, sonst nur die Hauptlinien)
+function fangPunkte(o, max = 600) {
+  const a = abbildung(o);
+  const aus = [[a.x0, a.y0, 'ende'], [a.x1, a.y0, 'ende'], [a.x1, a.y1, 'ende'], [a.x0, a.y1, 'ende']];
+  const l = achsenLage(o);
+  aus.push([l.ax, l.ay, 'zentrum']);
+  let xs = linien(o.xa), ys = linien(o.ya);
+  if (xs.length * ys.length > max) { xs = xs.filter((q) => q.haupt); ys = ys.filter((q) => q.haupt); }
+  if (xs.length * ys.length > max) return aus;
+  for (const px of xs) for (const py of ys) aus.push([...a.zuMm(px.wert, py.wert), 'punkt']);
+  return aus;
+}
+
+/// Felder nach gleichmäßigem Skalieren um faktor (die Werte bleiben, die Längen wachsen) oder null
+function skaliert(o, faktor) {
+  if (!(faktor > 0)) return null;
+  const f = felder({ ...o.xa, mm: o.xa.mm * faktor }, { ...o.ya, mm: o.ya.mm * faktor });
+  return f;
+}
+};
+
+// ── js/modell/typen-achsenkreuz.js ──
+__def["js/modell/typen-achsenkreuz.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "imAchsenkreuz": () => imAchsenkreuz });
+// typen-achsenkreuz.js – Objekttyp Achsenkreuz (rein, ohne DOM). Felder siehe js/kern/achsenkreuz.js.
+// Treffer: Rahmen und die beiden Achsen – das Innere bleibt frei, damit man hineinzeichnen und radieren kann, ohne das
+// Achsenkreuz zu erwischen. Verschieben und gleichmäßiges Skalieren (die Werte bleiben); Drehen und Spiegeln nicht.
+// Fangpunkte: Ecken, Ursprung und die Schnittpunkte der Gitterlinien (auch der logarithmischen Zwischenlinien).
+const { registriereTyp, zerlege, abbilde } = __hole('js/modell/objekte.js');
+const { RAND, achsenLage, fangPunkte, skaliert } = __hole('js/kern/achsenkreuz.js');
+
+/// liegt (x|y) in der Zeichenfläche (mit Rand tol)?
+function imAchsenkreuz(o, x, y, tol = 0) {
+  return x >= o.x - tol && x <= o.x + o.b + tol && y >= o.y - tol && y <= o.y + o.h + tol;
+}
+
+registriereTyp('achsenkreuz', {
+  doppeltipp: true,
+  grenzen: (o) => [o.x - RAND.links, o.y - RAND.oben, o.x + o.b + RAND.rechts, o.y + o.h + RAND.unten],
+  treffer: (o, x, y, tol) => {
+    if (!imAchsenkreuz(o, x, y, tol)) return false;
+    const x1 = o.x + o.b, y1 = o.y + o.h;
+    if (Math.abs(x - o.x) <= tol || Math.abs(x - x1) <= tol || Math.abs(y - o.y) <= tol || Math.abs(y - y1) <= tol) return true;
+    const l = achsenLage(o);
+    return Math.abs(y - l.ay) <= tol || Math.abs(x - l.ax) <= tol;
+  },
+  verschoben: (o, dx, dy) => ({ x: o.x + dx, y: o.y + dy }),
+  fangPunkte: (o) => fangPunkte(o),
+  transformiert: (o, m) => {
+    const z = zerlege(m);
+    if (z.spiegel || Math.abs(z.drehung) > 1e-9 || !(z.faktor > 0)) return null;
+    const f = skaliert(o, z.faktor);
+    if (!f) return null;
+    const [x, y] = abbilde(m, o.x, o.y);
+    return { x, y, ...f };
+  },
+});
+};
+
+// ── js/ansicht/zeichner-achsenkreuz.js ──
+__def["js/ansicht/zeichner-achsenkreuz.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "zeichneAchsenkreuz": () => zeichneAchsenkreuz });
+// zeichner-achsenkreuz.js – Darstellung des Typs Achsenkreuz in Weltkoordinaten (mm); nur Pfad- und Textbefehle des
+// Canvas – dieselbe Funktion zeichnet Bildschirm, Miniatur, Vorschau im Fenster und PDF.
+// Reihenfolge: Gitter (Zwischenlinien der Dekaden feiner), Rahmen, Achsen mit Pfeil, Teilstriche, Zahlen, Achsennamen.
+//   zeichneAchsenkreuz(ctx, o, u)
+const { registriereZeichner } = __hole('js/ansicht/zeichner.js');
+const { tafel } = __hole('js/ansicht/stile.js');
+const { schreibeZeile } = __hole('js/ansicht/zeichner-text.js');
+const { textBreite } = __hole('js/kern/beschriftung.js');
+const { abbildung, linien, zahlText, achsenLage } = __hole('js/kern/achsenkreuz.js');
+
+const SCHRIFT_ZAHL = 3.2;   // mm
+const SCHRIFT_NAME = 3.8;   // mm
+const PFEIL = 3.6;          // mm: Verlängerung der Achse über die Fläche
+const SPITZE = 2.2;         // mm
+const STRICH = 1.2;         // mm: Teilstrich
+
+function text(ctx, s, x, y, g, ausr, rand, kursiv = false) {
+  const b = textBreite(s, g, false, kursiv);
+  const x0 = ausr === 'mitte' ? x - b / 2 : ausr === 'rechts' ? x - b : x;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  schreibeZeile(ctx, s, x0, y, g, false, kursiv, rand);
+}
+
+function zeichneAchsenkreuz(ctx, o, u) {
+  const a = abbildung(o), l = achsenLage(o);
+  const xs = linien(o.xa), ys = linien(o.ya);
+  const tinte = u.farbe((o.stil && o.stil.farbe) || 'tinte');
+  const grund = tafel(u.tafel);
+  const rand = grund.grund;
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+  if (o.gitter !== false) {
+    for (const haupt of [false, true]) {
+      ctx.strokeStyle = tinte;
+      ctx.globalAlpha = haupt ? 0.42 : 0.2;
+      ctx.lineWidth = haupt ? 0.16 : 0.11;
+      ctx.beginPath();
+      for (const p of xs) { if (p.haupt !== haupt) continue; const [mx] = a.zuMm(p.wert, o.ya.min); ctx.moveTo(mx, a.y0); ctx.lineTo(mx, a.y1); }
+      for (const p of ys) { if (p.haupt !== haupt) continue; const [, my] = a.zuMm(o.xa.min, p.wert); ctx.moveTo(a.x0, my); ctx.lineTo(a.x1, my); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = tinte;
+  ctx.fillStyle = tinte;
+  // Rahmen bei logarithmischen Achsen (dort gibt es keine Null, die Fläche ist das Blatt)
+  if (o.xa.art === 'log' || o.ya.art === 'log') {
+    ctx.lineWidth = 0.2;
+    ctx.beginPath();
+    ctx.rect(a.x0, a.y0, o.b, o.h);
+    ctx.stroke();
+  }
+  // Achsen mit Pfeil
+  ctx.lineWidth = Math.max(0.3, (o.stil && o.stil.staerke) || 0.35);
+  ctx.beginPath();
+  ctx.moveTo(a.x0 - (l.nullX ? 1.5 : 0), l.ay); ctx.lineTo(a.x1 + PFEIL, l.ay);
+  ctx.moveTo(l.ax, a.y1 + (l.nullY ? 1.5 : 0)); ctx.lineTo(l.ax, a.y0 - PFEIL);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(a.x1 + PFEIL + SPITZE, l.ay); ctx.lineTo(a.x1 + PFEIL - 0.4, l.ay - SPITZE * 0.42); ctx.lineTo(a.x1 + PFEIL - 0.4, l.ay + SPITZE * 0.42);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(l.ax, a.y0 - PFEIL - SPITZE); ctx.lineTo(l.ax - SPITZE * 0.42, a.y0 - PFEIL + 0.4); ctx.lineTo(l.ax + SPITZE * 0.42, a.y0 - PFEIL + 0.4);
+  ctx.closePath(); ctx.fill();
+  // Teilstriche
+  ctx.beginPath();
+  for (const p of xs) { const [mx] = a.zuMm(p.wert, o.ya.min); const s = p.haupt ? STRICH : STRICH * 0.55; ctx.moveTo(mx, l.ay - s / 2); ctx.lineTo(mx, l.ay + s / 2); }
+  for (const p of ys) { const [, my] = a.zuMm(o.xa.min, p.wert); const s = p.haupt ? STRICH : STRICH * 0.55; ctx.moveTo(l.ax - s / 2, my); ctx.lineTo(l.ax + s / 2, my); }
+  ctx.stroke();
+  // Zahlen: zu enge Nachbarn überspringen
+  const ursprung = l.nullX && l.nullY;
+  let letzte = -Infinity;
+  for (const p of xs) {
+    if (!p.haupt || (ursprung && p.wert === 0)) continue;
+    const [mx] = a.zuMm(p.wert, o.ya.min);
+    const s = zahlText(o.xa, p.wert), w = textBreite(s, SCHRIFT_ZAHL);
+    if (mx - w / 2 < letzte + 1) continue;
+    letzte = mx + w / 2;
+    text(ctx, s, mx, l.ay + 3.3, SCHRIFT_ZAHL, 'mitte', rand);
+  }
+  letzte = Infinity;
+  for (const p of ys) {
+    if (!p.haupt || (ursprung && p.wert === 0)) continue;
+    const [, my] = a.zuMm(o.xa.min, p.wert);
+    if (my + SCHRIFT_ZAHL / 2 > letzte - 0.6) continue;
+    letzte = my - SCHRIFT_ZAHL / 2;
+    text(ctx, zahlText(o.ya, p.wert), l.ax - 1.9, my, SCHRIFT_ZAHL, 'rechts', rand);
+  }
+  if (ursprung) text(ctx, '0', l.ax - 1.5, l.ay + 3.3, SCHRIFT_ZAHL, 'rechts', rand);
+  // Achsennamen am Pfeil
+  if (o.xa.name) text(ctx, o.xa.name, a.x1 + PFEIL + 1, l.ay - 3, SCHRIFT_NAME, 'rechts', rand, true);
+  if (o.ya.name) text(ctx, o.ya.name, l.ax + 2.4, a.y0 - PFEIL - 0.6, SCHRIFT_NAME, 'links', rand, true);
+  ctx.restore();
+}
+
+registriereZeichner('achsenkreuz', zeichneAchsenkreuz);
+};
+
+// ── js/panels/achsenkreuz.js ──
+__def["js/panels/achsenkreuz.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "lies": () => lies, "setze": () => setze, "achsenkreuzOffen": () => achsenkreuzOffen, "oeffneAchsenkreuz": () => oeffneAchsenkreuz });
+// achsenkreuz.js – Fenster „Achsenkreuz“: legt ein leeres Koordinatenkreuz zum Hineinzeichnen an oder ändert das
+// gewählte. Art: linear, halblogarithmisch (x oder y logarithmisch), doppeltlogarithmisch. Je Achse: linear von/bis,
+// Teilung und Maßstab (mm je Einheit, dazu Schnellwahl „1 cm ≙ 1 / 2 / 5 / 10“), logarithmisch erste und letzte
+// Zehnerpotenz und die Länge einer Dekade. Die Vorschau zeigt das Ergebnis; „Einfügen“ setzt es in die Mitte der Sicht.
+// Ist ein Achsenkreuz gebunden (eben eingefügt oder per Doppeltipp geöffnet), gelten Änderungen sofort für dieses.
+//   oeffneAchsenkreuz(k, id?), achsenkreuzOffen(), lies() (Werte der Felder), setze(werte)
+const { beiSprachwechsel, uebersetze } = __hole('js/i18n.js');
+const { fenster } = __hole('js/oberflaeche/fenster.js');
+const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
+const { neueId } = __hole('js/modell/objekte.js');
+const { TAFELN } = __hole('js/ansicht/stile.js');
+const { zeichneAchsenkreuz } = __hole('js/ansicht/zeichner-achsenkreuz.js');
+const { ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent } = __hole('js/kern/achsenkreuz.js');
+const { zahl } = __hole('js/kern/zahlformat.js');
+
+const MASSSTAEBE = [1, 2, 5, 10];            // „1 cm ≙ n Einheiten“
+const DEKADEN = [];
+for (let e = -6; e <= 6; e++) DEKADEN.push(e);
+
+let fen = null;
+let kontext = null;
+let werte = { art: 'linear', ...vorgabe('linear'), gitter: true };
+let gebunden = null;     // id des Achsenkreuzes, das die Felder sofort ändern
+let teile = {};          // DOM-Stücke
+
+function el(tag, klasse, t) {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (t) e.dataset.t = t;
+  return e;
+}
+
+const liesZahl = (s) => Number(String(s).trim().replace(',', '.').replace('−', '-'));
+const zeigeZahl = (v) => zahl(v, 6, { kuerzen: true });
+const potenz = (e) => (e >= -3 && e <= 4 ? zahl(10 ** e, Math.max(0, -e), { kuerzen: true }) : '1e' + e);
+
+function objekt(k) {
+  return gebunden ? (k.seite().objekte.find((o) => o.id === gebunden && o.typ === 'achsenkreuz') || null) : null;
+}
+
+/// aktuelle Werte der Felder (für Tests und zum Einfügen)
+function lies() { return JSON.parse(JSON.stringify(werte)); }
+
+/// setzt die Felder (Teilangaben erlaubt) und zeichnet neu
+function setze(neu) {
+  werte = { ...werte, ...neu, xa: { ...werte.xa, ...(neu.xa || {}) }, ya: { ...werte.ya, ...(neu.ya || {}) } };
+  baueAchsen();
+  geaendert();
+}
+
+function sichtMitte(k) {
+  return k.kamera.zuWelt(k.zeichner.breite / 2, k.zeichner.hoehe / 2);
+}
+
+function male() {
+  const c = teile.bild;
+  if (!c || !fen || !fen.offen) return;
+  const f = felder(werte.xa, werte.ya);
+  teile.fehler.hidden = !!f;
+  teile.einfuegen.disabled = !f;
+  const d = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const b = c.clientWidth || 300, h = c.clientHeight || 190;
+  c.width = Math.round(b * d);
+  c.height = Math.round(h * d);
+  const ctx = c.getContext('2d');
+  const k = kontext;
+  const name = (k && k.seite().tafel) || 'weiss';
+  const t = TAFELN[name] || TAFELN.weiss;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.fillStyle = t.grund;
+  ctx.fillRect(0, 0, b, h);
+  if (!f) return;
+  const o = neuesAchsenkreuz(0, 0, { xa: f.xa, ya: f.ya, gitter: werte.gitter });
+  const gb = o.b + RAND.links + RAND.rechts + 4, gh = o.h + RAND.oben + RAND.unten + 4;
+  const m = Math.min(b / gb, h / gh);
+  ctx.translate(b / 2, h / 2);
+  ctx.scale(m, m);
+  ctx.translate((RAND.links - RAND.rechts) / 2, (RAND.oben - RAND.unten) / 2);
+  const tinte = t.dunkel ? '#F5F4EF' : '#17181A';
+  try { zeichneAchsenkreuz(ctx, o, { farbe: () => tinte, tafel: name, dunkel: !!t.dunkel }); } catch (e) { /* Vorschau ohne Schrift */ }
+  teile.mass.textContent = `${zeigeZahl(Math.round(o.b))} × ${zeigeZahl(Math.round(o.h))} mm`;
+}
+
+/// Felder geändert: Vorschau neu, ein gebundenes Achsenkreuz sofort anpassen (seine linke untere Ecke bleibt)
+function geaendert() {
+  male();
+  const k = kontext;
+  const o = k && objekt(k);
+  if (!o) { gebunden = null; zeigeBindung(); return; }
+  const f = felder(werte.xa, werte.ya);
+  if (!f) return;
+  const neu = { ...f, gitter: werte.gitter, y: o.y + o.h - f.h };
+  const gleich = JSON.stringify({ xa: o.xa, ya: o.ya, gitter: o.gitter !== false }) === JSON.stringify({ xa: f.xa, ya: f.ya, gitter: werte.gitter });
+  if (!gleich) k.fuehreAus({ art: 'aendern', seite: k.seite().id, id: o.id, felder: neu });
+}
+
+function zeigeBindung() {
+  if (teile.bindung) teile.bindung.hidden = !gebunden;
+}
+
+function feld(achse, name, t, breite = 5) {
+  const l = el('label', 'ak-feld');
+  l.append(el('span', '', t));
+  const i = el('input');
+  i.type = 'text';
+  i.inputMode = name === 'name' ? 'text' : 'decimal';
+  i.size = breite;
+  i.autocomplete = 'off';
+  i.dataset.achse = achse;
+  i.dataset.feld = name;
+  const a = werte[achse];
+  i.value = name === 'name' ? (a.name || '') : zeigeZahl(a[name]);
+  i.addEventListener('input', () => {
+    if (name === 'name') werte[achse].name = i.value;
+    else { const v = liesZahl(i.value); werte[achse][name] = Number.isFinite(v) && i.value.trim() !== '' ? v : NaN; }
+    geaendert();
+  });
+  l.append(i);
+  return l;
+}
+
+function wahl(achse, name, t) {
+  const l = el('label', 'ak-feld');
+  l.append(el('span', '', t));
+  const s = el('select');
+  s.dataset.achse = achse;
+  s.dataset.feld = name;
+  for (const e of DEKADEN) { const o = el('option'); o.value = String(e); o.textContent = potenz(e); s.append(o); }
+  s.value = String(exponent(werte[achse][name]));
+  s.addEventListener('change', () => { werte[achse][name] = 10 ** Number(s.value); geaendert(); });
+  l.append(s);
+  return l;
+}
+
+function baueAchse(achse) {
+  const a = werte[achse];
+  const box = el('fieldset', 'ak-achse');
+  box.dataset.achse = achse;
+  const leg = el('legend', '', a.art === 'log' ? `achsenkreuz.${achse}.log` : `achsenkreuz.${achse}.lin`);
+  box.append(leg);
+  const zeile = el('div', 'ak-zeile');
+  if (a.art === 'log') {
+    zeile.append(wahl(achse, 'min', 'achsenkreuz.von'), wahl(achse, 'max', 'achsenkreuz.bis'), feld(achse, 'mm', 'achsenkreuz.dekade'));
+  } else {
+    zeile.append(feld(achse, 'min', 'achsenkreuz.von'), feld(achse, 'max', 'achsenkreuz.bis'), feld(achse, 'schritt', 'achsenkreuz.schritt'),
+      feld(achse, 'mm', 'achsenkreuz.einheit'));
+  }
+  zeile.append(feld(achse, 'name', 'achsenkreuz.name', 4));
+  box.append(zeile);
+  if (a.art !== 'log') {
+    const schnell = el('div', 'ak-schnell');
+    schnell.append(el('span', 'ak-schnell-titel', 'achsenkreuz.massstab'));
+    for (const n of MASSSTAEBE) {
+      const b = el('button', 'knopf ak-chip');
+      b.type = 'button';
+      b.dataset.massstab = String(n);
+      b.dataset.achse = achse;
+      b.textContent = `1 cm ≙ ${n}`;
+      b.setAttribute('aria-pressed', String(Math.abs(a.mm * n - 10) < 1e-9 && a.schritt === n));
+      b.addEventListener('click', () => { setze({ [achse]: { mm: 10 / n, schritt: n } }); });
+      schnell.append(b);
+    }
+    box.append(schnell);
+  }
+  return box;
+}
+
+function baueAchsen() {
+  if (!teile.achsen) return;
+  teile.achsen.replaceChildren(baueAchse('xa'), baueAchse('ya'));
+  for (const b of teile.arten.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.art === werte.art));
+  teile.gitter.checked = werte.gitter !== false;
+  schuetzeKnoepfe(teile.achsen);
+  uebersetze(teile.achsen);
+}
+
+function fuegeEin(k) {
+  const [mx, my] = sichtMitte(k);
+  const o = neuesAchsenkreuz(mx, my, { xa: werte.xa, ya: werte.ya, gitter: werte.gitter });
+  if (!o) return null;
+  const id = neueId();
+  k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: { id, ...o } });
+  gebunden = id;
+  zeigeBindung();
+  return id;
+}
+
+function baue(k) {
+  const inhalt = el('div', 'ak');
+  const arten = el('div', 'segment ak-arten');
+  arten.setAttribute('role', 'group');
+  for (const art of ARTEN) {
+    const b = el('button', 'segment-knopf', 'achsenkreuz.art.' + art);
+    b.type = 'button';
+    b.dataset.art = art;
+    b.addEventListener('click', () => {
+      // Namen der Achsen behalten, Bereich und Maßstab aus der Vorgabe der Art
+      const v = vorgabe(art);
+      werte = { ...werte, art, xa: { ...v.xa, name: werte.xa.name }, ya: { ...v.ya, name: werte.ya.name } };
+      baueAchsen();
+      geaendert();
+    });
+    arten.append(b);
+  }
+  const bildBox = el('div', 'ak-bildbox');
+  const bild = el('canvas', 'ak-bild');
+  bild.setAttribute('aria-hidden', 'true');
+  const mass = el('span', 'ak-mass');
+  bildBox.append(bild, mass);
+  const achsen = el('div', 'ak-achsen');
+  const gl = el('label', 'tw-schalter');
+  const gitter = el('input');
+  gitter.type = 'checkbox';
+  gitter.dataset.name = 'gitter';
+  gitter.addEventListener('change', () => { werte.gitter = gitter.checked; geaendert(); });
+  gl.append(gitter, el('span', '', 'achsenkreuz.gitter'));
+  const fehler = el('p', 'ak-fehler', 'achsenkreuz.fehler');
+  fehler.setAttribute('role', 'alert');
+  fehler.hidden = true;
+  const bindung = el('p', 'ak-bindung', 'achsenkreuz.bindung');
+  bindung.hidden = true;
+  const fuss = el('div', 'ak-fuss');
+  const einfuegen = el('button', 'knopf haupt', 'achsenkreuz.einfuegen');
+  einfuegen.type = 'button';
+  einfuegen.dataset.name = 'einfuegen';
+  einfuegen.addEventListener('click', () => fuegeEin(kontext));
+  fuss.append(einfuegen);
+  inhalt.append(arten, bildBox, achsen, gl, fehler, bindung, fuss);
+  teile = { arten, bild, mass, achsen, gitter, fehler, bindung, einfuegen };
+  schuetzeKnoepfe(inhalt);
+  fen = fenster({ id: 'achsenkreuz', titel: 'achsenkreuz.titel', inhalt, breite: 460, hoehe: 640, klasse: 'fenster-achsenkreuz' });
+  beiSprachwechsel(() => { uebersetze(fen.el); baueAchsen(); male(); });
+  baueAchsen();
+  uebersetze(fen.el);
+  for (const n of ['seite', 'einstellungen', 'dokument', 'objekte']) {
+    k.an(n, () => { if (!fen.offen) return; if (gebunden && !objekt(k)) { gebunden = null; zeigeBindung(); } male(); });
+  }
+}
+
+function achsenkreuzOffen() {
+  return !!(fen && fen.offen);
+}
+
+/// öffnet das Fenster; mit id werden die Werte dieses Achsenkreuzes geladen und Änderungen gelten sofort für es
+function oeffneAchsenkreuz(k, id = null) {
+  kontext = k;
+  if (!fen) baue(k);
+  if (id) {
+    const o = k.seite().objekte.find((q) => q.id === id && q.typ === 'achsenkreuz');
+    if (o) {
+      gebunden = id;
+      werte = { art: artVon(o), xa: { ...o.xa }, ya: { ...o.ya }, gitter: o.gitter !== false };
+      baueAchsen();
+    }
+  } else if (fen.offen) { fen.schliessen(); return; }
+  else gebunden = null;
+  zeigeBindung();
+  if (!fen.offen) fen.oeffnen();
+  requestAnimationFrame(male);
+}
+};
+
+// ── js/sprachen/achsenkreuz.js ──
+__def["js/sprachen/achsenkreuz.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "default": () => __standard });
+// achsenkreuz.js – Texte des Pakets Achsenkreuz (leeres Koordinatenkreuz: linear, halb- und doppeltlogarithmisch).
+const __standard = {
+  de: {
+    'werkzeug.achsenkreuz': 'Achsenkreuz',
+    'werkzeug.achsenkreuz.hilfe': 'Fügt ein leeres Achsenkreuz zum Hineinzeichnen ein: linear, halblogarithmisch (x oder y logarithmisch) oder doppeltlogarithmisch. Linear: Bereich, Teilung und Maßstab je Achse (zum Beispiel 1 cm ≙ 2). Logarithmisch: erste und letzte Zehnerpotenz und die Länge einer Dekade. Doppeltipp mit dem Auswahl-Werkzeug ändert es nachträglich; Punkte und Striche rasten an den Gitterlinien ein.',
+    'eig.typ.achsenkreuz': 'Achsenkreuz',
+    'achsenkreuz.titel': 'Achsenkreuz',
+    'achsenkreuz.art.linear': 'Linear',
+    'achsenkreuz.art.halblogX': 'Halblog. (x log)',
+    'achsenkreuz.art.halblogY': 'Halblog. (y log)',
+    'achsenkreuz.art.doppeltlog': 'Doppeltlog.',
+    'achsenkreuz.xa.lin': 'x-Achse – linear',
+    'achsenkreuz.xa.log': 'x-Achse – logarithmisch',
+    'achsenkreuz.ya.lin': 'y-Achse – linear',
+    'achsenkreuz.ya.log': 'y-Achse – logarithmisch',
+    'achsenkreuz.von': 'von',
+    'achsenkreuz.bis': 'bis',
+    'achsenkreuz.schritt': 'Teilung',
+    'achsenkreuz.einheit': 'mm je Einheit',
+    'achsenkreuz.dekade': 'mm je Dekade',
+    'achsenkreuz.name': 'Name',
+    'achsenkreuz.massstab': 'Maßstab',
+    'achsenkreuz.gitter': 'Gitterlinien',
+    'achsenkreuz.einfuegen': 'Einfügen',
+    'achsenkreuz.fehler': 'Diese Werte ergeben kein Achsenkreuz (Bereich, Teilung oder Länge prüfen: 2 cm bis 3 m je Achse).',
+    'achsenkreuz.bindung': 'Änderungen gelten sofort für das eingefügte Achsenkreuz.',
+  },
+  fr: {
+    'werkzeug.achsenkreuz': 'Repère',
+    'werkzeug.achsenkreuz.hilfe': 'Insère un repère vide pour y dessiner : linéaire, semi-logarithmique (x ou y logarithmique) ou log-log. Linéaire : intervalle, graduation et échelle par axe (par exemple 1 cm ≙ 2). Logarithmique : première et dernière puissance de dix et longueur d’une décade. Un double appui avec l’outil de sélection permet de le modifier ; points et traits s’accrochent aux lignes du quadrillage.',
+    'eig.typ.achsenkreuz': 'Repère',
+    'achsenkreuz.titel': 'Repère',
+    'achsenkreuz.art.linear': 'Linéaire',
+    'achsenkreuz.art.halblogX': 'Semi-log (x log)',
+    'achsenkreuz.art.halblogY': 'Semi-log (y log)',
+    'achsenkreuz.art.doppeltlog': 'Log-log',
+    'achsenkreuz.xa.lin': 'Axe x – linéaire',
+    'achsenkreuz.xa.log': 'Axe x – logarithmique',
+    'achsenkreuz.ya.lin': 'Axe y – linéaire',
+    'achsenkreuz.ya.log': 'Axe y – logarithmique',
+    'achsenkreuz.von': 'de',
+    'achsenkreuz.bis': 'à',
+    'achsenkreuz.schritt': 'Graduation',
+    'achsenkreuz.einheit': 'mm par unité',
+    'achsenkreuz.dekade': 'mm par décade',
+    'achsenkreuz.name': 'Nom',
+    'achsenkreuz.massstab': 'Échelle',
+    'achsenkreuz.gitter': 'Quadrillage',
+    'achsenkreuz.einfuegen': 'Insérer',
+    'achsenkreuz.fehler': 'Ces valeurs ne donnent pas de repère (vérifier l’intervalle, la graduation ou la longueur : 2 cm à 3 m par axe).',
+    'achsenkreuz.bindung': 'Les modifications s’appliquent aussitôt au repère inséré.',
+  },
+  en: {
+    'werkzeug.achsenkreuz': 'Axes',
+    'werkzeug.achsenkreuz.hilfe': 'Inserts empty axes to draw on: linear, semi-logarithmic (x or y logarithmic) or log-log. Linear: range, tick spacing and scale per axis (for example 1 cm ≙ 2). Logarithmic: first and last power of ten and the length of one decade. Double-tap with the selection tool to change them later; points and strokes snap to the grid lines.',
+    'eig.typ.achsenkreuz': 'Axes',
+    'achsenkreuz.titel': 'Axes',
+    'achsenkreuz.art.linear': 'Linear',
+    'achsenkreuz.art.halblogX': 'Semi-log (x log)',
+    'achsenkreuz.art.halblogY': 'Semi-log (y log)',
+    'achsenkreuz.art.doppeltlog': 'Log-log',
+    'achsenkreuz.xa.lin': 'x axis – linear',
+    'achsenkreuz.xa.log': 'x axis – logarithmic',
+    'achsenkreuz.ya.lin': 'y axis – linear',
+    'achsenkreuz.ya.log': 'y axis – logarithmic',
+    'achsenkreuz.von': 'from',
+    'achsenkreuz.bis': 'to',
+    'achsenkreuz.schritt': 'Tick spacing',
+    'achsenkreuz.einheit': 'mm per unit',
+    'achsenkreuz.dekade': 'mm per decade',
+    'achsenkreuz.name': 'Name',
+    'achsenkreuz.massstab': 'Scale',
+    'achsenkreuz.gitter': 'Grid lines',
+    'achsenkreuz.einfuegen': 'Insert',
+    'achsenkreuz.fehler': 'These values do not give axes (check range, tick spacing or length: 2 cm to 3 m per axis).',
+    'achsenkreuz.bindung': 'Changes apply immediately to the inserted axes.',
+  },
+};
+};
+
+// ── js/pakete/achsenkreuz.js ──
+__def["js/pakete/achsenkreuz.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// achsenkreuz.js – Einstieg des Pakets Achsenkreuz: leeres Koordinatenkreuz zum Hineinzeichnen (linear,
+// halblogarithmisch, doppeltlogarithmisch). Aktion „Achsenkreuz“ in der Gruppe Einfügen (auch im Menü); Doppeltipp auf
+// ein Achsenkreuz öffnet das Fenster mit seinen Werten.
+//   Typ js/modell/typen-achsenkreuz.js   Zeichner js/ansicht/zeichner-achsenkreuz.js
+//   Rechenkern js/kern/achsenkreuz.js    Fenster js/panels/achsenkreuz.js
+const { ergaenze } = __hole('js/i18n.js');
+const texte = __hole('js/sprachen/achsenkreuz.js').default;
+const { registriereAktion } = __hole('js/werkzeuge/register.js');
+const { registriereSymbol } = __hole('js/oberflaeche/symbole.js');
+const { treffer } = __hole('js/modell/objekte.js');
+__hole('js/modell/typen-achsenkreuz.js');
+const { imAchsenkreuz } = __hole('js/modell/typen-achsenkreuz.js');
+__hole('js/ansicht/zeichner-achsenkreuz.js');
+const { oeffneAchsenkreuz, achsenkreuzOffen } = __hole('js/panels/achsenkreuz.js');
+
+ergaenze(texte);
+
+// zwei Achsen mit Pfeil, dazu Teilstriche
+registriereSymbol('achsenkreuz', '<path d="M5 20V4M3.2 6 5 3.6 6.8 6M4 19h16M18 17.2l2.4 1.8-2.4 1.8"/>' +
+  '<path d="M9 18v2M13 18v2M17 18v2M4 15h2M4 11h2M4 7h2"/>');
+
+registriereAktion({
+  id: 'achsenkreuz',
+  gruppe: 'einfuegen',
+  symbol: 'achsenkreuz',
+  einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel
+  ausfuehren: (k) => oeffneAchsenkreuz(k),
+  aktiv: () => achsenkreuzOffen(),
+});
+
+function einrichten(k) {
+  k.an('doppeltipp', (e) => {
+    if (k.zustand.werkzeug !== 'auswahl') return;
+    const liste = k.seite().objekte;
+    const tol = 3 / k.kamera.massstab;
+    for (let i = liste.length - 1; i >= 0; i--) {
+      const o = liste[i];
+      if (o.versteckt) continue;
+      if (o.typ === 'achsenkreuz') { if (imAchsenkreuz(o, e.x, e.y, 2)) { oeffneAchsenkreuz(k, o.id); } return; }
+      if (!o.gesperrt && treffer(o, e.x, e.y, tol)) return;
+    }
+  });
+}
+};
+
+// ── js/oberflaeche/urheber.js ──
+__def["js/oberflaeche/urheber.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "einrichten": () => einrichten });
+// urheber.js – dezenter Urhebervermerk mit Versionsnummer, immer sichtbar in einer Ecke der Tafel („© Tom BLEYER · v1.4.0“).
+// Liegt über der Zeichenfläche, nimmt keine Zeiger an und richtet seine Farbe nach der Tafel (hell oder dunkel). Ecke:
+// oben links; liegt die Werkzeugleiste oben oder links, unten rechts bzw. unten links. Nicht im Export (PNG, PDF) –
+// der zeichnet nur die Tafel.
+const { VERSION } = __hole('js/version.js');
+const { TAFELN } = __hole('js/ansicht/stile.js');
+
+function einrichten(k) {
+  const el = document.createElement('div');
+  el.id = 'urheber';
+  el.className = 'gt-urheber';
+  el.textContent = `© Tom BLEYER · v${VERSION}`;
+  (document.getElementById('app') || document.body).appendChild(el);
+  const stelle = () => {
+    const s = k.seite && k.seite();
+    const t = TAFELN[(s && s.tafel) || 'weiss'] || TAFELN.weiss;
+    el.dataset.grund = t.dunkel ? 'dunkel' : 'hell';
+    const l = k.einstellungen.leiste;
+    el.dataset.ecke = l === 'oben' ? 'unten-links' : l === 'links' ? 'unten-rechts' : 'oben-links';
+  };
+  for (const n of ['seite', 'einstellungen', 'dokument']) k.an(n, stelle);
+  stelle();
+  return el;
+}
+};
+
 // ── js/kern/rechner.js ──
 __def["js/kern/rechner.js"] = function (__ns, __hole) {
 'use strict';
@@ -49753,6 +50540,8 @@ const __standard = {
     'einst.ansicht.einfach': 'Einfach',
     'einst.ansicht.voll': 'Vollständig',
     'einst.beamer': 'Beamer-Modus',
+    'einst.startLeer': 'Immer mit leerer Tafel starten',
+    'einst.startLeer.hinweis': 'Die zuletzt benutzte Tafel bleibt unter „Meine Tafeln“ erhalten.',
     'einst.beamer.hinweis': 'Größere Knöpfe und kräftigere Linien für große Displays und Beamer.',
     'einst.palette': 'Farbpalette',
     'einst.palette.standard': 'Standard',
@@ -49852,6 +50641,8 @@ const __standard = {
     'einst.ansicht.einfach': 'Simple',
     'einst.ansicht.voll': 'Complète',
     'einst.beamer': 'Mode projecteur',
+    'einst.startLeer': 'Toujours démarrer avec un tableau vide',
+    'einst.startLeer.hinweis': 'Le dernier tableau reste disponible sous « Mes tableaux ».',
     'einst.beamer.hinweis': 'Boutons plus grands et traits plus marqués pour les grands écrans et les projecteurs.',
     'einst.palette': 'Palette de couleurs',
     'einst.palette.standard': 'Standard',
@@ -49951,6 +50742,8 @@ const __standard = {
     'einst.ansicht.einfach': 'Simple',
     'einst.ansicht.voll': 'Full',
     'einst.beamer': 'Projector mode',
+    'einst.startLeer': 'Always start with an empty board',
+    'einst.startLeer.hinweis': 'The last board stays available under “My boards”.',
     'einst.beamer.hinweis': 'Larger buttons and bolder lines for large displays and projectors.',
     'einst.palette': 'Colour palette',
     'einst.palette.standard': 'Standard',
@@ -53472,6 +54265,7 @@ const vektor = __hole('js/sprachen/vektor.js').default;
 const zeiger = __hole('js/sprachen/zeiger.js').default;
 const diagramm = __hole('js/sprachen/diagramm.js').default;
 const graphTexte = __hole('js/sprachen/graph.js').default;
+const achsenkreuzTexte = __hole('js/sprachen/achsenkreuz.js').default;
 const rechnerTexte = __hole('js/sprachen/rechner.js').default;
 const koerperTexte = __hole('js/sprachen/koerper.js').default;
 const praesentierenTexte = __hole('js/sprachen/praesentieren.js').default;
@@ -53483,7 +54277,7 @@ const meineAppsTexte = __hole('js/sprachen/meine-apps.js').default;
 const ablaufTexte = __hole('js/sprachen/ablauf.js').default;
 const schaltzeichenTexte = __hole('js/sprachen/schaltzeichen.js').default;
 
-const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte, schaltzeichenTexte];
+const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, achsenkreuzTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte, schaltzeichenTexte];
 };
 
 // ── js/sprachen/alle.js ──
@@ -54616,6 +55410,8 @@ __hole('js/ansicht/zeichner-diagramm.js');
 const { einrichten: diagrammEinrichten } = __hole('js/werkzeuge/diagramm.js');
 const { einrichten: nativEinrichten } = __hole('js/speicher/nativ.js');
 const { einrichten: graphEinrichten } = __hole('js/pakete/graph.js');
+const { einrichten: achsenkreuzEinrichten } = __hole('js/pakete/achsenkreuz.js');
+const { einrichten: urheberEinrichten } = __hole('js/oberflaeche/urheber.js');
 const { einrichten: rechnerEinrichten } = __hole('js/pakete/rechner.js');
 const { einrichten: koerperEinrichten } = __hole('js/pakete/koerper.js');
 const { einrichten: praesentierenEinrichten } = __hole('js/pakete/praesentieren.js');
@@ -54858,6 +55654,8 @@ vektorEinrichten(k);
 zeigerEinrichten(k);
 diagrammEinrichten(k);
 graphEinrichten(k);
+achsenkreuzEinrichten(k);
+urheberEinrichten(k);
 rechnerEinrichten(k);
 koerperEinrichten(k);
 praesentierenEinrichten(k);

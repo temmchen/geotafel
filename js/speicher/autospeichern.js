@@ -88,6 +88,11 @@ async function legeAn(dok, felder = {}) {
   return id;
 }
 
+/// unberührte Tafel: kein Titel, keine Objekte auf irgendeiner Seite
+function istLeer(dok) {
+  return !!dok && !dok.titel && Array.isArray(dok.seiten) && dok.seiten.every((s) => !(s.objekte || []).length);
+}
+
 function leeresDokument(k) {
   const e = k.einstellungen || {};
   return neuesDokument('', { tafel: e.tafel || 'weiss', papier: e.papier || 'karo5' });
@@ -101,7 +106,10 @@ export async function einrichten(k) {
   try {
     const id = await db.letzte();
     const e = id ? await db.lade(id) : null;
-    if (e && !e.geloescht) {
+    // Einstellung „Immer mit leerer Tafel starten“: die letzte Tafel bleibt in „Meine Tafeln“; war sie selbst noch
+    // leer, wird sie weiterbenutzt (sonst sammelten sich leere Tafeln an)
+    const leerStart = !!(k.einstellungen && k.einstellungen.startLeer) && !!e && !istLeer(e.dok);
+    if (e && !e.geloescht && !leerStart) {
       k.setzeDokument(ausDatei(e.dok), id);
       geladen = true;
     }

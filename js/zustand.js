@@ -52,6 +52,7 @@ export const STANDARD_EINSTELLUNGEN = {
   pxProMm: null,            // Kalibrierung der Echtgröße; null = 96 dpi
   tafel: 'weiss',           // Vorgabe für neue Seiten
   papier: 'karo5',
+  startLeer: false,         // beim Start immer eine leere Tafel (die letzte bleibt in „Meine Tafeln“)
   radierer: 'teil',         // teil | objekt
   radierGroesse: 6,         // mm
   wischRadierer: false,     // Handfläche radiert

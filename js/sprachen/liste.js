@@ -17,6 +17,7 @@ import vektor from './vektor.js';
 import zeiger from './zeiger.js';
 import diagramm from './diagramm.js';
 import graphTexte from './graph.js';
+import achsenkreuzTexte from './achsenkreuz.js';
 import rechnerTexte from './rechner.js';
 import koerperTexte from './koerper.js';
 import praesentierenTexte from './praesentieren.js';
@@ -28,4 +29,4 @@ import meineAppsTexte from './meine-apps.js';
 import ablaufTexte from './ablauf.js';
 import schaltzeichenTexte from './schaltzeichen.js';
 
-export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte, schaltzeichenTexte];
+export const BEREICHE = [zeichnen, seiten, oberflaeche, panels, speicher, auswahl, zirkel, konstruieren, masse, instrumente, datei, formel, beschriften, exportTexte, vektor, zeiger, diagramm, graphTexte, achsenkreuzTexte, rechnerTexte, koerperTexte, praesentierenTexte, pdfimportTexte, einfuehrungTexte, schaltungTexte, kopplungTexte, meineAppsTexte, ablaufTexte, schaltzeichenTexte];

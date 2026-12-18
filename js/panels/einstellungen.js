@@ -198,6 +198,7 @@ export function einrichten(k) {
 
   {
     const s = abschnitt('einst.abschnitt.seiten');
+    zeile(s, 'einst.startLeer', schalter('startLeer'), 'einst.startLeer.hinweis');
     zeile(s, 'einst.papier', segment(
       papiere().map((p) => ({ wert: p, text: 'papier.' + p })),
       () => wert('papier'),

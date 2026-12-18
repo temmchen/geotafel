@@ -41,6 +41,7 @@ const files = [
   './diagramm.test.mjs',   // Diagramme, Regression, CSV
   './rotation.test.mjs',   // rotierender Zeiger
   './nativ.test.mjs',      // Brücke zur App: Abgleich der Tafeln
+  './achsenkreuz.test.mjs',
   './graph.test.mjs',
   './rechner.test.mjs',
   './koerper.test.mjs',

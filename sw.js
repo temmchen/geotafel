@@ -6,7 +6,7 @@
 // Auf temmchen.github.io teilen sich mehrere Apps den Ursprung: nur Zwischenspeicher mit „geotafel-“ anfassen
 // und nur Anfragen innerhalb des eigenen Bereichs (scope) beantworten.
 // Die Dateiliste pflegt `node tests/sw-liste.mjs --schreiben`.
-const VERSION = '1.3.2';
+const VERSION = '1.4.0';
 const PREFIX = 'geotafel-';
 const CACHE = PREFIX + VERSION;
 
@@ -54,6 +54,7 @@ const FILES = [
   'js/ansicht/schraffur.js',
   'js/ansicht/stile.js',
   'js/ansicht/zeichner-abdeckung.js',
+  'js/ansicht/zeichner-achsenkreuz.js',
   'js/ansicht/zeichner-basis.js',
   'js/ansicht/zeichner-bild.js',
   'js/ansicht/zeichner-diagramm.js',
@@ -87,6 +88,7 @@ const FILES = [
   'js/instrumente/zirkel.js',
   'js/kern/abdeckung.js',
   'js/kern/ablauf.js',
+  'js/kern/achsenkreuz.js',
   'js/kern/analyse.js',
   'js/kern/ausdruck.js',
   'js/kern/auswahl.js',
@@ -151,6 +153,7 @@ const FILES = [
   'js/modell/objekte.js',
   'js/modell/operationen.js',
   'js/modell/typen-abdeckung.js',
+  'js/modell/typen-achsenkreuz.js',
   'js/modell/typen-basis.js',
   'js/modell/typen-bild.js',
   'js/modell/typen-diagramm.js',
@@ -178,6 +181,8 @@ const FILES = [
   'js/oberflaeche/menue.js',
   'js/oberflaeche/symbole.js',
   'js/oberflaeche/thema.js',
+  'js/oberflaeche/urheber.js',
+  'js/pakete/achsenkreuz.js',
   'js/pakete/einfuehrung.js',
   'js/pakete/graph.js',
   'js/pakete/koerper.js',
@@ -188,6 +193,7 @@ const FILES = [
   'js/pakete/schaltung.js',
   'js/pakete/tafelwahl.js',
   'js/panels/ablauf.js',
+  'js/panels/achsenkreuz.js',
   'js/panels/datei.js',
   'js/panels/diagramm-eingabe.js',
   'js/panels/eigenschaften.js',
@@ -219,6 +225,7 @@ const FILES = [
   'js/speicher/nativ.js',
   'js/speicher/pdf-import.js',
   'js/sprachen/ablauf.js',
+  'js/sprachen/achsenkreuz.js',
   'js/sprachen/alle.js',
   'js/sprachen/auswahl.js',
   'js/sprachen/beschriften.js',

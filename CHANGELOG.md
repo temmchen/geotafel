@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.4.0 – 18.12.2026
+
+- **Achsenkreuz einfügen** (Gruppe „Einfügen“ und Menü): leeres Koordinatenkreuz zum Hineinzeichnen – linear,
+  halblogarithmisch (x oder y logarithmisch) oder doppeltlogarithmisch. Linear: Bereich, Teilung und Maßstab je Achse,
+  mit Schnellwahl „1 cm ≙ 1 / 2 / 5 / 10“. Logarithmisch: erste und letzte Zehnerpotenz und die Länge einer Dekade.
+  Achsennamen frei, Gitterlinien abschaltbar, Vorschau im Fenster. Punkte und Striche rasten an den Gitterlinien ein
+  (auch an den Zwischenlinien 2 … 9 der Dekaden); Doppeltipp mit dem Auswahl-Werkzeug ändert es nachträglich.
+- **Immer mit leerer Tafel starten:** neuer Schalter in den Einstellungen (Abschnitt Seiten). Die zuletzt benutzte
+  Tafel bleibt unter „Meine Tafeln“; eine noch leere Tafel wird weiterbenutzt.
+- **Urhebervermerk:** „© Tom BLEYER · Version“ steht dezent und dauerhaft in einer Ecke der Tafel.
+
 ## 1.3.2 – 18.12.2026
 
 - **Tafel wählen:** neue Kachel „Grüne Tafel mit Punktraster“.
