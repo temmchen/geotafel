@@ -3,9 +3,12 @@
 import { run, check } from './harness.mjs';
 import {
   pruefeAchse, felder, vorgabe, neuesAchsenkreuz, abbildung, linien, zahlText, achsenLage, fangPunkte, skaliert, artVon, laenge,
+  piText, uebersetzt, kurven, pruefeFunktionen, legendenHoehe,
 } from '../js/kern/achsenkreuz.js';
+import { liesPunkte, regression, termZahl } from '../js/kern/regression.js';
 
 const nah = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
+const gleichText = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const gleich = (a, b) => a.length === b.length && a.every((v, i) => nah(v, b[i]));
 
 run('Achsenkreuz', () => {
@@ -21,7 +24,7 @@ check(pruefeAchse({ art: 'log', min: 0.1, max: 1000, mm: 30 }).min === 0.1, 'log
 check(pruefeAchse({ art: 'lin', min: 0, max: 10, schritt: 0, mm: 10 }).schritt === 1, 'Teilung 0 → 1');
 
 // Vorgaben und Arten
-for (const art of ['linear', 'halblogX', 'halblogY', 'doppeltlog']) {
+for (const art of ['linear', 'trig', 'halblogX', 'halblogY', 'doppeltlog']) {
   const o = neuesAchsenkreuz(100, 100, { art });
   check(!!o && artVon(o) === art, 'Vorgabe ' + art);
   check(nah(o.x + o.b / 2, 100) && nah(o.y + o.h / 2, 100), 'Mitte ' + art);
@@ -64,6 +67,77 @@ check(zahlText({ art: 'lin', schritt: 0.5 }, 1.5).replace(',', '.') === '1.5', '
   const p = fangPunkte(o);
   check(p.length === 5 + 28 * 4, 'Fangpunkte: Ecken, Ursprung, Gitter');
   check(p.some((q) => nah(q[0], o.x + 40 * Math.log10(5)) && nah(q[1], a.zuMm(1, 0)[1])), 'Fang an der Linie 5');
+}
+
+// Trigonometrie: π-Achse
+{
+  const o = neuesAchsenkreuz(0, 0, { art: 'trig', funktionen: [{ term: 'sin(x)' }, { term: '2cos(x)' }, { term: '' }, { term: 'tan(x)' }] });
+  check(o.b === 100 && o.h === 80 && o.xa.pi === true, 'Vorgabe Trigonometrie: −2π … 2π');
+  const a = abbildung(o);
+  check(nah(a.zuMm(Math.PI, 0)[0], o.x + 75) && nah(a.zuMm(-2 * Math.PI, 0)[0], o.x), 'π liegt bei 3/4 der Breite');
+  check(nah(a.zuWert(o.x + 50, o.y)[0], 0) && nah(a.zuWert(o.x + 62.5, o.y)[0], Math.PI / 2), 'zurück ins Bogenmaß');
+  const xs = linien(o.xa);
+  check(xs.length === 9 && nah(xs[5].wert, Math.PI / 2) && xs[5].teil === 0.5, 'Teilstriche alle π/2');
+  check(gleichText(xs.map((q) => zahlText(o.xa, q.wert, q.teil)), ['−2π', '−3π/2', '−π', '−π/2', '0', 'π/2', 'π', '3π/2', '2π']), 'Beschriftung in π');
+  check(piText(0.25) === 'π/4' && piText(-1 / 3) === '−π/3' && piText(2.5) === '5π/2', 'Brüche von π');
+  check(o.funktionen.length === 3 && o.funktionen[1].farbe === 'rot', 'leere Terme fallen weg, Farben der Reihe nach');
+  const u = uebersetzt(o);
+  check(u.length === 3 && u[0].name === 'f' && u[2].name === 'h', 'Namen f, g, h');
+  check(nah(u[0].f(Math.PI / 2), 1) && nah(u[1].f(0), 2), 'sin und 2cos gerechnet');
+  const l = kurven(o, u[0].f);
+  check(l.length === 1 && l[0].length > 400, 'Sinus: eine durchgehende Linie');
+  check(kurven(o, u[2].f).length >= 4, 'Tangens: an den Polen unterbrochen');
+  check(legendenHoehe(o) > 14, 'Legende mit drei Zeilen');
+  check(uebersetzt({ funktionen: [{ term: 'sin(' }] })[0].f === null, 'unlesbarer Term ohne Funktion');
+  check(pruefeFunktionen(new Array(9).fill({ term: 'x' })).length === 6, 'höchstens sechs Funktionen');
+}
+// Grad
+{
+  const o = neuesAchsenkreuz(0, 0, { xa: { art: 'lin', min: 0, max: 360, schritt: 90, mm: 0.25, name: 'α' }, ya: { art: 'lin', min: -1, max: 1, schritt: 0.5, mm: 30, name: 'y' }, winkel: 'grad', funktionen: [{ term: 'sin(x)' }] });
+  check(o.b === 90 && nah(uebersetzt(o)[0].f(90), 1) && nah(uebersetzt(o)[0].f(30), 0.5, 1e-9), 'Sinus in Grad');
+}
+// Kurven auf logarithmischen Achsen
+{
+  const o = neuesAchsenkreuz(0, 0, { art: 'doppeltlog', funktionen: [{ term: 'x^2' }, { term: 'x-10' }] });
+  const u = uebersetzt(o);
+  const l = kurven(o, u[0].f)[0];
+  const a = abbildung(o);
+  // x² ist im doppeltlogarithmischen Netz eine Gerade der Steigung 2
+  const st = (l[l.length - 2 - 200] - l[0]) / 1, hoch = (l[1] - l[l.length - 1 - 200]);
+  check(nah(hoch / st, 2, 1e-6), 'x² als Gerade der Steigung 2');
+  check(nah(a.zuMm(10, 100)[1], o.y + o.h - 80), 'Punkt (10|100) im Netz');
+  const l2 = kurven(o, u[1].f);
+  check(l2.length === 1 && l2[0][0] > o.x + 39.9, 'y ≤ 0 wird auf der log-Achse ausgelassen');
+}
+
+// Regression
+{
+  check(gleichText(liesPunkte('1 2\n2;4,5\n\n3\t-1\nabc\n4 −2').map((p) => p.join('|')), ['1|2', '2|4.5', '3|-1', '4|-2']), 'Messpunkte lesen');
+  let r = regression([[0, 1], [1, 3], [2, 5], [3, 7]], 'linear');
+  check(nah(r.koeff[0], 1, 1e-9) && nah(r.koeff[1], 2, 1e-9) && nah(r.r2, 1, 1e-12) && r.term === '2*x + 1', 'Gerade 2x + 1');
+  r = regression([[1, 2.1], [2, 3.9], [3, 6.2], [4, 7.8]], 'linear');
+  check(nah(r.koeff[1], 1.94, 1e-9) && nah(r.koeff[0], 0.15, 1e-9) && r.r2 > 0.99 && r.r2 < 1, 'Ausgleichsgerade mit Streuung');
+  r = regression([[-2, 9], [-1, 2], [0, -1], [1, 0], [2, 5]], 'quadratisch');
+  check(nah(r.koeff[2], 2, 1e-9) && nah(r.koeff[1], -1, 1e-9) && nah(r.koeff[0], -1, 1e-9) && r.term === '2*x^2 - 1*x - 1', 'Parabel 2x² − x − 1');
+  r = regression([[0, 0], [1, 1], [2, 8], [3, 27], [4, 64]], 'kubisch');
+  check(nah(r.koeff[3], 1, 1e-8) && Math.abs(r.koeff[0]) < 1e-8 && nah(r.f(5), 125, 1e-6), 'Kubik x³');
+  r = regression([[0, 3], [1, 3 * Math.E ** 0.5], [2, 3 * Math.E], [4, 3 * Math.E ** 2]], 'exponentiell');
+  check(nah(r.koeff[0], 3, 1e-9) && nah(r.koeff[1], 0.5, 1e-9) && r.term === '3*e^(0.5*x)', 'Exponential 3·e^(0,5x)');
+  r = regression([[1, 2], [2, 16], [3, 54], [10, 2000]], 'potenz');
+  check(nah(r.koeff[0], 2, 1e-9) && nah(r.koeff[1], 3, 1e-9) && r.term === '2*x^(3)', 'Potenz 2x³');
+  r = regression([[1, 5], [Math.E, 3], [Math.E ** 2, 1]], 'logarithmisch');
+  check(nah(r.koeff[0], 5, 1e-9) && nah(r.koeff[1], -2, 1e-9) && r.term === '5 - 2*ln(x)', 'Logarithmus 5 − 2 ln x');
+  check(regression([[1, 1]], 'linear').fehler === 'punkte', 'zu wenige Punkte');
+  check(regression([[1, 1], [2, -1]], 'exponentiell').fehler === 'positivY', 'Exponential braucht y > 0');
+  check(regression([[0, 1], [2, 3]], 'potenz').fehler === 'positivX', 'Potenz braucht x > 0');
+  check(regression([[1, 1], [1, 2]], 'linear').fehler === 'rechnung', 'gleiche x-Werte');
+  check(termZahl(0.000012345) === '1.2345*10^(-5)' && termZahl(1234.5678) === '1234.57', 'Zahlen im Term');
+  // der Term der Ausgleichskurve ist für den Plotter lesbar und ergibt dieselben Werte
+  for (const [pkt, art] of [[[[1, 2.1], [2, 3.9], [3, 6.2]], 'linear'], [[[1, 2], [2, 16], [3, 54]], 'potenz'], [[[0, 3], [1, 5], [2, 8]], 'exponentiell'], [[[1, 5], [2, 3], [4, 1]], 'logarithmisch'], [[[0.001, 1e-5], [0.002, 2.1e-5], [0.003, 2.9e-5]], 'linear']]) {
+    const q = regression(pkt, art);
+    const z = uebersetzt({ funktionen: [{ term: q.term }] })[0];
+    check(!!z.f && nah(z.f(2.5), q.f(2.5), 1e-4 * Math.max(1, Math.abs(q.f(2.5)))), 'Term lesbar: ' + art + ' ' + q.term);
+  }
 }
 
 // doppeltlog, Skalieren, Grenzen

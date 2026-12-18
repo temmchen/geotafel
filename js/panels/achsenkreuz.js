@@ -2,15 +2,23 @@
 // gewählte. Art: linear, halblogarithmisch (x oder y logarithmisch), doppeltlogarithmisch. Je Achse: linear von/bis,
 // Teilung und Maßstab (mm je Einheit, dazu Schnellwahl „1 cm ≙ 1 / 2 / 5 / 10“), logarithmisch erste und letzte
 // Zehnerpotenz und die Länge einer Dekade. Die Vorschau zeigt das Ergebnis; „Einfügen“ setzt es in die Mitte der Sicht.
+// Trigonometrie: x-Achse in Vielfachen von π (oder in Grad) mit vordefinierten Perioden, dazu sin, cos, tan als Knopf.
+// Funktionen: bis zu sechs Terme (f, g, h, p, q, r) wie im Funktionsgraphen, Standardfunktionen als Knöpfe.
+// Messpunkte: „x y“ je Zeile; daraus eine Ausgleichskurve (linear, quadratisch, kubisch, exponentiell, Potenz,
+// logarithmisch) mit Gleichung und R².
 // Ist ein Achsenkreuz gebunden (eben eingefügt oder per Doppeltipp geöffnet), gelten Änderungen sofort für dieses.
 //   oeffneAchsenkreuz(k, id?), achsenkreuzOffen(), lies() (Werte der Felder), setze(werte)
 import { beiSprachwechsel, uebersetze } from '../i18n.js';
 import { fenster } from '../oberflaeche/fenster.js';
 import { schuetzeKnoepfe } from '../eingabe/geisterklick.js';
 import { neueId } from '../modell/objekte.js';
-import { TAFELN } from '../ansicht/stile.js';
+import { TAFELN, farbe as stilFarbe } from '../ansicht/stile.js';
 import { zeichneAchsenkreuz } from '../ansicht/zeichner-achsenkreuz.js';
-import { ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent } from '../kern/achsenkreuz.js';
+import {
+  ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent, uebersetzt, pruefeFunktionen, legendenHoehe,
+  MAX_FUNKTIONEN, NAMEN, FARBEN,
+} from '../kern/achsenkreuz.js';
+import { ARTEN as REG_ARTEN, liesPunkte, regression } from '../kern/regression.js';
 import { zahl } from '../kern/zahlformat.js';
 
 const MASSSTAEBE = [1, 2, 5, 10];            // „1 cm ≙ n Einheiten“
@@ -19,7 +27,19 @@ for (let e = -6; e <= 6; e++) DEKADEN.push(e);
 
 let fen = null;
 let kontext = null;
-let werte = { art: 'linear', ...vorgabe('linear'), gitter: true };
+// Standardfunktionen: [Beschriftung, Term]
+const STANDARD = [['x', 'x'], ['x²', 'x^2'], ['x³', 'x^3'], ['√x', 'sqrt(x)'], ['1/x', '1/x'], ['|x|', 'abs(x)'], ['eˣ', 'e^x'],
+  ['ln x', 'ln(x)'], ['lg x', 'lg(x)'], ['sin x', 'sin(x)'], ['cos x', 'cos(x)'], ['tan x', 'tan(x)']];
+// Perioden der Trigonometrie: [Beschriftung, x-Achse, Winkel]
+const PERIODEN = [
+  ['0 … 2π', { art: 'lin', pi: true, min: 0, max: 2, schritt: 0.5, mm: 40 }, 'rad'],
+  ['−2π … 2π', { art: 'lin', pi: true, min: -2, max: 2, schritt: 0.5, mm: 25 }, 'rad'],
+  ['0 … 4π', { art: 'lin', pi: true, min: 0, max: 4, schritt: 0.5, mm: 25 }, 'rad'],
+  ['−π … π', { art: 'lin', pi: true, min: -1, max: 1, schritt: 0.25, mm: 50 }, 'rad'],
+  ['0° … 360°', { art: 'lin', min: 0, max: 360, schritt: 90, mm: 0.25 }, 'grad'],
+  ['0° … 720°', { art: 'lin', min: 0, max: 720, schritt: 90, mm: 0.15 }, 'grad'],
+];
+let werte = { art: 'linear', ...vorgabe('linear'), gitter: true, funktionen: [], punkte: [], punkteText: '', winkel: 'rad', regArt: 'linear' };
 let gebunden = null;     // id des Achsenkreuzes, das die Felder sofort ändern
 let teile = {};          // DOM-Stücke
 
@@ -29,6 +49,8 @@ function el(tag, klasse, t) {
   if (t) e.dataset.t = t;
   return e;
 }
+
+const FARBWERT = { blau: '#1F5FBF', rot: '#C62828', gruen: '#2E7D32', orange: '#D9730D', violett: '#7B3FB5', tuerkis: '#0E8A8A' };
 
 const liesZahl = (s) => Number(String(s).trim().replace(',', '.').replace('−', '-'));
 const zeigeZahl = (v) => zahl(v, 6, { kuerzen: true });
@@ -44,7 +66,10 @@ export function lies() { return JSON.parse(JSON.stringify(werte)); }
 /// setzt die Felder (Teilangaben erlaubt) und zeichnet neu
 export function setze(neu) {
   werte = { ...werte, ...neu, xa: { ...werte.xa, ...(neu.xa || {}) }, ya: { ...werte.ya, ...(neu.ya || {}) } };
+  if (neu.punkteText !== undefined) werte.punkte = liesPunkte(neu.punkteText);
   baueAchsen();
+  baueFunktionen();
+  if (teile.punkte && neu.punkteText !== undefined) teile.punkte.value = werte.punkteText;
   geaendert();
 }
 
@@ -70,14 +95,18 @@ function male() {
   ctx.fillStyle = t.grund;
   ctx.fillRect(0, 0, b, h);
   if (!f) return;
-  const o = neuesAchsenkreuz(0, 0, { xa: f.xa, ya: f.ya, gitter: werte.gitter });
-  const gb = o.b + RAND.links + RAND.rechts + 4, gh = o.h + RAND.oben + RAND.unten + 4;
+  const o = neuesAchsenkreuz(0, 0, { xa: f.xa, ya: f.ya, gitter: werte.gitter, funktionen: werte.funktionen, punkte: werte.punkte, winkel: werte.winkel });
+  const lh = legendenHoehe(o);
+  const gb = o.b + RAND.links + RAND.rechts + 4, gh = o.h + RAND.oben + RAND.unten + lh + 4;
+  o.funktionen = pruefeFunktionen(o.funktionen);
   const m = Math.min(b / gb, h / gh);
   ctx.translate(b / 2, h / 2);
   ctx.scale(m, m);
-  ctx.translate((RAND.links - RAND.rechts) / 2, (RAND.oben - RAND.unten) / 2);
+  ctx.translate((RAND.links - RAND.rechts) / 2, (RAND.oben - RAND.unten - lh) / 2);
   const tinte = t.dunkel ? '#F5F4EF' : '#17181A';
-  try { zeichneAchsenkreuz(ctx, o, { farbe: () => tinte, tafel: name, dunkel: !!t.dunkel }); } catch (e) { /* Vorschau ohne Schrift */ }
+  const farbe = (n) => { try { return stilFarbe(n, name, k && k.einstellungen ? k.einstellungen.palette : 'standard') || tinte; } catch (e) { return tinte; } };
+  try { zeichneAchsenkreuz(ctx, o, { farbe, tafel: name, dunkel: !!t.dunkel }); } catch (e) { /* Vorschau ohne Schrift */ }
+  zeigeFehlerDerTerme();
   teile.mass.textContent = `${zeigeZahl(Math.round(o.b))} × ${zeigeZahl(Math.round(o.h))} mm`;
 }
 
@@ -89,8 +118,10 @@ function geaendert() {
   if (!o) { gebunden = null; zeigeBindung(); return; }
   const f = felder(werte.xa, werte.ya);
   if (!f) return;
-  const neu = { ...f, gitter: werte.gitter, y: o.y + o.h - f.h };
-  const gleich = JSON.stringify({ xa: o.xa, ya: o.ya, gitter: o.gitter !== false }) === JSON.stringify({ xa: f.xa, ya: f.ya, gitter: werte.gitter });
+  const fk = pruefeFunktionen(werte.funktionen);
+  const neu = { ...f, gitter: werte.gitter, y: o.y + o.h - f.h, funktionen: fk, punkte: werte.punkte, winkel: werte.winkel };
+  const stand = (q) => JSON.stringify({ xa: q.xa, ya: q.ya, gitter: q.gitter !== false, funktionen: q.funktionen || [], punkte: q.punkte || [], winkel: q.winkel || 'rad' });
+  const gleich = stand(o) === stand({ ...neu });
   if (!gleich) k.fuehreAus({ art: 'aendern', seite: k.seite().id, id: o.id, felder: neu });
 }
 
@@ -165,9 +196,137 @@ function baueAchse(achse) {
   return box;
 }
 
+/// markiert Eingabefelder mit unlesbarem Term
+function zeigeFehlerDerTerme() {
+  if (!teile.fkt) return;
+  const felderEl = Array.from(teile.fkt.querySelectorAll('input[data-funktion]'));
+  const voll = werte.funktionen.map((z, i) => ({ i, term: String(z.term || '').trim() })).filter((z) => z.term);
+  const u = uebersetzt({ funktionen: voll.map((z) => ({ term: z.term })), winkel: werte.winkel });
+  felderEl.forEach((e) => e.removeAttribute('aria-invalid'));
+  voll.forEach((z, n) => { if (u[n] && !u[n].f && felderEl[z.i]) felderEl[z.i].setAttribute('aria-invalid', 'true'); });
+}
+
+function fuegeFunktionHinzu(term) {
+  const leer = werte.funktionen.findIndex((z) => !String(z.term || '').trim());
+  if (leer >= 0) werte.funktionen[leer].term = term;
+  else if (werte.funktionen.length < MAX_FUNKTIONEN) {
+    const benutzt = werte.funktionen.map((z) => z.farbe);
+    werte.funktionen.push({ term, farbe: FARBEN.find((c) => !benutzt.includes(c)) || FARBEN[werte.funktionen.length % FARBEN.length] });
+  } else return false;
+  baueFunktionen();
+  geaendert();
+  return true;
+}
+
+function baueFunktionen() {
+  if (!teile.fkt) return;
+  const liste = el('div', 'ak-fliste');
+  werte.funktionen.forEach((z, i) => {
+    const zeile = el('div', 'ak-fzeile');
+    const marke = el('span', 'ak-fname');
+    marke.textContent = `${NAMEN[i]}(x) =`;
+    marke.style.color = FARBWERT[z.farbe] || '';
+    const ein = el('input');
+    ein.type = 'text';
+    ein.autocomplete = 'off';
+    ein.autocapitalize = 'off';
+    ein.spellcheck = false;
+    ein.dataset.funktion = String(i);
+    ein.value = z.term || '';
+    ein.setAttribute('aria-label', `${NAMEN[i]}(x)`);
+    ein.addEventListener('input', () => { werte.funktionen[i].term = ein.value; geaendert(); });
+    const weg = el('button', 'knopf ak-fweg');
+    weg.type = 'button';
+    weg.textContent = '×';
+    weg.dataset.tAria = 'achsenkreuz.funktion.entfernen';
+    weg.dataset.entfernen = String(i);
+    weg.addEventListener('click', () => { werte.funktionen.splice(i, 1); baueFunktionen(); geaendert(); });
+    zeile.append(marke, ein, weg);
+    liste.append(zeile);
+  });
+  const chips = el('div', 'ak-schnell');
+  for (const [text, term] of STANDARD) {
+    const b = el('button', 'knopf ak-chip');
+    b.type = 'button';
+    b.textContent = text;
+    b.dataset.term = term;
+    b.disabled = werte.funktionen.length >= MAX_FUNKTIONEN && !werte.funktionen.some((z) => !String(z.term || '').trim());
+    b.addEventListener('click', () => fuegeFunktionHinzu(term));
+    chips.append(b);
+  }
+  const leer = el('button', 'knopf ak-chip', 'achsenkreuz.funktion.neu');
+  leer.type = 'button';
+  leer.dataset.name = 'funktionNeu';
+  leer.disabled = werte.funktionen.length >= MAX_FUNKTIONEN;
+  leer.addEventListener('click', () => {
+    const benutzt = werte.funktionen.map((z) => z.farbe);
+    werte.funktionen.push({ term: '', farbe: FARBEN.find((c) => !benutzt.includes(c)) || FARBEN[0] });
+    baueFunktionen();
+    const e = teile.fkt.querySelector(`input[data-funktion="${werte.funktionen.length - 1}"]`);
+    if (e) e.focus();
+  });
+  chips.append(leer);
+  teile.fktInhalt.replaceChildren(liste, chips);
+  schuetzeKnoepfe(teile.fktInhalt);
+  uebersetze(teile.fktInhalt);
+}
+
+/// Knöpfe der vordefinierten Perioden (nur Trigonometrie)
+function bauePerioden() {
+  const box = el('div', 'ak-schnell ak-perioden');
+  box.append(el('span', 'ak-schnell-titel', 'achsenkreuz.perioden'));
+  for (const [text, xa, winkel] of PERIODEN) {
+    const b = el('button', 'knopf ak-chip');
+    b.type = 'button';
+    b.textContent = text;
+    b.dataset.periode = text;
+    const a = werte.xa;
+    b.setAttribute('aria-pressed', String(!!a.pi === !!xa.pi && a.min === xa.min && a.max === xa.max && werte.winkel === winkel));
+    b.addEventListener('click', () => {
+      werte.xa = { ...xa, name: werte.xa.name };
+      werte.winkel = winkel;
+      baueAchsen();
+      geaendert();
+    });
+    box.append(b);
+  }
+  return box;
+}
+
+function rechneRegression() {
+  const punkte = liesPunkte(teile.punkte.value);
+  werte.punkteText = teile.punkte.value;
+  werte.punkte = punkte;
+  const r = regression(punkte, werte.regArt);
+  const aus = teile.regErgebnis;
+  aus.hidden = false;
+  if (r.fehler) {
+    aus.dataset.t = 'achsenkreuz.reg.fehler.' + r.fehler;
+    aus.classList.add('ak-fehler');
+    uebersetze(aus.parentNode);
+    geaendert();
+    return null;
+  }
+  aus.classList.remove('ak-fehler');
+  delete aus.dataset.t;
+  aus.textContent = `y = ${r.term.replace(/\*/g, '·')}   R² = ${zahl(r.r2, 4)}`;
+  // die Ausgleichskurve ersetzt die vorige (gemerkt am Kennzeichen reg)
+  const alt = werte.funktionen.findIndex((z) => z.reg);
+  if (alt >= 0) werte.funktionen[alt].term = r.term;
+  else if (werte.funktionen.length < MAX_FUNKTIONEN) {
+    const benutzt = werte.funktionen.map((z) => z.farbe);
+    werte.funktionen.push({ term: r.term, farbe: FARBEN.find((c) => !benutzt.includes(c)) || 'rot', reg: true });
+  }
+  baueFunktionen();
+  geaendert();
+  return r;
+}
+
 function baueAchsen() {
   if (!teile.achsen) return;
-  teile.achsen.replaceChildren(baueAchse('xa'), baueAchse('ya'));
+  const stuecke = [baueAchse('xa'), baueAchse('ya')];
+  if (werte.art === 'trig') stuecke.unshift(bauePerioden());
+  teile.achsen.replaceChildren(...stuecke);
   for (const b of teile.arten.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.art === werte.art));
   teile.gitter.checked = werte.gitter !== false;
   schuetzeKnoepfe(teile.achsen);
@@ -176,7 +335,7 @@ function baueAchsen() {
 
 function fuegeEin(k) {
   const [mx, my] = sichtMitte(k);
-  const o = neuesAchsenkreuz(mx, my, { xa: werte.xa, ya: werte.ya, gitter: werte.gitter });
+  const o = neuesAchsenkreuz(mx, my, { xa: werte.xa, ya: werte.ya, gitter: werte.gitter, funktionen: werte.funktionen, punkte: werte.punkte, winkel: werte.winkel });
   if (!o) return null;
   const id = neueId();
   k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: { id, ...o } });
@@ -196,7 +355,9 @@ function baue(k) {
     b.addEventListener('click', () => {
       // Namen der Achsen behalten, Bereich und Maßstab aus der Vorgabe der Art
       const v = vorgabe(art);
-      werte = { ...werte, art, xa: { ...v.xa, name: werte.xa.name }, ya: { ...v.ya, name: werte.ya.name } };
+      werte = { ...werte, art, xa: { ...v.xa, name: werte.xa.name }, ya: { ...v.ya, name: werte.ya.name }, winkel: 'rad' };
+      // Trigonometrie beginnt mit dem Sinus, wenn noch keine Funktion eingetragen ist
+      if (art === 'trig' && !werte.funktionen.some((z) => String(z.term || '').trim())) { werte.funktionen = [{ term: 'sin(x)', farbe: 'blau' }]; baueFunktionen(); }
       baueAchsen();
       geaendert();
     });
@@ -214,6 +375,36 @@ function baue(k) {
   gitter.dataset.name = 'gitter';
   gitter.addEventListener('change', () => { werte.gitter = gitter.checked; geaendert(); });
   gl.append(gitter, el('span', '', 'achsenkreuz.gitter'));
+  // Funktionen
+  const fkt = el('fieldset', 'ak-achse ak-fkt');
+  fkt.append(el('legend', '', 'achsenkreuz.funktionen'));
+  const fktInhalt = el('div', 'ak-fktinhalt');
+  fkt.append(fktInhalt, el('p', 'ak-bindung', 'achsenkreuz.funktionen.hinweis'));
+  // Messpunkte und Ausgleichskurve
+  const mp = el('fieldset', 'ak-achse ak-mp');
+  mp.append(el('legend', '', 'achsenkreuz.punkte'));
+  const punkte = el('textarea', 'ak-punkte');
+  punkte.rows = 4;
+  punkte.spellcheck = false;
+  punkte.dataset.name = 'punkte';
+  punkte.dataset.tAria = 'achsenkreuz.punkte';
+  punkte.placeholder = '1 2,1\n2 3,9\n3 6,2';
+  punkte.addEventListener('input', () => { werte.punkteText = punkte.value; werte.punkte = liesPunkte(punkte.value); geaendert(); });
+  const regZeile = el('div', 'ak-schnell');
+  const regWahl = el('select');
+  regWahl.dataset.name = 'regArt';
+  regWahl.dataset.tAria = 'achsenkreuz.reg.art';
+  for (const a of REG_ARTEN) { const o = el('option', '', 'achsenkreuz.reg.' + a); o.value = a; regWahl.append(o); }
+  regWahl.addEventListener('change', () => { werte.regArt = regWahl.value; });
+  const regKnopf = el('button', 'knopf', 'achsenkreuz.reg.rechnen');
+  regKnopf.type = 'button';
+  regKnopf.dataset.name = 'regression';
+  regKnopf.addEventListener('click', rechneRegression);
+  regZeile.append(regWahl, regKnopf);
+  const regErgebnis = el('p', 'ak-reg');
+  regErgebnis.setAttribute('role', 'status');
+  regErgebnis.hidden = true;
+  mp.append(punkte, regZeile, regErgebnis);
   const fehler = el('p', 'ak-fehler', 'achsenkreuz.fehler');
   fehler.setAttribute('role', 'alert');
   fehler.hidden = true;
@@ -225,12 +416,13 @@ function baue(k) {
   einfuegen.dataset.name = 'einfuegen';
   einfuegen.addEventListener('click', () => fuegeEin(kontext));
   fuss.append(einfuegen);
-  inhalt.append(arten, bildBox, achsen, gl, fehler, bindung, fuss);
-  teile = { arten, bild, mass, achsen, gitter, fehler, bindung, einfuegen };
+  inhalt.append(arten, bildBox, achsen, fkt, mp, gl, fehler, bindung, fuss);
+  teile = { arten, bild, mass, achsen, gitter, fehler, bindung, einfuegen, fkt, fktInhalt, punkte, regWahl, regErgebnis };
   schuetzeKnoepfe(inhalt);
   fen = fenster({ id: 'achsenkreuz', titel: 'achsenkreuz.titel', inhalt, breite: 460, hoehe: 640, klasse: 'fenster-achsenkreuz' });
-  beiSprachwechsel(() => { uebersetze(fen.el); baueAchsen(); male(); });
+  beiSprachwechsel(() => { uebersetze(fen.el); baueAchsen(); baueFunktionen(); male(); });
   baueAchsen();
+  baueFunktionen();
   uebersetze(fen.el);
   for (const n of ['seite', 'einstellungen', 'dokument', 'objekte']) {
     k.an(n, () => { if (!fen.offen) return; if (gebunden && !objekt(k)) { gebunden = null; zeigeBindung(); } male(); });
@@ -249,8 +441,16 @@ export function oeffneAchsenkreuz(k, id = null) {
     const o = k.seite().objekte.find((q) => q.id === id && q.typ === 'achsenkreuz');
     if (o) {
       gebunden = id;
-      werte = { art: artVon(o), xa: { ...o.xa }, ya: { ...o.ya }, gitter: o.gitter !== false };
+      const pkt = Array.isArray(o.punkte) ? o.punkte : [];
+      werte = {
+        ...werte, art: artVon(o), xa: { ...o.xa }, ya: { ...o.ya }, gitter: o.gitter !== false,
+        funktionen: (o.funktionen || []).map((z) => ({ ...z })), punkte: pkt.map((p) => p.slice()),
+        punkteText: pkt.map((p) => `${zeigeZahl(p[0])} ${zeigeZahl(p[1])}`).join('\n'), winkel: o.winkel === 'grad' ? 'grad' : 'rad',
+      };
       baueAchsen();
+      baueFunktionen();
+      teile.punkte.value = werte.punkteText;
+      teile.regErgebnis.hidden = true;
     }
   } else if (fen.offen) { fen.schliessen(); return; }
   else gebunden = null;

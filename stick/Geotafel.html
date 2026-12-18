@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.4.0 · Stick-Fassung · 18.12.2026 -->
+<!-- Geotafel 1.5.0 · Stick-Fassung · 18.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -1143,6 +1143,18 @@ html[data-leiste="links"] .seitenleiste {
 .ak-bindung { margin: 0; font-size: 13px; opacity: 0.8; }
 .ak-fuss { display: flex; justify-content: flex-end; }
 .ak-fuss .knopf { min-height: var(--ziel); padding: 0 18px; }
+.ak-arten .segment-knopf { flex: 1 1 30%; }
+.ak-fliste { display: flex; flex-direction: column; gap: 6px; }
+.ak-fzeile { display: flex; align-items: center; gap: 8px; }
+.ak-fname { flex: 0 0 auto; min-width: 46px; font-weight: 600; font-style: italic; }
+.ak-fzeile input { flex: 1 1 auto; min-width: 0; min-height: var(--ziel); box-sizing: border-box; }
+.ak-fzeile input[aria-invalid="true"] { border-color: var(--gefahr, #C0392B); outline: 2px solid var(--gefahr, #C0392B); outline-offset: -2px; }
+.ak-fweg { flex: 0 0 auto; min-width: var(--ziel); min-height: var(--ziel); font-size: 20px; line-height: 1; }
+.ak-punkte { width: 100%; box-sizing: border-box; min-height: 84px; font: inherit; font-variant-numeric: tabular-nums; resize: vertical; }
+.ak-mp select { min-height: var(--ziel); }
+.ak-mp .knopf { min-height: var(--ziel); padding: 0 12px; }
+.ak-reg { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.ak-fkt .ak-bindung { margin-top: 8px; }
   </style>
   <style>/* css/tafeln.css */
 /* tafeln.css – Fenster „Meine Tafeln“: Liste der gespeicherten Tafeln und Papierkorb. */
@@ -2693,7 +2705,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 };
 
 // ── js/modell/objekte.js ──
@@ -37302,24 +37314,34 @@ function einrichten(k) {
 // ── js/kern/achsenkreuz.js ──
 __def["js/kern/achsenkreuz.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "exponent": () => exponent, "laenge": () => laenge, "pruefeAchse": () => pruefeAchse, "felder": () => felder, "vorgabe": () => vorgabe, "artVon": () => artVon, "neuesAchsenkreuz": () => neuesAchsenkreuz, "abbildung": () => abbildung, "linien": () => linien, "zahlText": () => zahlText, "achsenLage": () => achsenLage, "fangPunkte": () => fangPunkte, "skaliert": () => skaliert, "RAND": () => RAND, "MIN_LAENGE": () => MIN_LAENGE, "MAX_LAENGE": () => MAX_LAENGE, "MAX_STRICHE": () => MAX_STRICHE, "ARTEN": () => ARTEN });
+__exportiere(__ns, { "exponent": () => exponent, "laenge": () => laenge, "pruefeAchse": () => pruefeAchse, "felder": () => felder, "vorgabe": () => vorgabe, "artVon": () => artVon, "pruefeFunktionen": () => pruefeFunktionen, "pruefePunkte": () => pruefePunkte, "neuesAchsenkreuz": () => neuesAchsenkreuz, "uebersetzt": () => uebersetzt, "kurven": () => kurven, "legendenHoehe": () => legendenHoehe, "abbildung": () => abbildung, "linien": () => linien, "zahlText": () => zahlText, "piText": () => piText, "achsenLage": () => achsenLage, "fangPunkte": () => fangPunkte, "skaliert": () => skaliert, "RAND": () => RAND, "MIN_LAENGE": () => MIN_LAENGE, "MAX_LAENGE": () => MAX_LAENGE, "MAX_STRICHE": () => MAX_STRICHE, "ARTEN": () => ARTEN, "MAX_FUNKTIONEN": () => MAX_FUNKTIONEN, "MAX_PUNKTE": () => MAX_PUNKTE, "LEGENDE_ZEILE": () => LEGENDE_ZEILE, "NAMEN": () => NAMEN, "FARBEN": () => FARBEN });
 // achsenkreuz.js – Rechenkern des Achsenkreuzes (rein, ohne DOM, mit JavaScriptCore testbar).
 // Ein leeres Koordinatenkreuz zum Hineinzeichnen: jede Achse linear oder logarithmisch – also linear, halblogarithmisch
 // (x oder y logarithmisch) und doppeltlogarithmisch. Anders als der Funktionsgraph (kern/graph.js) trägt es keine Terme.
 //
 // Objekt (Weltkoordinaten in mm, y nach unten; (x|y) ist die linke obere Ecke der Zeichenfläche b × h):
-//   achsenkreuz { x, y, b, h, xa: Achse, ya: Achse, gitter, stil }
-//   Achse { art: 'lin' | 'log', min, max, schritt, mm, name }
+//   achsenkreuz { x, y, b, h, xa: Achse, ya: Achse, gitter, funktionen?: [{ term, farbe }], punkte?: [[x, y]],
+//     winkel?: 'rad' | 'grad', stil }
+//   Achse { art: 'lin' | 'log', min, max, schritt, mm, name, pi? }
 //     lin: min … max in Einheiten, schritt = Abstand der beschrifteten Teilstriche, mm = Länge einer Einheit
+//     lin mit pi: true (Trigonometrie): min, max, schritt und mm zählen in Vielfachen von π (−2 … 2 heißt −2π … 2π,
+//       schritt 0,5 heißt π/2); die Werte der Funktionen bleiben im Bogenmaß
 //     log: min und max sind Zehnerpotenzen (0,01 … 1000), mm = Länge einer Dekade; schritt ohne Bedeutung
 //   b und h folgen aus den Achsen (laenge) und stehen zur schnellen Prüfung der Grenzen mit im Objekt.
+//   funktionen: Terme wie im Funktionsgraphen (kern/ausdruck.js; freie Buchstaben wie a, b zählen als 1), gezeichnet
+//   als f, g, h, p, q, r; punkte: Messpunkte (Kreuze), aus denen das Fenster eine Ausgleichskurve rechnet.
 const { zahl, MINUS } = __hole('js/kern/zahlformat.js');
+const { kompiliere, NAMEN, FARBEN } = __hole('js/kern/graph.js');
 
 const RAND = { links: 13, rechts: 9, oben: 9, unten: 9 };   // mm um die Zeichenfläche: Zahlen, Pfeile, Namen
 const MIN_LAENGE = 20;      // mm
 const MAX_LAENGE = 3000;    // mm
 const MAX_STRICHE = 400;    // je Achse
-const ARTEN = ['linear', 'halblogX', 'halblogY', 'doppeltlog'];
+const ARTEN = ['linear', 'trig', 'halblogX', 'halblogY', 'doppeltlog'];
+const MAX_FUNKTIONEN = NAMEN.length;
+const MAX_PUNKTE = 500;
+const LEGENDE_ZEILE = 4.8;  // mm je Zeile der Legende unter der Zeichenfläche
+
 
 const fin = Number.isFinite;
 const HOCH = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
@@ -37355,6 +37377,7 @@ function pruefeAchse(roh, vorgabeName = '') {
   if (!(schritt > 0) || !fin(schritt)) schritt = 1;
   if ((max - min) / schritt > MAX_STRICHE) return null;
   const achse = { art, min, max, schritt, mm, name };
+  if (roh.pi) achse.pi = true;
   const l = laenge(achse);
   return l >= MIN_LAENGE && l <= MAX_LAENGE ? achse : null;
 }
@@ -37371,6 +37394,7 @@ function vorgabe(art = 'linear') {
   const lin = (name) => ({ art: 'lin', min: -5, max: 5, schritt: 1, mm: 10, name });
   const linPos = (name) => ({ art: 'lin', min: 0, max: 10, schritt: 1, mm: 10, name });
   const log = (name) => ({ art: 'log', min: 1, max: 1000, schritt: 1, mm: 40, name });
+  if (art === 'trig') return { xa: { art: 'lin', pi: true, min: -2, max: 2, schritt: 0.5, mm: 25, name: 'x' }, ya: { art: 'lin', min: -2, max: 2, schritt: 1, mm: 20, name: 'y' } };
   if (art === 'halblogX') return { xa: log('x'), ya: linPos('y') };
   if (art === 'halblogY') return { xa: linPos('x'), ya: log('y') };
   if (art === 'doppeltlog') return { xa: log('x'), ya: log('y') };
@@ -37380,25 +37404,92 @@ function vorgabe(art = 'linear') {
 /// Art eines Achsenkreuzes aus seinen Achsen
 function artVon(o) {
   const lx = o.xa.art === 'log', ly = o.ya.art === 'log';
-  return lx && ly ? 'doppeltlog' : lx ? 'halblogX' : ly ? 'halblogY' : 'linear';
+  return lx && ly ? 'doppeltlog' : lx ? 'halblogX' : ly ? 'halblogY' : (o.xa.pi ? 'trig' : 'linear');
 }
 
-/// neues Achsenkreuz, Mitte der Zeichenfläche bei (mx|my); opt: { art, xa, ya, gitter }; null bei unbrauchbaren Achsen
+/// bereinigte Funktionsliste [{ term, farbe }] (leere Terme fallen weg, höchstens MAX_FUNKTIONEN)
+function pruefeFunktionen(liste) {
+  const aus = [];
+  for (const z of Array.isArray(liste) ? liste : []) {
+    const term = String((z && z.term) || '').trim().slice(0, 200);
+    if (!term) continue;
+    aus.push({ term, farbe: (z && FARBEN.includes(z.farbe)) ? z.farbe : FARBEN[aus.length % FARBEN.length] });
+    if (aus.length >= MAX_FUNKTIONEN) break;
+  }
+  return aus;
+}
+
+/// bereinigte Messpunkte [[x, y]] (nur endliche Zahlen, höchstens MAX_PUNKTE)
+function pruefePunkte(liste) {
+  const aus = [];
+  for (const p of Array.isArray(liste) ? liste : []) {
+    if (Array.isArray(p) && fin(p[0]) && fin(p[1])) aus.push([p[0], p[1]]);
+    if (aus.length >= MAX_PUNKTE) break;
+  }
+  return aus;
+}
+
+/// neues Achsenkreuz, Mitte der Zeichenfläche bei (mx|my); opt: { art, xa, ya, gitter, funktionen, punkte, winkel };
+/// null bei unbrauchbaren Achsen
 function neuesAchsenkreuz(mx, my, opt = {}) {
   const v = vorgabe(opt.art);
   const f = felder(opt.xa || v.xa, opt.ya || v.ya);
   if (!f) return null;
   return {
     typ: 'achsenkreuz', x: mx - f.b / 2, y: my - f.h / 2, ...f, gitter: opt.gitter !== false,
+    funktionen: pruefeFunktionen(opt.funktionen), punkte: pruefePunkte(opt.punkte), winkel: opt.winkel === 'grad' ? 'grad' : 'rad',
     stil: { farbe: 'tinte', staerke: 0.35, art: 'voll' },
   };
+}
+
+/// übersetzte Funktionen [{ name, term, farbe, f (x → Zahl oder null bei Fehler), fehler }]
+function uebersetzt(o) {
+  const liste = pruefeFunktionen(o.funktionen);
+  if (!liste.length) return [];
+  const k = kompiliere({
+    funktionen: liste.map((z, i) => ({ name: NAMEN[i], term: z.term, farbe: z.farbe, sichtbar: true })),
+    winkel: o.winkel === 'grad' ? 'grad' : 'rad', parameter: {},
+  });
+  return k.fns.map((z, i) => ({ name: NAMEN[i], term: liste[i].term, farbe: liste[i].farbe, f: z.f, fehler: z.f ? null : (z.fehler || 'fehler') }));
+}
+
+/// Polylinien der Funktion f in mm: [[x0, y0, x1, y1, …], …]. Abgetastet wird gleichmäßig über die Breite (auf einer
+/// logarithmischen Achse also gleichmäßig im Logarithmus); Lücken, Pole und nicht darstellbare Werte (y ≤ 0 auf einer
+/// logarithmischen y-Achse) beenden eine Linie.
+function kurven(o, f, n = 0) {
+  const a = abbildung(o);
+  const m = n > 0 ? n : Math.max(240, Math.min(2000, Math.round(o.b * 4)));
+  const aus = [];
+  let akt = [], letzt = null;
+  const schluss = () => { if (akt.length >= 4) aus.push(akt); akt = []; };
+  const logY = o.ya.art === 'log';
+  for (let i = 0; i <= m; i++) {
+    const [x] = a.zuWert(o.x + o.b * i / m, o.y);
+    let y;
+    try { y = f(x); } catch (e) { y = NaN; }
+    if (!fin(y) || (logY && !(y > 0))) { schluss(); letzt = null; continue; }
+    const p = a.zuMm(x, y);
+    if (!fin(p[1])) { schluss(); letzt = null; continue; }
+    if (letzt && Math.abs(p[1] - letzt[1]) > 4 * o.h && (p[1] - o.y - o.h / 2) * (letzt[1] - o.y - o.h / 2) < 0) schluss();
+    akt.push(p[0], Math.max(o.y - 2 * o.h, Math.min(o.y + 3 * o.h, p[1])));
+    letzt = p;
+  }
+  schluss();
+  return aus;
+}
+
+/// Höhe der Legende (mm): eine Zeile je Funktion
+function legendenHoehe(o) {
+  const n = pruefeFunktionen(o.funktionen).length;
+  return n ? n * LEGENDE_ZEILE + 1.5 : 0;
 }
 
 /// Umrechnung zwischen Werten und mm: zuMm(x, y) → [mx, my], zuWert(mx, my) → [x, y]; x0 … y1 = Rand der Fläche
 function abbildung(o) {
   const unten = o.y + o.h;
-  const hin = (a, w) => (a.art === 'log' ? (Math.log10(w) - exponent(a.min)) * a.mm : (w - a.min) * a.mm);
-  const her = (a, m) => (a.art === 'log' ? 10 ** (m / a.mm + exponent(a.min)) : m / a.mm + a.min);
+  const fk = (a) => (a.pi ? Math.PI : 1);
+  const hin = (a, w) => (a.art === 'log' ? (Math.log10(w) - exponent(a.min)) * a.mm : (w / fk(a) - a.min) * a.mm);
+  const her = (a, m) => (a.art === 'log' ? 10 ** (m / a.mm + exponent(a.min)) : (m / a.mm + a.min) * fk(a));
   return {
     x0: o.x, y0: o.y, x1: o.x + o.b, y1: unten,
     zuMm: (x, y) => [o.x + hin(o.xa, x), unten - hin(o.ya, y)],
@@ -37406,7 +37497,8 @@ function abbildung(o) {
   };
 }
 
-/// Linien einer Achse: [{ wert, haupt }] – haupt = beschrifteter Teilstrich (lin: jeder Schritt; log: Zehnerpotenz)
+/// Linien einer Achse: [{ wert, haupt, teil? }] – haupt = beschrifteter Teilstrich (lin: jeder Schritt; log:
+/// Zehnerpotenz); auf einer π-Achse ist wert das Bogenmaß und teil das Vielfache von π
 function linien(a) {
   const aus = [];
   if (a.art === 'log') {
@@ -37422,14 +37514,16 @@ function linien(a) {
   for (let i = Math.ceil(a.min / s - 1e-9); i * s <= a.max + s * 1e-9; i++) {
     let v = i * s;
     if (Math.abs(v) < s * 1e-9) v = 0;
-    aus.push({ wert: Number(v.toPrecision(12)), haupt: true });
+    v = Number(v.toPrecision(12));
+    aus.push(a.pi ? { wert: v * Math.PI, teil: v, haupt: true } : { wert: v, haupt: true });
   }
   return aus;
 }
 
 /// Zahl an einem Teilstrich: linear mit so vielen Stellen, wie der Schritt braucht; logarithmisch 0,01 … 10 000
 /// ausgeschrieben, sonst als Zehnerpotenz (10⁵)
-function zahlText(a, wert) {
+function zahlText(a, wert, teil = null) {
+  if (a.pi) return piText(teil === null ? wert / Math.PI : teil);
   if (a.art === 'log') {
     const e = exponent(wert);
     if (e >= -3 && e <= 4) return zahl(wert, Math.max(0, -e), { kuerzen: true });
@@ -37438,6 +37532,21 @@ function zahlText(a, wert) {
   const st = Math.max(0, Math.min(6, -Math.floor(Math.log10(a.schritt) + 1e-9)));
   const nach = (String(a.schritt).split('.')[1] || '').length;
   return zahl(wert, Math.max(st, Math.min(6, nach)), { kuerzen: true }).replace(/^-/, MINUS);
+}
+
+/// Vielfaches von π als Text: 0, π, 2π, π/2, 3π/2, −π/4 … (Nenner bis 12), sonst Dezimalzahl·π
+function piText(v) {
+  if (Math.abs(v) < 1e-12) return '0';
+  const vz = v < 0 ? MINUS : '';
+  const b = Math.abs(v);
+  for (let q = 1; q <= 12; q++) {
+    const p = b * q;
+    if (Math.abs(p - Math.round(p)) < 1e-9) {
+      const z = Math.round(p);
+      return vz + (z === 1 ? '' : String(z)) + 'π' + (q === 1 ? '' : '/' + q);
+    }
+  }
+  return vz + zahl(b, 3, { kuerzen: true }) + 'π';
 }
 
 /// Lage der Achsen in mm: { ay (y der x-Achse), ax (x der y-Achse), nullX, nullY } – durch die Null, wo sie im Bereich
@@ -37461,6 +37570,8 @@ function fangPunkte(o, max = 600) {
   if (xs.length * ys.length > max) { xs = xs.filter((q) => q.haupt); ys = ys.filter((q) => q.haupt); }
   if (xs.length * ys.length > max) return aus;
   for (const px of xs) for (const py of ys) aus.push([...a.zuMm(px.wert, py.wert), 'punkt']);
+  // Messpunkte
+  for (const p of pruefePunkte(o.punkte)) { const q = a.zuMm(p[0], p[1]); if (fin(q[0]) && fin(q[1])) aus.push([q[0], q[1], 'punkt']); }
   return aus;
 }
 
@@ -37481,7 +37592,7 @@ __exportiere(__ns, { "imAchsenkreuz": () => imAchsenkreuz });
 // Achsenkreuz zu erwischen. Verschieben und gleichmäßiges Skalieren (die Werte bleiben); Drehen und Spiegeln nicht.
 // Fangpunkte: Ecken, Ursprung und die Schnittpunkte der Gitterlinien (auch der logarithmischen Zwischenlinien).
 const { registriereTyp, zerlege, abbilde } = __hole('js/modell/objekte.js');
-const { RAND, achsenLage, fangPunkte, skaliert } = __hole('js/kern/achsenkreuz.js');
+const { RAND, achsenLage, fangPunkte, skaliert, legendenHoehe } = __hole('js/kern/achsenkreuz.js');
 
 /// liegt (x|y) in der Zeichenfläche (mit Rand tol)?
 function imAchsenkreuz(o, x, y, tol = 0) {
@@ -37490,7 +37601,7 @@ function imAchsenkreuz(o, x, y, tol = 0) {
 
 registriereTyp('achsenkreuz', {
   doppeltipp: true,
-  grenzen: (o) => [o.x - RAND.links, o.y - RAND.oben, o.x + o.b + RAND.rechts, o.y + o.h + RAND.unten],
+  grenzen: (o) => [o.x - RAND.links, o.y - RAND.oben, o.x + o.b + RAND.rechts, o.y + o.h + RAND.unten + legendenHoehe(o)],
   treffer: (o, x, y, tol) => {
     if (!imAchsenkreuz(o, x, y, tol)) return false;
     const x1 = o.x + o.b, y1 = o.y + o.h;
@@ -37523,13 +37634,16 @@ const { registriereZeichner } = __hole('js/ansicht/zeichner.js');
 const { tafel } = __hole('js/ansicht/stile.js');
 const { schreibeZeile } = __hole('js/ansicht/zeichner-text.js');
 const { textBreite } = __hole('js/kern/beschriftung.js');
-const { abbildung, linien, zahlText, achsenLage } = __hole('js/kern/achsenkreuz.js');
+const { abbildung, linien, zahlText, achsenLage, uebersetzt, kurven, pruefePunkte, RAND, LEGENDE_ZEILE } = __hole('js/kern/achsenkreuz.js');
 
 const SCHRIFT_ZAHL = 3.2;   // mm
 const SCHRIFT_NAME = 3.8;   // mm
 const PFEIL = 3.6;          // mm: Verlängerung der Achse über die Fläche
 const SPITZE = 2.2;         // mm
 const STRICH = 1.2;         // mm: Teilstrich
+const KURVE = 0.55;         // mm: Kurvenstärke
+const KREUZ = 1.1;          // mm: halbe Breite eines Messpunkts
+const SCHRIFT_LEGENDE = 3.6;
 
 function text(ctx, s, x, y, g, ausr, rand, kursiv = false) {
   const b = textBreite(s, g, false, kursiv);
@@ -37581,6 +37695,43 @@ function zeichneAchsenkreuz(ctx, o, u) {
   ctx.beginPath();
   ctx.moveTo(l.ax, a.y0 - PFEIL - SPITZE); ctx.lineTo(l.ax - SPITZE * 0.42, a.y0 - PFEIL + 0.4); ctx.lineTo(l.ax + SPITZE * 0.42, a.y0 - PFEIL + 0.4);
   ctx.closePath(); ctx.fill();
+  // Kurven und Messpunkte, auf die Zeichenfläche begrenzt
+  const fns = uebersetzt(o);
+  const punkte = pruefePunkte(o.punkte);
+  if (fns.length || punkte.length) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(a.x0, a.y0, o.b, o.h);
+    ctx.clip();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = KURVE;
+    for (const z of fns) {
+      if (!z.f) continue;
+      ctx.strokeStyle = u.farbe(z.farbe);
+      for (const linie of kurven(o, z.f)) {
+        ctx.beginPath();
+        ctx.moveTo(linie[0], linie[1]);
+        for (let i = 2; i < linie.length; i += 2) ctx.lineTo(linie[i], linie[i + 1]);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = tinte;
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    for (const p of punkte) {
+      const [mx, my] = a.zuMm(p[0], p[1]);
+      if (!Number.isFinite(mx) || !Number.isFinite(my)) continue;
+      ctx.moveTo(mx - KREUZ, my - KREUZ); ctx.lineTo(mx + KREUZ, my + KREUZ);
+      ctx.moveTo(mx - KREUZ, my + KREUZ); ctx.lineTo(mx + KREUZ, my - KREUZ);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = tinte;
+    ctx.fillStyle = tinte;
+    ctx.lineWidth = Math.max(0.3, (o.stil && o.stil.staerke) || 0.35);
+    ctx.lineCap = 'butt';
+  }
   // Teilstriche
   ctx.beginPath();
   for (const p of xs) { const [mx] = a.zuMm(p.wert, o.ya.min); const s = p.haupt ? STRICH : STRICH * 0.55; ctx.moveTo(mx, l.ay - s / 2); ctx.lineTo(mx, l.ay + s / 2); }
@@ -37592,7 +37743,7 @@ function zeichneAchsenkreuz(ctx, o, u) {
   for (const p of xs) {
     if (!p.haupt || (ursprung && p.wert === 0)) continue;
     const [mx] = a.zuMm(p.wert, o.ya.min);
-    const s = zahlText(o.xa, p.wert), w = textBreite(s, SCHRIFT_ZAHL);
+    const s = zahlText(o.xa, p.wert, p.teil === undefined ? null : p.teil), w = textBreite(s, SCHRIFT_ZAHL);
     if (mx - w / 2 < letzte + 1) continue;
     letzte = mx + w / 2;
     text(ctx, s, mx, l.ay + 3.3, SCHRIFT_ZAHL, 'mitte', rand);
@@ -37603,16 +37754,182 @@ function zeichneAchsenkreuz(ctx, o, u) {
     const [, my] = a.zuMm(o.xa.min, p.wert);
     if (my + SCHRIFT_ZAHL / 2 > letzte - 0.6) continue;
     letzte = my - SCHRIFT_ZAHL / 2;
-    text(ctx, zahlText(o.ya, p.wert), l.ax - 1.9, my, SCHRIFT_ZAHL, 'rechts', rand);
+    text(ctx, zahlText(o.ya, p.wert, p.teil === undefined ? null : p.teil), l.ax - 1.9, my, SCHRIFT_ZAHL, 'rechts', rand);
   }
   if (ursprung) text(ctx, '0', l.ax - 1.5, l.ay + 3.3, SCHRIFT_ZAHL, 'rechts', rand);
   // Achsennamen am Pfeil
   if (o.xa.name) text(ctx, o.xa.name, a.x1 + PFEIL + 1, l.ay - 3, SCHRIFT_NAME, 'rechts', rand, true);
   if (o.ya.name) text(ctx, o.ya.name, l.ax + 2.4, a.y0 - PFEIL - 0.6, SCHRIFT_NAME, 'links', rand, true);
+  // Legende unter der Zeichenfläche: Strich in der Farbe der Kurve, dann „f(x) = Term“
+  fns.forEach((z, i) => {
+    const y = a.y1 + RAND.unten + LEGENDE_ZEILE * (i + 0.5);
+    ctx.strokeStyle = u.farbe(z.farbe);
+    ctx.lineWidth = KURVE;
+    ctx.beginPath(); ctx.moveTo(a.x0, y); ctx.lineTo(a.x0 + 7, y); ctx.stroke();
+    ctx.fillStyle = tinte;
+    text(ctx, `${z.name}(x) = ${z.term}${z.f ? '' : '  ?'}`, a.x0 + 9, y, SCHRIFT_LEGENDE, 'links', rand);
+  });
   ctx.restore();
 }
 
 registriereZeichner('achsenkreuz', zeichneAchsenkreuz);
+};
+
+// ── js/kern/regression.js ──
+__def["js/kern/regression.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "liesPunkte": () => liesPunkte, "termZahl": () => termZahl, "regression": () => regression, "ARTEN": () => ARTEN, "MAX_PUNKTE": () => MAX_PUNKTE });
+// regression.js – Ausgleichskurven durch Messpunkte (rein, ohne DOM, mit JavaScriptCore testbar).
+// Kleinste Quadrate: Polynome 1. bis 3. Grades direkt, Exponential-, Potenz- und Logarithmusfunktion über die übliche
+// Linearisierung (ln y bzw. ln x). Ergebnis: Term für den Funktionsplotter (Punkt als Dezimalzeichen), die Funktion
+// selbst und das Bestimmtheitsmaß R² (in den Originalwerten gerechnet).
+//   ARTEN, liesPunkte(text) → [[x, y]], regression(punkte, art) → { art, koeff, term, f, r2 } | { fehler }
+
+const ARTEN = ['linear', 'quadratisch', 'kubisch', 'exponentiell', 'potenz', 'logarithmisch'];
+const MAX_PUNKTE = 500;
+
+const fin = Number.isFinite;
+
+/// Messpunkte aus Text: je Zeile „x y“ (Trenner Leerzeichen, Tab oder Strichpunkt; Dezimalkomma oder -punkt);
+/// unlesbare Zeilen werden übersprungen
+function liesPunkte(text) {
+  const aus = [];
+  for (const zeile of String(text || '').split(/\r?\n/)) {
+    const z = zeile.trim().replace(/−/g, '-');
+    if (!z) continue;
+    // Strichpunkt, Tab oder Leerraum trennen; ein Komma zwischen zwei Ziffern ist das Dezimalzeichen
+    const teile = z.split(/[;\t ]+/).filter(Boolean).map((t) => Number(t.replace(',', '.')));
+    if (teile.length >= 2 && fin(teile[0]) && fin(teile[1])) aus.push([teile[0], teile[1]]);
+    if (aus.length >= MAX_PUNKTE) break;
+  }
+  return aus;
+}
+
+/// Zahl für den Term: 6 gültige Stellen, ohne Exponentenschreibweise, wo es geht
+function termZahl(v) {
+  if (!fin(v)) return '0';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a >= 1e-4 && a < 1e7) return String(Number(v.toPrecision(6)));
+  const e = Math.floor(Math.log10(a));
+  return `${Number((v / 10 ** e).toPrecision(6))}*10^(${e})`;
+}
+
+/// löst das lineare Gleichungssystem A·x = b (Gauß mit Spaltenpivot); null, wenn es nicht eindeutig lösbar ist
+function loese(A, b) {
+  const n = b.length;
+  const M = A.map((z, i) => [...z, b[i]]);
+  for (let s = 0; s < n; s++) {
+    let p = s;
+    for (let i = s + 1; i < n; i++) if (Math.abs(M[i][s]) > Math.abs(M[p][s])) p = i;
+    if (Math.abs(M[p][s]) < 1e-12) return null;
+    [M[s], M[p]] = [M[p], M[s]];
+    for (let i = s + 1; i < n; i++) {
+      const q = M[i][s] / M[s][s];
+      for (let j = s; j <= n; j++) M[i][j] -= q * M[s][j];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let v = M[i][n];
+    for (let j = i + 1; j < n; j++) v -= M[i][j] * x[j];
+    x[i] = v / M[i][i];
+  }
+  return x.every(fin) ? x : null;
+}
+
+/// Polynom vom Grad g durch kleinste Quadrate: Koeffizienten [c0, c1, …] oder null. x wird auf Mittelwert 0 und
+/// Spanne 1 gebracht (bessere Kondition) und das Ergebnis zurückgerechnet.
+function polynom(xs, ys, g) {
+  const n = xs.length;
+  if (n < g + 1) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  let sp = 0;
+  for (const x of xs) sp = Math.max(sp, Math.abs(x - mx));
+  if (!(sp > 0)) return null;
+  const t = xs.map((x) => (x - mx) / sp);
+  const A = [], b = [];
+  for (let i = 0; i <= g; i++) {
+    A.push([]);
+    for (let j = 0; j <= g; j++) A[i].push(t.reduce((s, v) => s + v ** (i + j), 0));
+    b.push(t.reduce((s, v, k) => s + v ** i * ys[k], 0));
+  }
+  const c = loese(A, b);
+  if (!c) return null;
+  // p(t) mit t = (x − mx)/sp in Potenzen von x ausmultiplizieren
+  const aus = new Array(g + 1).fill(0);
+  for (let i = 0; i <= g; i++) {
+    // (x − mx)^i / sp^i = Σ_k C(i,k) x^k (−mx)^(i−k) / sp^i
+    let binom = 1;
+    for (let k = 0; k <= i; k++) {
+      aus[k] += c[i] * binom * (-mx) ** (i - k) / sp ** i;
+      binom = binom * (i - k) / (k + 1);
+    }
+  }
+  return aus.every(fin) ? aus : null;
+}
+
+function polyTerm(c) {
+  const teile = [];
+  for (let i = c.length - 1; i >= 0; i--) {
+    const v = Number(c[i].toPrecision(6));
+    if (v === 0 && c.length > 1) continue;
+    const z = termZahl(Math.abs(v));
+    const kern = i === 0 ? z : `${z}*x${i > 1 ? '^' + i : ''}`;
+    teile.push((v < 0 ? (teile.length ? ' - ' : '-') : (teile.length ? ' + ' : '')) + kern);
+  }
+  return teile.join('') || '0';
+}
+
+function bestimmtheit(xs, ys, f) {
+  const m = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let rest = 0, ges = 0;
+  for (let i = 0; i < xs.length; i++) { rest += (ys[i] - f(xs[i])) ** 2; ges += (ys[i] - m) ** 2; }
+  if (!(ges > 0)) return rest < 1e-18 ? 1 : 0;
+  return 1 - rest / ges;
+}
+
+/// Ausgleichskurve: { art, koeff, term, f, r2 } oder { fehler: 'punkte' | 'positivX' | 'positivY' | 'rechnung' }
+function regression(punkte, art = 'linear') {
+  const p = (punkte || []).filter((q) => q && fin(q[0]) && fin(q[1]));
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+  const grad = { linear: 1, quadratisch: 2, kubisch: 3 }[art];
+  let koeff, term, f;
+  if (grad) {
+    if (p.length < grad + 1) return { fehler: 'punkte' };
+    koeff = polynom(xs, ys, grad);
+    if (!koeff) return { fehler: 'rechnung' };
+    term = polyTerm(koeff);
+    f = (x) => koeff.reduce((s, c, i) => s + c * x ** i, 0);
+  } else if (art === 'exponentiell') {
+    if (p.length < 2) return { fehler: 'punkte' };
+    if (ys.some((y) => !(y > 0))) return { fehler: 'positivY' };
+    const c = polynom(xs, ys.map(Math.log), 1);
+    if (!c) return { fehler: 'rechnung' };
+    koeff = [Math.exp(c[0]), c[1]];
+    term = `${termZahl(koeff[0])}*e^(${termZahl(koeff[1])}*x)`;
+    f = (x) => koeff[0] * Math.exp(koeff[1] * x);
+  } else if (art === 'potenz') {
+    if (p.length < 2) return { fehler: 'punkte' };
+    if (xs.some((x) => !(x > 0))) return { fehler: 'positivX' };
+    if (ys.some((y) => !(y > 0))) return { fehler: 'positivY' };
+    const c = polynom(xs.map(Math.log), ys.map(Math.log), 1);
+    if (!c) return { fehler: 'rechnung' };
+    koeff = [Math.exp(c[0]), c[1]];
+    term = `${termZahl(koeff[0])}*x^(${termZahl(koeff[1])})`;
+    f = (x) => koeff[0] * x ** koeff[1];
+  } else if (art === 'logarithmisch') {
+    if (p.length < 2) return { fehler: 'punkte' };
+    if (xs.some((x) => !(x > 0))) return { fehler: 'positivX' };
+    const c = polynom(xs.map(Math.log), ys, 1);
+    if (!c) return { fehler: 'rechnung' };
+    koeff = c;
+    term = `${termZahl(c[0])}${c[1] < 0 ? ' - ' : ' + '}${termZahl(Math.abs(c[1]))}*ln(x)`;
+    f = (x) => c[0] + c[1] * Math.log(x);
+  } else return { fehler: 'rechnung' };
+  if (!koeff.every(fin)) return { fehler: 'rechnung' };
+  return { art, koeff, term, f, r2: bestimmtheit(xs, ys, f) };
+}
 };
 
 // ── js/panels/achsenkreuz.js ──
@@ -37623,15 +37940,23 @@ __exportiere(__ns, { "lies": () => lies, "setze": () => setze, "achsenkreuzOffen
 // gewählte. Art: linear, halblogarithmisch (x oder y logarithmisch), doppeltlogarithmisch. Je Achse: linear von/bis,
 // Teilung und Maßstab (mm je Einheit, dazu Schnellwahl „1 cm ≙ 1 / 2 / 5 / 10“), logarithmisch erste und letzte
 // Zehnerpotenz und die Länge einer Dekade. Die Vorschau zeigt das Ergebnis; „Einfügen“ setzt es in die Mitte der Sicht.
+// Trigonometrie: x-Achse in Vielfachen von π (oder in Grad) mit vordefinierten Perioden, dazu sin, cos, tan als Knopf.
+// Funktionen: bis zu sechs Terme (f, g, h, p, q, r) wie im Funktionsgraphen, Standardfunktionen als Knöpfe.
+// Messpunkte: „x y“ je Zeile; daraus eine Ausgleichskurve (linear, quadratisch, kubisch, exponentiell, Potenz,
+// logarithmisch) mit Gleichung und R².
 // Ist ein Achsenkreuz gebunden (eben eingefügt oder per Doppeltipp geöffnet), gelten Änderungen sofort für dieses.
 //   oeffneAchsenkreuz(k, id?), achsenkreuzOffen(), lies() (Werte der Felder), setze(werte)
 const { beiSprachwechsel, uebersetze } = __hole('js/i18n.js');
 const { fenster } = __hole('js/oberflaeche/fenster.js');
 const { schuetzeKnoepfe } = __hole('js/eingabe/geisterklick.js');
 const { neueId } = __hole('js/modell/objekte.js');
-const { TAFELN } = __hole('js/ansicht/stile.js');
+const { TAFELN, farbe: stilFarbe } = __hole('js/ansicht/stile.js');
 const { zeichneAchsenkreuz } = __hole('js/ansicht/zeichner-achsenkreuz.js');
-const { ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent } = __hole('js/kern/achsenkreuz.js');
+const { ARTEN, RAND, vorgabe, felder, neuesAchsenkreuz, artVon, exponent, uebersetzt, pruefeFunktionen, legendenHoehe, MAX_FUNKTIONEN, NAMEN, FARBEN } = __hole('js/kern/achsenkreuz.js');
+
+
+
+const { ARTEN: REG_ARTEN, liesPunkte, regression } = __hole('js/kern/regression.js');
 const { zahl } = __hole('js/kern/zahlformat.js');
 
 const MASSSTAEBE = [1, 2, 5, 10];            // „1 cm ≙ n Einheiten“
@@ -37640,7 +37965,19 @@ for (let e = -6; e <= 6; e++) DEKADEN.push(e);
 
 let fen = null;
 let kontext = null;
-let werte = { art: 'linear', ...vorgabe('linear'), gitter: true };
+// Standardfunktionen: [Beschriftung, Term]
+const STANDARD = [['x', 'x'], ['x²', 'x^2'], ['x³', 'x^3'], ['√x', 'sqrt(x)'], ['1/x', '1/x'], ['|x|', 'abs(x)'], ['eˣ', 'e^x'],
+  ['ln x', 'ln(x)'], ['lg x', 'lg(x)'], ['sin x', 'sin(x)'], ['cos x', 'cos(x)'], ['tan x', 'tan(x)']];
+// Perioden der Trigonometrie: [Beschriftung, x-Achse, Winkel]
+const PERIODEN = [
+  ['0 … 2π', { art: 'lin', pi: true, min: 0, max: 2, schritt: 0.5, mm: 40 }, 'rad'],
+  ['−2π … 2π', { art: 'lin', pi: true, min: -2, max: 2, schritt: 0.5, mm: 25 }, 'rad'],
+  ['0 … 4π', { art: 'lin', pi: true, min: 0, max: 4, schritt: 0.5, mm: 25 }, 'rad'],
+  ['−π … π', { art: 'lin', pi: true, min: -1, max: 1, schritt: 0.25, mm: 50 }, 'rad'],
+  ['0° … 360°', { art: 'lin', min: 0, max: 360, schritt: 90, mm: 0.25 }, 'grad'],
+  ['0° … 720°', { art: 'lin', min: 0, max: 720, schritt: 90, mm: 0.15 }, 'grad'],
+];
+let werte = { art: 'linear', ...vorgabe('linear'), gitter: true, funktionen: [], punkte: [], punkteText: '', winkel: 'rad', regArt: 'linear' };
 let gebunden = null;     // id des Achsenkreuzes, das die Felder sofort ändern
 let teile = {};          // DOM-Stücke
 
@@ -37650,6 +37987,8 @@ function el(tag, klasse, t) {
   if (t) e.dataset.t = t;
   return e;
 }
+
+const FARBWERT = { blau: '#1F5FBF', rot: '#C62828', gruen: '#2E7D32', orange: '#D9730D', violett: '#7B3FB5', tuerkis: '#0E8A8A' };
 
 const liesZahl = (s) => Number(String(s).trim().replace(',', '.').replace('−', '-'));
 const zeigeZahl = (v) => zahl(v, 6, { kuerzen: true });
@@ -37665,7 +38004,10 @@ function lies() { return JSON.parse(JSON.stringify(werte)); }
 /// setzt die Felder (Teilangaben erlaubt) und zeichnet neu
 function setze(neu) {
   werte = { ...werte, ...neu, xa: { ...werte.xa, ...(neu.xa || {}) }, ya: { ...werte.ya, ...(neu.ya || {}) } };
+  if (neu.punkteText !== undefined) werte.punkte = liesPunkte(neu.punkteText);
   baueAchsen();
+  baueFunktionen();
+  if (teile.punkte && neu.punkteText !== undefined) teile.punkte.value = werte.punkteText;
   geaendert();
 }
 
@@ -37691,14 +38033,18 @@ function male() {
   ctx.fillStyle = t.grund;
   ctx.fillRect(0, 0, b, h);
   if (!f) return;
-  const o = neuesAchsenkreuz(0, 0, { xa: f.xa, ya: f.ya, gitter: werte.gitter });
-  const gb = o.b + RAND.links + RAND.rechts + 4, gh = o.h + RAND.oben + RAND.unten + 4;
+  const o = neuesAchsenkreuz(0, 0, { xa: f.xa, ya: f.ya, gitter: werte.gitter, funktionen: werte.funktionen, punkte: werte.punkte, winkel: werte.winkel });
+  const lh = legendenHoehe(o);
+  const gb = o.b + RAND.links + RAND.rechts + 4, gh = o.h + RAND.oben + RAND.unten + lh + 4;
+  o.funktionen = pruefeFunktionen(o.funktionen);
   const m = Math.min(b / gb, h / gh);
   ctx.translate(b / 2, h / 2);
   ctx.scale(m, m);
-  ctx.translate((RAND.links - RAND.rechts) / 2, (RAND.oben - RAND.unten) / 2);
+  ctx.translate((RAND.links - RAND.rechts) / 2, (RAND.oben - RAND.unten - lh) / 2);
   const tinte = t.dunkel ? '#F5F4EF' : '#17181A';
-  try { zeichneAchsenkreuz(ctx, o, { farbe: () => tinte, tafel: name, dunkel: !!t.dunkel }); } catch (e) { /* Vorschau ohne Schrift */ }
+  const farbe = (n) => { try { return stilFarbe(n, name, k && k.einstellungen ? k.einstellungen.palette : 'standard') || tinte; } catch (e) { return tinte; } };
+  try { zeichneAchsenkreuz(ctx, o, { farbe, tafel: name, dunkel: !!t.dunkel }); } catch (e) { /* Vorschau ohne Schrift */ }
+  zeigeFehlerDerTerme();
   teile.mass.textContent = `${zeigeZahl(Math.round(o.b))} × ${zeigeZahl(Math.round(o.h))} mm`;
 }
 
@@ -37710,8 +38056,10 @@ function geaendert() {
   if (!o) { gebunden = null; zeigeBindung(); return; }
   const f = felder(werte.xa, werte.ya);
   if (!f) return;
-  const neu = { ...f, gitter: werte.gitter, y: o.y + o.h - f.h };
-  const gleich = JSON.stringify({ xa: o.xa, ya: o.ya, gitter: o.gitter !== false }) === JSON.stringify({ xa: f.xa, ya: f.ya, gitter: werte.gitter });
+  const fk = pruefeFunktionen(werte.funktionen);
+  const neu = { ...f, gitter: werte.gitter, y: o.y + o.h - f.h, funktionen: fk, punkte: werte.punkte, winkel: werte.winkel };
+  const stand = (q) => JSON.stringify({ xa: q.xa, ya: q.ya, gitter: q.gitter !== false, funktionen: q.funktionen || [], punkte: q.punkte || [], winkel: q.winkel || 'rad' });
+  const gleich = stand(o) === stand({ ...neu });
   if (!gleich) k.fuehreAus({ art: 'aendern', seite: k.seite().id, id: o.id, felder: neu });
 }
 
@@ -37786,9 +38134,137 @@ function baueAchse(achse) {
   return box;
 }
 
+/// markiert Eingabefelder mit unlesbarem Term
+function zeigeFehlerDerTerme() {
+  if (!teile.fkt) return;
+  const felderEl = Array.from(teile.fkt.querySelectorAll('input[data-funktion]'));
+  const voll = werte.funktionen.map((z, i) => ({ i, term: String(z.term || '').trim() })).filter((z) => z.term);
+  const u = uebersetzt({ funktionen: voll.map((z) => ({ term: z.term })), winkel: werte.winkel });
+  felderEl.forEach((e) => e.removeAttribute('aria-invalid'));
+  voll.forEach((z, n) => { if (u[n] && !u[n].f && felderEl[z.i]) felderEl[z.i].setAttribute('aria-invalid', 'true'); });
+}
+
+function fuegeFunktionHinzu(term) {
+  const leer = werte.funktionen.findIndex((z) => !String(z.term || '').trim());
+  if (leer >= 0) werte.funktionen[leer].term = term;
+  else if (werte.funktionen.length < MAX_FUNKTIONEN) {
+    const benutzt = werte.funktionen.map((z) => z.farbe);
+    werte.funktionen.push({ term, farbe: FARBEN.find((c) => !benutzt.includes(c)) || FARBEN[werte.funktionen.length % FARBEN.length] });
+  } else return false;
+  baueFunktionen();
+  geaendert();
+  return true;
+}
+
+function baueFunktionen() {
+  if (!teile.fkt) return;
+  const liste = el('div', 'ak-fliste');
+  werte.funktionen.forEach((z, i) => {
+    const zeile = el('div', 'ak-fzeile');
+    const marke = el('span', 'ak-fname');
+    marke.textContent = `${NAMEN[i]}(x) =`;
+    marke.style.color = FARBWERT[z.farbe] || '';
+    const ein = el('input');
+    ein.type = 'text';
+    ein.autocomplete = 'off';
+    ein.autocapitalize = 'off';
+    ein.spellcheck = false;
+    ein.dataset.funktion = String(i);
+    ein.value = z.term || '';
+    ein.setAttribute('aria-label', `${NAMEN[i]}(x)`);
+    ein.addEventListener('input', () => { werte.funktionen[i].term = ein.value; geaendert(); });
+    const weg = el('button', 'knopf ak-fweg');
+    weg.type = 'button';
+    weg.textContent = '×';
+    weg.dataset.tAria = 'achsenkreuz.funktion.entfernen';
+    weg.dataset.entfernen = String(i);
+    weg.addEventListener('click', () => { werte.funktionen.splice(i, 1); baueFunktionen(); geaendert(); });
+    zeile.append(marke, ein, weg);
+    liste.append(zeile);
+  });
+  const chips = el('div', 'ak-schnell');
+  for (const [text, term] of STANDARD) {
+    const b = el('button', 'knopf ak-chip');
+    b.type = 'button';
+    b.textContent = text;
+    b.dataset.term = term;
+    b.disabled = werte.funktionen.length >= MAX_FUNKTIONEN && !werte.funktionen.some((z) => !String(z.term || '').trim());
+    b.addEventListener('click', () => fuegeFunktionHinzu(term));
+    chips.append(b);
+  }
+  const leer = el('button', 'knopf ak-chip', 'achsenkreuz.funktion.neu');
+  leer.type = 'button';
+  leer.dataset.name = 'funktionNeu';
+  leer.disabled = werte.funktionen.length >= MAX_FUNKTIONEN;
+  leer.addEventListener('click', () => {
+    const benutzt = werte.funktionen.map((z) => z.farbe);
+    werte.funktionen.push({ term: '', farbe: FARBEN.find((c) => !benutzt.includes(c)) || FARBEN[0] });
+    baueFunktionen();
+    const e = teile.fkt.querySelector(`input[data-funktion="${werte.funktionen.length - 1}"]`);
+    if (e) e.focus();
+  });
+  chips.append(leer);
+  teile.fktInhalt.replaceChildren(liste, chips);
+  schuetzeKnoepfe(teile.fktInhalt);
+  uebersetze(teile.fktInhalt);
+}
+
+/// Knöpfe der vordefinierten Perioden (nur Trigonometrie)
+function bauePerioden() {
+  const box = el('div', 'ak-schnell ak-perioden');
+  box.append(el('span', 'ak-schnell-titel', 'achsenkreuz.perioden'));
+  for (const [text, xa, winkel] of PERIODEN) {
+    const b = el('button', 'knopf ak-chip');
+    b.type = 'button';
+    b.textContent = text;
+    b.dataset.periode = text;
+    const a = werte.xa;
+    b.setAttribute('aria-pressed', String(!!a.pi === !!xa.pi && a.min === xa.min && a.max === xa.max && werte.winkel === winkel));
+    b.addEventListener('click', () => {
+      werte.xa = { ...xa, name: werte.xa.name };
+      werte.winkel = winkel;
+      baueAchsen();
+      geaendert();
+    });
+    box.append(b);
+  }
+  return box;
+}
+
+function rechneRegression() {
+  const punkte = liesPunkte(teile.punkte.value);
+  werte.punkteText = teile.punkte.value;
+  werte.punkte = punkte;
+  const r = regression(punkte, werte.regArt);
+  const aus = teile.regErgebnis;
+  aus.hidden = false;
+  if (r.fehler) {
+    aus.dataset.t = 'achsenkreuz.reg.fehler.' + r.fehler;
+    aus.classList.add('ak-fehler');
+    uebersetze(aus.parentNode);
+    geaendert();
+    return null;
+  }
+  aus.classList.remove('ak-fehler');
+  delete aus.dataset.t;
+  aus.textContent = `y = ${r.term.replace(/\*/g, '·')}   R² = ${zahl(r.r2, 4)}`;
+  // die Ausgleichskurve ersetzt die vorige (gemerkt am Kennzeichen reg)
+  const alt = werte.funktionen.findIndex((z) => z.reg);
+  if (alt >= 0) werte.funktionen[alt].term = r.term;
+  else if (werte.funktionen.length < MAX_FUNKTIONEN) {
+    const benutzt = werte.funktionen.map((z) => z.farbe);
+    werte.funktionen.push({ term: r.term, farbe: FARBEN.find((c) => !benutzt.includes(c)) || 'rot', reg: true });
+  }
+  baueFunktionen();
+  geaendert();
+  return r;
+}
+
 function baueAchsen() {
   if (!teile.achsen) return;
-  teile.achsen.replaceChildren(baueAchse('xa'), baueAchse('ya'));
+  const stuecke = [baueAchse('xa'), baueAchse('ya')];
+  if (werte.art === 'trig') stuecke.unshift(bauePerioden());
+  teile.achsen.replaceChildren(...stuecke);
   for (const b of teile.arten.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.art === werte.art));
   teile.gitter.checked = werte.gitter !== false;
   schuetzeKnoepfe(teile.achsen);
@@ -37797,7 +38273,7 @@ function baueAchsen() {
 
 function fuegeEin(k) {
   const [mx, my] = sichtMitte(k);
-  const o = neuesAchsenkreuz(mx, my, { xa: werte.xa, ya: werte.ya, gitter: werte.gitter });
+  const o = neuesAchsenkreuz(mx, my, { xa: werte.xa, ya: werte.ya, gitter: werte.gitter, funktionen: werte.funktionen, punkte: werte.punkte, winkel: werte.winkel });
   if (!o) return null;
   const id = neueId();
   k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: { id, ...o } });
@@ -37817,7 +38293,9 @@ function baue(k) {
     b.addEventListener('click', () => {
       // Namen der Achsen behalten, Bereich und Maßstab aus der Vorgabe der Art
       const v = vorgabe(art);
-      werte = { ...werte, art, xa: { ...v.xa, name: werte.xa.name }, ya: { ...v.ya, name: werte.ya.name } };
+      werte = { ...werte, art, xa: { ...v.xa, name: werte.xa.name }, ya: { ...v.ya, name: werte.ya.name }, winkel: 'rad' };
+      // Trigonometrie beginnt mit dem Sinus, wenn noch keine Funktion eingetragen ist
+      if (art === 'trig' && !werte.funktionen.some((z) => String(z.term || '').trim())) { werte.funktionen = [{ term: 'sin(x)', farbe: 'blau' }]; baueFunktionen(); }
       baueAchsen();
       geaendert();
     });
@@ -37835,6 +38313,36 @@ function baue(k) {
   gitter.dataset.name = 'gitter';
   gitter.addEventListener('change', () => { werte.gitter = gitter.checked; geaendert(); });
   gl.append(gitter, el('span', '', 'achsenkreuz.gitter'));
+  // Funktionen
+  const fkt = el('fieldset', 'ak-achse ak-fkt');
+  fkt.append(el('legend', '', 'achsenkreuz.funktionen'));
+  const fktInhalt = el('div', 'ak-fktinhalt');
+  fkt.append(fktInhalt, el('p', 'ak-bindung', 'achsenkreuz.funktionen.hinweis'));
+  // Messpunkte und Ausgleichskurve
+  const mp = el('fieldset', 'ak-achse ak-mp');
+  mp.append(el('legend', '', 'achsenkreuz.punkte'));
+  const punkte = el('textarea', 'ak-punkte');
+  punkte.rows = 4;
+  punkte.spellcheck = false;
+  punkte.dataset.name = 'punkte';
+  punkte.dataset.tAria = 'achsenkreuz.punkte';
+  punkte.placeholder = '1 2,1\n2 3,9\n3 6,2';
+  punkte.addEventListener('input', () => { werte.punkteText = punkte.value; werte.punkte = liesPunkte(punkte.value); geaendert(); });
+  const regZeile = el('div', 'ak-schnell');
+  const regWahl = el('select');
+  regWahl.dataset.name = 'regArt';
+  regWahl.dataset.tAria = 'achsenkreuz.reg.art';
+  for (const a of REG_ARTEN) { const o = el('option', '', 'achsenkreuz.reg.' + a); o.value = a; regWahl.append(o); }
+  regWahl.addEventListener('change', () => { werte.regArt = regWahl.value; });
+  const regKnopf = el('button', 'knopf', 'achsenkreuz.reg.rechnen');
+  regKnopf.type = 'button';
+  regKnopf.dataset.name = 'regression';
+  regKnopf.addEventListener('click', rechneRegression);
+  regZeile.append(regWahl, regKnopf);
+  const regErgebnis = el('p', 'ak-reg');
+  regErgebnis.setAttribute('role', 'status');
+  regErgebnis.hidden = true;
+  mp.append(punkte, regZeile, regErgebnis);
   const fehler = el('p', 'ak-fehler', 'achsenkreuz.fehler');
   fehler.setAttribute('role', 'alert');
   fehler.hidden = true;
@@ -37846,12 +38354,13 @@ function baue(k) {
   einfuegen.dataset.name = 'einfuegen';
   einfuegen.addEventListener('click', () => fuegeEin(kontext));
   fuss.append(einfuegen);
-  inhalt.append(arten, bildBox, achsen, gl, fehler, bindung, fuss);
-  teile = { arten, bild, mass, achsen, gitter, fehler, bindung, einfuegen };
+  inhalt.append(arten, bildBox, achsen, fkt, mp, gl, fehler, bindung, fuss);
+  teile = { arten, bild, mass, achsen, gitter, fehler, bindung, einfuegen, fkt, fktInhalt, punkte, regWahl, regErgebnis };
   schuetzeKnoepfe(inhalt);
   fen = fenster({ id: 'achsenkreuz', titel: 'achsenkreuz.titel', inhalt, breite: 460, hoehe: 640, klasse: 'fenster-achsenkreuz' });
-  beiSprachwechsel(() => { uebersetze(fen.el); baueAchsen(); male(); });
+  beiSprachwechsel(() => { uebersetze(fen.el); baueAchsen(); baueFunktionen(); male(); });
   baueAchsen();
+  baueFunktionen();
   uebersetze(fen.el);
   for (const n of ['seite', 'einstellungen', 'dokument', 'objekte']) {
     k.an(n, () => { if (!fen.offen) return; if (gebunden && !objekt(k)) { gebunden = null; zeigeBindung(); } male(); });
@@ -37870,8 +38379,16 @@ function oeffneAchsenkreuz(k, id = null) {
     const o = k.seite().objekte.find((q) => q.id === id && q.typ === 'achsenkreuz');
     if (o) {
       gebunden = id;
-      werte = { art: artVon(o), xa: { ...o.xa }, ya: { ...o.ya }, gitter: o.gitter !== false };
+      const pkt = Array.isArray(o.punkte) ? o.punkte : [];
+      werte = {
+        ...werte, art: artVon(o), xa: { ...o.xa }, ya: { ...o.ya }, gitter: o.gitter !== false,
+        funktionen: (o.funktionen || []).map((z) => ({ ...z })), punkte: pkt.map((p) => p.slice()),
+        punkteText: pkt.map((p) => `${zeigeZahl(p[0])} ${zeigeZahl(p[1])}`).join('\n'), winkel: o.winkel === 'grad' ? 'grad' : 'rad',
+      };
       baueAchsen();
+      baueFunktionen();
+      teile.punkte.value = werte.punkteText;
+      teile.regErgebnis.hidden = true;
     }
   } else if (fen.offen) { fen.schliessen(); return; }
   else gebunden = null;
@@ -37889,9 +38406,28 @@ __exportiere(__ns, { "default": () => __standard });
 const __standard = {
   de: {
     'werkzeug.achsenkreuz': 'Achsenkreuz',
-    'werkzeug.achsenkreuz.hilfe': 'Fügt ein leeres Achsenkreuz zum Hineinzeichnen ein: linear, halblogarithmisch (x oder y logarithmisch) oder doppeltlogarithmisch. Linear: Bereich, Teilung und Maßstab je Achse (zum Beispiel 1 cm ≙ 2). Logarithmisch: erste und letzte Zehnerpotenz und die Länge einer Dekade. Doppeltipp mit dem Auswahl-Werkzeug ändert es nachträglich; Punkte und Striche rasten an den Gitterlinien ein.',
+    'werkzeug.achsenkreuz.hilfe': 'Fügt ein Achsenkreuz ein – leer zum Hineinzeichnen oder als Funktionsplotter: Funktionen eintragen (Standardfunktionen als Knöpfe), Trigonometrie mit π-Achse über vordefinierte Perioden, Messpunkte mit Ausgleichskurve (linear, quadratisch, kubisch, exponentiell, Potenz, logarithmisch). Achsen linear, halblogarithmisch (x oder y logarithmisch) oder doppeltlogarithmisch. Linear: Bereich, Teilung und Maßstab je Achse (zum Beispiel 1 cm ≙ 2). Logarithmisch: erste und letzte Zehnerpotenz und die Länge einer Dekade. Doppeltipp mit dem Auswahl-Werkzeug ändert es nachträglich; Punkte und Striche rasten an den Gitterlinien ein.',
     'eig.typ.achsenkreuz': 'Achsenkreuz',
     'achsenkreuz.titel': 'Achsenkreuz',
+    'achsenkreuz.art.trig': 'Trigonometrie',
+    'achsenkreuz.perioden': 'Bereich',
+    'achsenkreuz.funktionen': 'Funktionen',
+    'achsenkreuz.funktionen.hinweis': 'Terme wie 2x+1, x^2-3, 3*sin(2x), e^(-x), sqrt(x), 1/x. Freie Buchstaben wie a oder b zählen als 1.',
+    'achsenkreuz.funktion.neu': '+ Funktion',
+    'achsenkreuz.funktion.entfernen': 'Funktion entfernen',
+    'achsenkreuz.punkte': 'Messpunkte und Ausgleichskurve',
+    'achsenkreuz.reg.art': 'Art der Ausgleichskurve',
+    'achsenkreuz.reg.linear': 'Linear (Gerade)',
+    'achsenkreuz.reg.quadratisch': 'Quadratisch',
+    'achsenkreuz.reg.kubisch': 'Kubisch',
+    'achsenkreuz.reg.exponentiell': 'Exponentiell',
+    'achsenkreuz.reg.potenz': 'Potenz',
+    'achsenkreuz.reg.logarithmisch': 'Logarithmisch',
+    'achsenkreuz.reg.rechnen': 'Ausgleichskurve',
+    'achsenkreuz.reg.fehler.punkte': 'Zu wenige Messpunkte: je Zeile „x y“ eintragen.',
+    'achsenkreuz.reg.fehler.positivX': 'Für diese Kurve müssen alle x-Werte größer als 0 sein.',
+    'achsenkreuz.reg.fehler.positivY': 'Für diese Kurve müssen alle y-Werte größer als 0 sein.',
+    'achsenkreuz.reg.fehler.rechnung': 'Aus diesen Punkten lässt sich die Kurve nicht bestimmen.',
     'achsenkreuz.art.linear': 'Linear',
     'achsenkreuz.art.halblogX': 'Halblog. (x log)',
     'achsenkreuz.art.halblogY': 'Halblog. (y log)',
@@ -37914,9 +38450,28 @@ const __standard = {
   },
   fr: {
     'werkzeug.achsenkreuz': 'Repère',
-    'werkzeug.achsenkreuz.hilfe': 'Insère un repère vide pour y dessiner : linéaire, semi-logarithmique (x ou y logarithmique) ou log-log. Linéaire : intervalle, graduation et échelle par axe (par exemple 1 cm ≙ 2). Logarithmique : première et dernière puissance de dix et longueur d’une décade. Un double appui avec l’outil de sélection permet de le modifier ; points et traits s’accrochent aux lignes du quadrillage.',
+    'werkzeug.achsenkreuz.hilfe': 'Insère un repère – vide pour y dessiner ou comme traceur de fonctions : saisir des fonctions (fonctions usuelles en boutons), trigonométrie avec axe en π sur des périodes prédéfinies, points de mesure avec courbe d’ajustement (linéaire, quadratique, cubique, exponentielle, puissance, logarithmique). Axes linéaires, semi-logarithmiques (x ou y logarithmique) ou log-log. Linéaire : intervalle, graduation et échelle par axe (par exemple 1 cm ≙ 2). Logarithmique : première et dernière puissance de dix et longueur d’une décade. Un double appui avec l’outil de sélection permet de le modifier ; points et traits s’accrochent aux lignes du quadrillage.',
     'eig.typ.achsenkreuz': 'Repère',
     'achsenkreuz.titel': 'Repère',
+    'achsenkreuz.art.trig': 'Trigonométrie',
+    'achsenkreuz.perioden': 'Intervalle',
+    'achsenkreuz.funktionen': 'Fonctions',
+    'achsenkreuz.funktionen.hinweis': 'Termes comme 2x+1, x^2-3, 3*sin(2x), e^(-x), sqrt(x), 1/x. Les lettres libres comme a ou b valent 1.',
+    'achsenkreuz.funktion.neu': '+ Fonction',
+    'achsenkreuz.funktion.entfernen': 'Supprimer la fonction',
+    'achsenkreuz.punkte': 'Points de mesure et courbe d’ajustement',
+    'achsenkreuz.reg.art': 'Type de courbe d’ajustement',
+    'achsenkreuz.reg.linear': 'Linéaire (droite)',
+    'achsenkreuz.reg.quadratisch': 'Quadratique',
+    'achsenkreuz.reg.kubisch': 'Cubique',
+    'achsenkreuz.reg.exponentiell': 'Exponentielle',
+    'achsenkreuz.reg.potenz': 'Puissance',
+    'achsenkreuz.reg.logarithmisch': 'Logarithmique',
+    'achsenkreuz.reg.rechnen': 'Courbe d’ajustement',
+    'achsenkreuz.reg.fehler.punkte': 'Trop peu de points : saisir « x y » par ligne.',
+    'achsenkreuz.reg.fehler.positivX': 'Pour cette courbe, toutes les valeurs x doivent être supérieures à 0.',
+    'achsenkreuz.reg.fehler.positivY': 'Pour cette courbe, toutes les valeurs y doivent être supérieures à 0.',
+    'achsenkreuz.reg.fehler.rechnung': 'Ces points ne permettent pas de déterminer la courbe.',
     'achsenkreuz.art.linear': 'Linéaire',
     'achsenkreuz.art.halblogX': 'Semi-log (x log)',
     'achsenkreuz.art.halblogY': 'Semi-log (y log)',
@@ -37939,9 +38494,28 @@ const __standard = {
   },
   en: {
     'werkzeug.achsenkreuz': 'Axes',
-    'werkzeug.achsenkreuz.hilfe': 'Inserts empty axes to draw on: linear, semi-logarithmic (x or y logarithmic) or log-log. Linear: range, tick spacing and scale per axis (for example 1 cm ≙ 2). Logarithmic: first and last power of ten and the length of one decade. Double-tap with the selection tool to change them later; points and strokes snap to the grid lines.',
+    'werkzeug.achsenkreuz.hilfe': 'Inserts axes – empty to draw on or as a function plotter: enter functions (standard functions as buttons), trigonometry with a π axis over predefined periods, data points with a fitted curve (linear, quadratic, cubic, exponential, power, logarithmic). Axes linear, semi-logarithmic (x or y logarithmic) or log-log. Linear: range, tick spacing and scale per axis (for example 1 cm ≙ 2). Logarithmic: first and last power of ten and the length of one decade. Double-tap with the selection tool to change them later; points and strokes snap to the grid lines.',
     'eig.typ.achsenkreuz': 'Axes',
     'achsenkreuz.titel': 'Axes',
+    'achsenkreuz.art.trig': 'Trigonometry',
+    'achsenkreuz.perioden': 'Range',
+    'achsenkreuz.funktionen': 'Functions',
+    'achsenkreuz.funktionen.hinweis': 'Terms such as 2x+1, x^2-3, 3*sin(2x), e^(-x), sqrt(x), 1/x. Free letters such as a or b count as 1.',
+    'achsenkreuz.funktion.neu': '+ Function',
+    'achsenkreuz.funktion.entfernen': 'Remove function',
+    'achsenkreuz.punkte': 'Data points and fitted curve',
+    'achsenkreuz.reg.art': 'Type of fitted curve',
+    'achsenkreuz.reg.linear': 'Linear (line)',
+    'achsenkreuz.reg.quadratisch': 'Quadratic',
+    'achsenkreuz.reg.kubisch': 'Cubic',
+    'achsenkreuz.reg.exponentiell': 'Exponential',
+    'achsenkreuz.reg.potenz': 'Power',
+    'achsenkreuz.reg.logarithmisch': 'Logarithmic',
+    'achsenkreuz.reg.rechnen': 'Fit curve',
+    'achsenkreuz.reg.fehler.punkte': 'Too few data points: enter “x y” per line.',
+    'achsenkreuz.reg.fehler.positivX': 'For this curve all x values must be greater than 0.',
+    'achsenkreuz.reg.fehler.positivY': 'For this curve all y values must be greater than 0.',
+    'achsenkreuz.reg.fehler.rechnung': 'The curve cannot be determined from these points.',
     'achsenkreuz.art.linear': 'Linear',
     'achsenkreuz.art.halblogX': 'Semi-log (x log)',
     'achsenkreuz.art.halblogY': 'Semi-log (y log)',

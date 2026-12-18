@@ -3,7 +3,7 @@
 // Achsenkreuz zu erwischen. Verschieben und gleichmäßiges Skalieren (die Werte bleiben); Drehen und Spiegeln nicht.
 // Fangpunkte: Ecken, Ursprung und die Schnittpunkte der Gitterlinien (auch der logarithmischen Zwischenlinien).
 import { registriereTyp, zerlege, abbilde } from './objekte.js';
-import { RAND, achsenLage, fangPunkte, skaliert } from '../kern/achsenkreuz.js';
+import { RAND, achsenLage, fangPunkte, skaliert, legendenHoehe } from '../kern/achsenkreuz.js';
 
 /// liegt (x|y) in der Zeichenfläche (mit Rand tol)?
 export function imAchsenkreuz(o, x, y, tol = 0) {
@@ -12,7 +12,7 @@ export function imAchsenkreuz(o, x, y, tol = 0) {
 
 registriereTyp('achsenkreuz', {
   doppeltipp: true,
-  grenzen: (o) => [o.x - RAND.links, o.y - RAND.oben, o.x + o.b + RAND.rechts, o.y + o.h + RAND.unten],
+  grenzen: (o) => [o.x - RAND.links, o.y - RAND.oben, o.x + o.b + RAND.rechts, o.y + o.h + RAND.unten + legendenHoehe(o)],
   treffer: (o, x, y, tol) => {
     if (!imAchsenkreuz(o, x, y, tol)) return false;
     const x1 = o.x + o.b, y1 = o.y + o.h;

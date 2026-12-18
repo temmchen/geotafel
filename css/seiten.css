@@ -148,3 +148,15 @@ html[data-leiste="links"] .seitenleiste {
 .ak-bindung { margin: 0; font-size: 13px; opacity: 0.8; }
 .ak-fuss { display: flex; justify-content: flex-end; }
 .ak-fuss .knopf { min-height: var(--ziel); padding: 0 18px; }
+.ak-arten .segment-knopf { flex: 1 1 30%; }
+.ak-fliste { display: flex; flex-direction: column; gap: 6px; }
+.ak-fzeile { display: flex; align-items: center; gap: 8px; }
+.ak-fname { flex: 0 0 auto; min-width: 46px; font-weight: 600; font-style: italic; }
+.ak-fzeile input { flex: 1 1 auto; min-width: 0; min-height: var(--ziel); box-sizing: border-box; }
+.ak-fzeile input[aria-invalid="true"] { border-color: var(--gefahr, #C0392B); outline: 2px solid var(--gefahr, #C0392B); outline-offset: -2px; }
+.ak-fweg { flex: 0 0 auto; min-width: var(--ziel); min-height: var(--ziel); font-size: 20px; line-height: 1; }
+.ak-punkte { width: 100%; box-sizing: border-box; min-height: 84px; font: inherit; font-variant-numeric: tabular-nums; resize: vertical; }
+.ak-mp select { min-height: var(--ziel); }
+.ak-mp .knopf { min-height: var(--ziel); padding: 0 12px; }
+.ak-reg { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.ak-fkt .ak-bindung { margin-top: 8px; }

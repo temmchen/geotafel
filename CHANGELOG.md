@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.5.0 – 18.12.2026
+
+- **Achsenkreuz als Funktionsplotter:** im Fenster „Achsenkreuz“ lassen sich bis zu sechs Funktionen eintragen
+  (f, g, h, p, q, r), mit Knöpfen für die Standardfunktionen (x, x², x³, √x, 1/x, |x|, eˣ, ln x, lg x, sin x, cos x,
+  tan x). Die Kurven werden auch auf logarithmischen Achsen gezeichnet; darunter steht die Legende.
+- **Trigonometrie:** neue Art mit x-Achse in Vielfachen von π (π/2, π, 3π/2 …) und vordefinierten Bereichen
+  (0 … 2π, −2π … 2π, 0 … 4π, −π … π) oder in Grad (0° … 360°, 0° … 720°); der Sinus ist vorgewählt.
+- **Messpunkte und Ausgleichskurve:** Punkte als „x y“ je Zeile eintragen; daraus rechnet die Geotafel eine lineare,
+  quadratische, kubische, exponentielle, Potenz- oder logarithmische Ausgleichskurve mit Gleichung und R² und zeichnet
+  sie mit den Punkten ein.
+
 ## 1.4.0 – 18.12.2026
 
 - **Achsenkreuz einfügen** (Gruppe „Einfügen“ und Menü): leeres Koordinatenkreuz zum Hineinzeichnen – linear,

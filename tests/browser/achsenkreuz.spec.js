@@ -19,7 +19,7 @@ test('Achsenkreuz: linear mit Maßstab, halblog, doppeltlog, ändern, Rückgäng
   await oeffneFenster(page);
   const fen = page.locator('.fenster-achsenkreuz');
   await expect(fen).toBeVisible();
-  await expect(fen.locator('.ak-arten button')).toHaveCount(4);
+  await expect(fen.locator('.ak-arten button')).toHaveCount(5);
   // linear: 1 cm ≙ 2 auf der x-Achse, Bereich 0 … 20
   await fen.locator('[data-achse="xa"][data-massstab="2"]').click();
   await fen.locator('input[data-achse="xa"][data-feld="min"]').fill('0');
@@ -60,6 +60,69 @@ test('Achsenkreuz: linear mit Maßstab, halblog, doppeltlog, ändern, Rückgäng
     return { n: k.seite().objekte.length, zeichner: typeof zeichneSeite };
   });
   expect(png.n).toBe(1);
+  expect(fehler).toEqual([]);
+});
+
+test('Achsenkreuz als Plotter: Trigonometrie über Perioden, Standardfunktionen, Ausgleichskurve', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  await oeffneFenster(page);
+  const fen = page.locator('.fenster-achsenkreuz');
+  // Trigonometrie: beginnt mit dem Sinus auf −2π … 2π; Periode und weitere Funktionen per Knopf
+  await fen.locator('[data-art="trig"]').click();
+  await expect(fen.locator('input[data-funktion="0"]')).toHaveValue('sin(x)');
+  await fen.locator('[data-periode="0 … 2π"]').click();
+  await fen.locator('[data-term="cos(x)"]').click();
+  await fen.locator('[data-name="einfuegen"]').click();
+  let l = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    return k.seite().objekte.filter((o) => o.typ === 'achsenkreuz').map((o) => ({ xa: o.xa, f: o.funktionen, winkel: o.winkel, punkte: o.punkte }));
+  });
+  expect(l).toHaveLength(1);
+  expect(l[0].xa).toMatchObject({ pi: true, min: 0, max: 2, schritt: 0.5 });
+  expect(l[0].f.map((z) => z.term)).toEqual(['sin(x)', 'cos(x)']);
+  // Grad: 0° … 360°
+  await fen.locator('[data-periode="0° … 360°"]').click();
+  // eigener Term, fehlerhafter Term wird markiert und nicht gezeichnet
+  await fen.locator('[data-name="funktionNeu"]').click();
+  await fen.locator('input[data-funktion="2"]').fill('2*sin(2x');
+  await expect(fen.locator('input[data-funktion="2"]')).toHaveAttribute('aria-invalid', 'true');
+  await fen.locator('input[data-funktion="2"]').fill('2*sin(2x)');
+  await expect(fen.locator('input[data-funktion="2"]')).not.toHaveAttribute('aria-invalid', 'true');
+  l = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const o = k.seite().objekte.find((q) => q.typ === 'achsenkreuz');
+    return { winkel: o.winkel, max: o.xa.max, f: o.funktionen.map((z) => z.term) };
+  });
+  expect(l).toEqual({ winkel: 'grad', max: 360, f: ['sin(x)', 'cos(x)', '2*sin(2x)'] });
+  // Messpunkte und Ausgleichsgerade in einem linearen Achsenkreuz
+  await fen.locator('[data-art="linear"]').click();
+  for (const i of [2, 1, 0]) await fen.locator(`[data-entfernen="${i}"]`).click();
+  await fen.locator('[data-name="punkte"]').fill('0 1\n1 3\n2 5\n3 7');
+  await fen.locator('[data-name="regression"]').click();
+  await expect(fen.locator('.ak-reg')).toContainText('y = 2·x + 1');
+  await expect(fen.locator('.ak-reg')).toContainText('R² = 1');
+  l = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const o = k.seite().objekte.find((q) => q.typ === 'achsenkreuz');
+    return { f: o.funktionen.map((z) => z.term), punkte: o.punkte.length, pi: !!o.xa.pi };
+  });
+  expect(l).toEqual({ f: ['2*x + 1'], punkte: 4, pi: false });
+  // andere Art ersetzt die vorige Ausgleichskurve; zu wenige Punkte geben einen Hinweis
+  await fen.locator('[data-name="regArt"]').selectOption('quadratisch');
+  await fen.locator('[data-name="regression"]').click();
+  expect(await page.evaluate(async () => { const { k } = await import(new URL('js/app.js', document.baseURI).href); return k.seite().objekte.find((q) => q.typ === 'achsenkreuz').funktionen.length; })).toBe(1);
+  await fen.locator('[data-name="punkte"]').fill('1 1');
+  await fen.locator('[data-name="regression"]').click();
+  await expect(fen.locator('.ak-reg')).toContainText('Zu wenige Messpunkte');
+  // Datei hin und zurück, PNG-Export ohne Fehler
+  const r = await page.evaluate(async () => {
+    const { k } = await import(new URL('js/app.js', document.baseURI).href);
+    const format = await import(new URL('js/modell/format.js', document.baseURI).href);
+    const d = format.ausDatei(JSON.parse(format.alsDatei(k.zustand.dok)));
+    return d.seiten[0].objekte[0].funktionen.length;
+  });
+  expect(r).toBe(1);
   expect(fehler).toEqual([]);
 });
 
