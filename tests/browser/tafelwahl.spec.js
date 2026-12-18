@@ -21,7 +21,7 @@ test('Tafel wählen: grüne Tafel, gelber Notizblock, Rückgängig', async ({ pa
   await oeffneWahl(page);
   const fen = page.locator('.fenster-tafelwahl');
   await expect(fen).toBeVisible();
-  await expect(fen.locator('.tw-kachel')).toHaveCount(19);
+  await expect(fen.locator('.tw-kachel')).toHaveCount(20);
   await fen.locator('[data-kachel="tafelGruen"]').click();
   let s = await seite(page);
   expect([s.papier, s.tafel, s.werkzeug]).toEqual(['leer', 'kreide', 'stift']);

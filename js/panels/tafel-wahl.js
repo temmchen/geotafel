@@ -25,6 +25,7 @@ export const GRUPPEN = [
     { id: 'tafelGruen', papier: 'leer', tafel: 'kreide' },
     { id: 'tafelGruenKaro', papier: 'kaestchen10', tafel: 'kreide' },
     { id: 'tafelGruenLinien', papier: 'linien', tafel: 'kreide', lineatur: 10 },
+    { id: 'tafelGruenPunkte', papier: 'punkte', tafel: 'kreide' },
     { id: 'tafelSchwarz', papier: 'leer', tafel: 'schwarz' },
     { id: 'tafelBlau', papier: 'leer', tafel: 'nachtblau' },
     { id: 'tafelGrau', papier: 'leer', tafel: 'grau' },

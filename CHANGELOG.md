@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.3.2 – 18.12.2026
+
+- **Tafel wählen:** neue Kachel „Grüne Tafel mit Punktraster“.
+
 ## 1.3.1 – 18.12.2026
 
 - **Abgleich der App im Hintergrund:** Ist die Tafel nicht sichtbar (Fenster verdeckt, App gewechselt), wird eine
