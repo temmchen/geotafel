@@ -26,6 +26,7 @@ export default {
     'datei.schulstick.fehler': 'Die Tafel konnte nicht auf dem Stick gesichert werden. Ist er noch eingesteckt und entsperrt? Es wird weiter versucht.',
     'datei.schulstick.geladen': '{0} Tafeln vom Stick liegen unter „Meine Tafeln“.',
     'datei.schulstick.geladen1': 'Eine Tafel vom Stick liegt unter „Meine Tafeln“.',
+    'datei.schulstick.fehlt': 'Diese Tafel ist auf dem Stick nicht mehr vorhanden.',
   },
   fr: {
     'werkzeug.dateiSichern': 'Enregistrer le tableau dans un fichier …',
@@ -53,6 +54,7 @@ export default {
     'datei.schulstick.fehler': 'Le tableau n’a pas pu être enregistré sur la clé. Est-elle encore branchée et déverrouillée ? Nouvel essai en cours.',
     'datei.schulstick.geladen': '{0} tableaux de la clé se trouvent dans « Mes tableaux ».',
     'datei.schulstick.geladen1': 'Un tableau de la clé se trouve dans « Mes tableaux ».',
+    'datei.schulstick.fehlt': 'Ce tableau n’existe plus sur la clé.',
   },
   en: {
     'werkzeug.dateiSichern': 'Save board as file …',
@@ -80,5 +82,6 @@ export default {
     'datei.schulstick.fehler': 'The board could not be saved on the stick. Is it still plugged in and unlocked? Trying again.',
     'datei.schulstick.geladen': '{0} boards from the stick are in “My boards”.',
     'datei.schulstick.geladen1': 'One board from the stick is in “My boards”.',
+    'datei.schulstick.fehlt': 'This board is no longer on the stick.',
   },
 };

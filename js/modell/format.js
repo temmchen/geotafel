@@ -91,6 +91,8 @@ export function ausDatei(eingabe) {
     try { d = klon(eingabe); } catch (e) { throw fehler('speicher.fehler.unlesbar'); }
   }
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw fehler('speicher.fehler.keineTafel');
+  // Datei aus dem Tafel-Ordner eines verschlüsselten Sticks: die Tafel steckt in einer Hülle (js/speicher/nativ.js)
+  if (!('format' in d) && typeof d.abgleich === 'number' && d.tafel && typeof d.tafel === 'object' && !Array.isArray(d.tafel)) d = d.tafel;
   if ('app' in d && d.app !== 'geotafel') throw fehler('speicher.fehler.fremdeApp');
 
   let f = ('format' in d) ? d.format : 0;

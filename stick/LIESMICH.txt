@@ -34,6 +34,8 @@ Verschlüsselter Stick mit Startprogramm
   gesichert · Uhrzeit“. Beim nächsten Start – auch an einem anderen
   Rechner – liegen sie wieder unter „Meine Tafeln“. Den Stick erst
   sperren oder abziehen, wenn dort die aktuelle Uhrzeit steht.
+  In der Dateiansicht des Sticks stehen die Tafeln unter „Ablage ›
+  Geotafel“, jede mit ihrem Namen; ein Klick öffnet sie in der Geotafel.
 
 Datenschutz
   Nichts geht ins Internet. Die Tafeln bleiben auf diesem Rechner und
@@ -80,6 +82,9 @@ Clé chiffrée avec programme de démarrage
   même sur un autre ordinateur – ils se retrouvent dans
   « Mes tableaux ». Ne verrouiller ou retirer la clé que lorsque
   l’heure actuelle y figure.
+  Dans la vue des fichiers de la clé, les tableaux se trouvent sous
+  « Ablage › Geotafel », chacun avec son nom ; un clic l’ouvre dans la
+  Geotafel.
 
 Protection des données
   Rien n’est envoyé sur Internet. Les tableaux restent sur cet

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.6.4 – 19.12.2026
+
+- **Tafeln in der Dateiansicht des verschlüsselten Sticks:** Die Tafeln liegen jetzt sichtbar im Ordner „Ablage ›
+  Geotafel“, jede als Datei mit dem Namen der Tafel („Kräfte am Balken (…).geotafel“; ohne Titel „Tafel <Datum>“).
+  Ein Klick auf die Datei öffnet sie in der Geotafel. Wird die Tafel umbenannt, heißt auch die Datei so; Tafeln im
+  Papierkorb liegen im Unterordner „Papierkorb“. Wer eine Datei dort löscht, entfernt die Tafel vom Stick. Bereits
+  gespeicherte Tafeln ziehen beim nächsten Start von selbst in den Ordner um.
+- **Tafel-Datei öffnen:** „Tafel-Datei öffnen …“ liest auch eine Datei, die aus diesem Ordner auf den PC kopiert wurde.
+
 ## 1.6.3 – 19.12.2026
 
 - **Tafeln auf dem verschlüsselten Stick:** Öffnet das Startprogramm eines verschlüsselten Sticks die Geotafel, sichert

@@ -10,7 +10,10 @@ test.beforeEach(({}, info) => {
   test.skip(!['mac', 'safari', 'firefox'].includes(info.project.name), 'nur Projekte mac, safari und firefox');
 });
 
-const ORDNER = 'Ablage/_Abgleich/geotafel/';
+const ALT = 'Ablage/_Abgleich/geotafel/';      // unsichtbarer Ordner der App (älteres Startprogramm)
+const NEU = 'Ablage/Geotafel';                 // sichtbarer Ordner in der Dateiansicht des Sticks
+/// Pfad der Datei einer Tafel im nachgebauten Stick (oder undefined)
+const dateiVon = (dateien, id) => Object.keys(dateien).find((p) => p.endsWith(`(${id}).geotafel`) || p.endsWith(`/${id}.json`));
 
 /// nachgebauter Stick: `dateien` (Pfad → Text) überlebt mehrere Seiten; `zustand.kaputt` lässt das Schreiben scheitern
 async function mitStick(page, dateien, zustand = {}) {
@@ -21,28 +24,38 @@ async function mitStick(page, dateien, zustand = {}) {
     const pfad = url.searchParams.get('pfad') || '';
     const json = (v, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(v) });
     if (zustand.fehlt) return route.fulfill({ status: 404, body: 'nicht da' });
-    if (was === 'info') return json({ app: 'geotafel', offen: true, heim: false, stand: 1, folge: 1 });
+    if (was === 'info') return json({ app: 'geotafel', offen: true, heim: false, stand: 1, folge: 1, ...(zustand.ohneOrdner ? {} : { ablage: NEU }) });
     if (was === 'liste') return json(Object.keys(dateien).filter((p) => p.startsWith(pfad + '/')).sort().map((p) => [p, dateien[p].length, 1]));
     if (was === 'datei' && req.method() === 'GET') {
       return pfad in dateien ? route.fulfill({ status: 200, contentType: 'application/json', body: dateien[pfad] }) : route.fulfill({ status: 404, body: '' });
     }
     if (was === 'datei' && (req.method() === 'POST' || req.method() === 'DELETE')) {
       if (req.headers()['x-schulstick'] !== '1') return json({ fehler: 'nein' }, 400);
-      if (zustand.kaputt) return json({ fehler: 'gesperrt' }, 400);
+      if (zustand.kaputt || pfad.includes('..')) return json({ fehler: zustand.kaputt ? 'gesperrt' : 'nein' }, 400);
       zustand.schreibvorgaenge = (zustand.schreibvorgaenge || 0) + 1;
-      if (req.method() === 'DELETE') { delete dateien[ORDNER + pfad]; return json({ ok: true }); }
-      dateien[ORDNER + pfad] = req.postData() || '';
-      return json({ g: dateien[ORDNER + pfad].length });
+      // wie das Startprogramm: Pfade im sichtbaren Ordner gelten, wie sie sind, alles andere liegt im Ordner der App
+      const ziel = !zustand.ohneOrdner && pfad.startsWith(NEU + '/') ? pfad : ALT + pfad;
+      if (req.method() === 'DELETE') { delete dateien[ziel]; return json({ ok: true }); }
+      dateien[ziel] = req.postData() || '';
+      return json({ g: dateien[ziel].length });
     }
     return route.fulfill({ status: 404, body: '' });
   });
 }
 
 /// öffnet die Stick-Fassung und wartet, bis die Ablage angeschlossen ist (die Tafeln des Sticks sind dann geladen)
-async function oeffneStick(page, mitAblage = true) {
-  await page.goto('stick/Geotafel.html?lang=de');
+async function oeffneStick(page, mitAblage = true, suche = '') {
+  await page.goto('stick/Geotafel.html?lang=de' + suche);
   await page.waitForFunction(() => window.geotafelBereit === true);
   if (mitAblage) await page.waitForFunction(() => !!window.geotafelStick);
+}
+
+/// dieselbe Seite neu laden (Speicher des Fensters bleibt, wie beim Schließen und Wiederöffnen der Geotafel im Startfenster)
+async function oeffneStickErneut(page) {
+  await page.evaluate(() => { window.onbeforeunload = null; });
+  await page.reload();
+  await page.waitForFunction(() => window.geotafelBereit === true);
+  await page.waitForFunction(() => !!window.geotafelStick);
 }
 
 const modul = (page, id, fn, arg) => page.evaluate(async ({ id: m, quelle, arg: a }) => {
@@ -71,8 +84,10 @@ test('Schulstick: Tafel geht von selbst auf den Stick und ist im nächsten Fenst
   // sofort nach dem Strich: noch nicht auf dem Stick, die Anzeige sagt es und das Schließen würde nachfragen
   expect(await page.evaluate(() => window.geotafelStick.offen())).toBe(true);
   await expect(anzeige(page)).toContainText('sichert auf den Stick');
-  await expect.poll(() => Object.keys(dateien), { timeout: 12000 }).toEqual([`${ORDNER}tafeln/${id}.json`]);
-  const h = JSON.parse(dateien[`${ORDNER}tafeln/${id}.json`]);
+  await expect.poll(() => Object.keys(dateien), { timeout: 12000 }).toHaveLength(1);
+  // sichtbar in der Dateiansicht: Ablage › Geotafel › „Tafel <Datum> (<Kennung>).geotafel“
+  expect(Object.keys(dateien)[0]).toMatch(new RegExp(`^Ablage/Geotafel/Tafel \\d{4}-\\d{2}-\\d{2} \\(${id}\\)\\.geotafel$`));
+  const h = JSON.parse(dateien[dateiVon(dateien, id)]);
   expect(h.id).toBe(id);
   expect(h.tafel.seiten[0].objekte.map((o) => o.id)).toEqual(['s1']);
   await expect(anzeige(page)).toContainText('auf dem Stick gesichert');
@@ -91,7 +106,7 @@ test('Schulstick: Tafel geht von selbst auf den Stick und ist im nächsten Fenst
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect.poll(() => JSON.parse(dateien[`${ORDNER}tafeln/${id}.json`]).tafel.seiten[0].objekte.length, { timeout: 8000 }).toBe(2);
+  await expect.poll(() => JSON.parse(dateien[dateiVon(dateien, id)]).tafel.seiten[0].objekte.length, { timeout: 8000 }).toBe(2);
 
   // nächster PC: frischer Browser ohne jeden Speicher, derselbe Stick
   const kontext = await browser.newContext({ baseURL: new URL(page.url()).origin + '/' });
@@ -105,8 +120,70 @@ test('Schulstick: Tafel geht von selbst auf den Stick und ist im nächsten Fenst
   await modul(zweite, 'js/app.js', async (m, id) => { await window.geotafelModule['js/speicher/autospeichern.js'].oeffneTafel(m.k, id); }, id);
   expect(await modul(zweite, 'js/zustand.js', (m) => m.aktuelleSeite().objekte.map((o) => o.id))).toEqual(['s1', 's2']);
   await zeichne(zweite, 's3');
-  await expect.poll(() => JSON.parse(dateien[`${ORDNER}tafeln/${id}.json`]).tafel.seiten[0].objekte.length, { timeout: 8000 }).toBe(3);
+  await expect.poll(() => JSON.parse(dateien[dateiVon(dateien, id)]).tafel.seiten[0].objekte.length, { timeout: 8000 }).toBe(3);
+  // umbenennen: die Datei bekommt den neuen Namen, die alte verschwindet
+  await modul(zweite, 'js/app.js', async (m) => { await window.geotafelModule['js/speicher/autospeichern.js'].benenneUm(m.k, 'Kräfte am Balken'); });
+  await expect.poll(() => Object.keys(dateien), { timeout: 12000 }).toEqual([`${NEU}/Kräfte am Balken (${id}).geotafel`]);
   expect(fehler2).toEqual([]);
+  await kontext.close();
+
+  // dritter Start mit ?oeffne=<Kennung> (Klick auf die Datei in der Dateiansicht des Sticks): die Tafel ist sofort offen
+  const k3 = await browser.newContext({ baseURL: new URL(page.url()).origin + '/' });
+  const dritte = await k3.newPage();
+  await mitStick(dritte, dateien, {});
+  await oeffneStick(dritte, true, '&oeffne=' + id);
+  await expect.poll(() => modul(dritte, 'js/zustand.js', (m) => m.zustand.tafelId)).toBe(id);
+  expect(await modul(dritte, 'js/zustand.js', (m) => m.aktuelleSeite().objekte.length)).toBe(3);
+  // Nachricht des Startfensters (Geotafel ist schon offen): zurück zur Starttafel, dann per Nachricht wieder öffnen
+  await modul(dritte, 'js/app.js', async (m) => { await window.geotafelModule['js/speicher/autospeichern.js'].neueTafel(m.k); });
+  await dritte.evaluate((id) => window.postMessage({ geotafel: 'oeffne', tafel: id }, location.origin), id);
+  await expect.poll(() => modul(dritte, 'js/zustand.js', (m) => m.zustand.tafelId)).toBe(id);
+  await k3.close();
+});
+
+test('Schulstick: Tafeln aus dem unsichtbaren Ordner ziehen in den sichtbaren um', async ({ page, browser }) => {
+  // erster Start an einem Stick ohne sichtbaren Ordner (älteres Startprogramm)
+  const dateien = {};
+  await mitStick(page, dateien, { ohneOrdner: true });
+  await oeffneStick(page);
+  const id = await zeichne(page, 's1');
+  await expect.poll(() => Object.keys(dateien), { timeout: 12000 }).toEqual([`${ALT}tafeln/${id}.json`]);
+  // nächster Start mit sichtbarem Ordner: die Tafel ist da und liegt danach nur noch dort
+  const kontext = await browser.newContext({ baseURL: new URL(page.url()).origin + '/' });
+  const zweite = await kontext.newPage();
+  const fehler = sammleFehler(zweite);
+  await mitStick(zweite, dateien, {});
+  await oeffneStick(zweite);
+  await expect.poll(async () => (await tafelListe(zweite)).some((e) => e.id === id)).toBe(true);
+  await expect.poll(() => Object.keys(dateien).map((p) => p.startsWith(NEU + '/')), { timeout: 15000 }).toEqual([true]);
+  expect(Object.keys(dateien)[0]).toMatch(new RegExp(`^Ablage/Geotafel/Tafel .* \\(${id}\\)\\.geotafel$`));
+  expect(JSON.parse(Object.values(dateien)[0]).tafel.seiten[0].objekte.map((o) => o.id)).toEqual(['s1']);
+  expect(fehler).toEqual([]);
+  await kontext.close();
+});
+
+test('Schulstick: in der Dateiansicht gelöschte Tafel kommt nicht zurück; in den Papierkorb gelegte liegt im Unterordner', async ({ page, browser }) => {
+  const dateien = {};
+  await mitStick(page, dateien, {});
+  await oeffneStick(page);
+  const id = await zeichne(page, 's1');
+  await expect.poll(() => Object.keys(dateien).length, { timeout: 12000 }).toBe(1);
+  // Papierkorb: andere Tafel öffnen, die erste löschen
+  await modul(page, 'js/app.js', async (m) => { await window.geotafelModule['js/speicher/autospeichern.js'].neueTafel(m.k); });
+  await modul(page, 'js/speicher/indexeddb.js', async (m, id) => { await m.loesche(id); }, id);
+  await expect.poll(() => Object.keys(dateien).map((p) => p.startsWith(`${NEU}/Papierkorb/`)), { timeout: 30000 }).toEqual([true]);
+  // der Besitzer löscht die Datei in der Dateiansicht des Sticks; die Geotafel wird im selben Fenster wieder
+  // geöffnet (gleicher Port, der Speicher des Fensters kennt die Tafel noch): sie darf nicht zurückkommen
+  for (const p of Object.keys(dateien)) delete dateien[p];
+  await oeffneStickErneut(page);
+  expect((await tafelListe(page)).some((e) => e.id === id)).toBe(false);
+  await page.waitForTimeout(5000);
+  expect(Object.keys(dateien)).toEqual([]);
+  const kontext = await browser.newContext({ baseURL: new URL(page.url()).origin + '/' });
+  const zweite = await kontext.newPage();
+  await mitStick(zweite, dateien, {});
+  await oeffneStick(zweite);
+  expect((await tafelListe(zweite)).some((e) => e.id === id)).toBe(false);
   await kontext.close();
 });
 
@@ -164,6 +241,17 @@ test('Schulstick: Schließen mit ungesichertem Strich fragt nach, danach nicht m
   expect(await fragt()).toBe(true);
   await expect.poll(() => Object.keys(dateien).length, { timeout: 12000 }).toBe(1);   // die Nachfrage stößt das Sichern an
   await expect.poll(fragt, { timeout: 12000 }).toBe(false);
+});
+
+test('Schulstick: Titel mit Punktfolge und Klammern ergibt einen Namen, den der Stick annimmt; von Hand abgelegte Datei bleibt', async ({ page }) => {
+  const dateien = { [`${NEU}/Eigene Kopie.geotafel`]: JSON.stringify({ app: 'geotafel', format: 1, id: 'handkopie01', titel: 'Kopie', seiten: [] }) };
+  await mitStick(page, dateien, {});
+  await oeffneStick(page);
+  const id = await zeichne(page, 's1');
+  await modul(page, 'js/app.js', async (m) => { await window.geotafelModule['js/speicher/autospeichern.js'].benenneUm(m.k, 'Wiederholung ... (Teil 2)'); });
+  await expect.poll(() => Object.keys(dateien).sort(), { timeout: 15000 }).toEqual([`${NEU}/Eigene Kopie.geotafel`, `${NEU}/Wiederholung … -Teil 2- (${id}).geotafel`].sort());
+  expect(Object.keys(dateien).some((p) => p.includes('..'))).toBe(false);
+  expect(JSON.parse(dateien[`${NEU}/Eigene Kopie.geotafel`]).id).toBe('handkopie01');
 });
 
 test('ohne Ablage (anderer Server auf localhost): Hinweis der Stick-Fassung, keine Stick-Anzeige', async ({ page }) => {
