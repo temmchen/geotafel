@@ -17,7 +17,7 @@
 //   mitte?(z) → [lx, ly] Punkt des Instruments, der beim Einblenden in die Bildmitte kommt
 // })
 // Werkzeuge mit `kantenfang: true` fragen k.kante(e) und zeichnen dann entlang der Kante.
-import { registriereAktion } from '../werkzeuge/register.js';
+import { registriereAktion, werkzeug } from '../werkzeuge/register.js';
 import { istEingabefeld } from '../eingabe/zeiger-ereignisse.js';
 
 const instrumente = new Map();
@@ -34,7 +34,16 @@ export function registriereInstrument(def) {
     gruppe: 'instrumente',
     taste: def.taste,
     einfach: def.einfach,
-    ausfuehren: (k) => schalte(k, def.id),
+    ausfuehren: (k) => {
+      schalte(k, def.id);
+      // Instrument mit Zeichenkante eingeschaltet: gleich ein Werkzeug, das an der Kante entlang zeichnet (Strecke) –
+      // mit Hand, Auswahl oder Radierer ließe sich sonst kein Strich ziehen
+      const z = zustaende[def.id];
+      if (z && z.sichtbar && def.kanten) {
+        const w = werkzeug(k.zustand.werkzeug);
+        if (!(w && w.kantenfang)) k.setzeWerkzeug('strecke');
+      }
+    },
     aktiv: () => !!(zustaende[def.id] && zustaende[def.id].sichtbar),
   });
   return def;
@@ -137,7 +146,7 @@ export function einrichten(k) {
   ///   projiziere(x, y, mmRaster = false) → [x, y] auf der Kante (auf die Kantenlänge begrenzt; mit mmRaster
   ///   rastet der Punkt auf ganze Millimeter ab dem Nullpunkt ein) }
   k.kante = (e, toleranz) => {
-    const tol = toleranz || Math.max(2.5, (e.art === 'finger' ? 20 : 12) / k.kamera.massstab);
+    const tol = toleranz || Math.max(2.5, (e.art === 'finger' ? 26 : 16) / k.kamera.massstab);
     let beste = null;
     for (const [d, z] of sichtbare()) {
       if (!d.kanten) continue;

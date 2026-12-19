@@ -296,7 +296,32 @@ test('Geodreieck und Winkelmesser: Strich und Winkel; zweites Geodreieck verschi
   o = await objekte(page);
   nah(await wert(o[3].id), 50, 0.001);
   expect(o[1].bis[0]).toBeLessThan(120);
-  await app(page, (k) => { k.instrumente.setze('geodreieck', { gespiegelt: false }); k.instrumente.schalte('geodreieck', false); });
+  await app(page, (k) => { k.instrumente.setze('geodreieck', { gespiegelt: false }); });
+  // ohne Marke fragt der Knopf nach der Gradzahl: 35° eintippen → Segment mit 35°
+  await setze('geodreieck', { marke: null });
+  await klick('geodreieck', 'winkelsegment');
+  await feld.fill('35');
+  await feld.press('Enter');
+  o = await objekte(page);
+  expect(o.slice(4).map((x) => x.typ)).toEqual(['strecke', 'strecke', 'winkel']);
+  nah(await wert(o[6].id), 35, 0.001);
+  await app(page, (k) => k.rueckgaengig());
+  // Knopf „2. Geodreieck“ am ersten holt das zweite dazu und legt es wieder weg
+  await klick('geodreieck', 'zweites');
+  expect(await app(page, (k) => k.instrumente.sichtbare().sort())).toEqual(['geodreieck', 'geodreieck2']);
+  await klick('geodreieck', 'zweites');
+  expect(await app(page, (k) => k.instrumente.sichtbare())).toEqual(['geodreieck']);
+  await app(page, (k) => k.instrumente.schalte('geodreieck', false));
+  // Geodreieck über die Werkzeugleiste einschalten, während die Hand gewählt ist: es wird auf „Strecke“ gewechselt,
+  // damit sich an der Kante sofort ein Strich ziehen lässt; mit dem Stift bleibt der Stift
+  await werkzeug(page, 'hand');
+  await app(page, async (k, a, lade) => (await lade('werkzeuge/register.js')).aktion('geodreieck').ausfuehren(k));
+  expect(await app(page, (k) => k.zustand.werkzeug)).toBe('strecke');
+  await app(page, (k) => k.instrumente.schalte('geodreieck', false));
+  await werkzeug(page, 'stift');
+  await app(page, async (k, a, lade) => (await lade('werkzeuge/register.js')).aktion('geodreieck').ausfuehren(k));
+  expect(await app(page, (k) => k.zustand.werkzeug)).toBe('stift');
+  await app(page, (k) => k.instrumente.schalte('geodreieck', false));
 
   // Winkelmesser: ohne Marke fragt „Winkel“ nach der Gradzahl
   await setze('winkelmesser', { x: 200, y: 150, winkel: 0, voll: false, marke: null });
@@ -375,6 +400,7 @@ test('Formel: einfache Eingabe wie im Formel-Editor, LaTeX bleibt möglich', asy
   await expect(fen).toBeVisible();
   await expect(feld).toHaveValue('R_ges = (R_1*R_2)/(R_1+R_2)');
   await feld.fill('');
+  await expect(feld).toHaveValue('');
   await fen.locator('[data-knopf="wurzel"]').click();
   await expect(feld).toHaveValue('sqrt()');
   await page.keyboard.type('a^2+b^2');

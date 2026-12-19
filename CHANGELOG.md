@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.6.1 – 19.12.2026
+
+- **Zweites Geodreieck direkt erreichbar:** In der Leiste des Geodreiecks steht der Knopf „2. Geodreieck“ – er holt das
+  zweite für die Parallelverschiebung dazu und legt es wieder weg (bisher nur unter „Instrumente“).
+- **Winkel am Geodreieck eintippen:** Der Knopf „Winkel“ fragt ohne Marke nach der Gradzahl und zeichnet das Segment
+  (beide Schenkel mit Bogen); mit Marke – am Skalenrand gezogen – zeichnet er wie bisher sofort.
+- **Gleich losziehen:** Wer Geodreieck oder Lineal einschaltet, während Hand, Auswahl oder ein anderes Werkzeug ohne
+  Kantenfang gewählt ist, bekommt das Werkzeug „Strecke“ – der Strich an der Kante gelingt sofort. Die Zone an der
+  Kante ist etwas breiter.
+
 ## 1.6.0 – 19.12.2026
 
 - **Länge und Winkel eintippen (Polar-Eingabe wie im CAD):** Bei Strecke, Gerade, Halbgerade, Vieleck, Kreis, Winkel,

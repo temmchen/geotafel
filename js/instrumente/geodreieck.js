@@ -260,7 +260,14 @@ function baue(ID, ZWEITES) {
     const [dMin, dMax] = abstandGrenzen(m);
     const d = Math.max(dMin, Math.min(dMax, z.abstand || 10));
     const setze = (felder) => k.instrumente.setze(ID, felder);
+    const zweites = k.instrumente.zustand('geodreieck2');
+    // am ersten Geodreieck: das zweite für die Parallelverschiebung dazuholen (oder wieder weglegen)
+    const dazu = ZWEITES ? [] : [{
+      id: 'zweites', symbol: 'geodreieck2', text: k.t('instrumente.zweites'), aktiv: !!(zweites && zweites.sichtbar),
+      fn: (kk) => kk.instrumente.schalte('geodreieck2'),
+    }];
     return [
+      ...dazu,
       {
         id: 'schenkel', symbol: 'schenkel', text: k.t('instrumente.schenkel'), aus: typeof z.marke !== 'number',
         hinweis: k.t('instrumente.hinweis.marke'),
@@ -272,14 +279,27 @@ function baue(ID, ZWEITES) {
       },
       {
         // Winkel als Segment: Grundschenkel an der Hypotenuse (bei 0° der äußeren Bezifferung), zweiter Schenkel zur Marke
-        id: 'winkelsegment', symbol: 'winkelsegment', text: k.t('instrumente.winkelsegment'), aus: typeof z.marke !== 'number',
-        hinweis: k.t('instrumente.hinweis.winkel'),
-        fn: (kk, zz) => {
-          const l = aufbau(zz, kk).schenkel;
-          const grund = schenkelStrecke(zz, zz.gespiegelt ? 180 : 0, l), zweiter = schenkelStrecke(zz, zz.marke, l);
-          // außen wächst die Bezifferung vom Grundschenkel zur Marke: ungespiegelt gegen, gespiegelt im Uhrzeigersinn
-          if (zz.gespiegelt) zeichneWinkel(kk, grund.von, zweiter.bis, grund.bis); else zeichneWinkel(kk, grund.von, grund.bis, zweiter.bis);
-          setze({ marke: null });
+        // mit Marke (am Skalenrand gezogen) sofort, ohne Marke wird die Gradzahl eingetippt
+        id: 'winkelsegment', symbol: 'winkelsegment', text: k.t('instrumente.winkelsegment'),
+        fn: (kk, zz, zelle) => {
+          const zeichne = (marke) => {
+            const l = aufbau(zz, kk).schenkel;
+            const grund = schenkelStrecke(zz, zz.gespiegelt ? 180 : 0, l), zweiter = schenkelStrecke(zz, marke, l);
+            // außen wächst die Bezifferung vom Grundschenkel zur Marke: ungespiegelt gegen, gespiegelt im Uhrzeigersinn
+            if (zz.gespiegelt) zeichneWinkel(kk, grund.von, zweiter.bis, grund.bis); else zeichneWinkel(kk, grund.von, grund.bis, zweiter.bis);
+            setze({ marke: null });
+          };
+          if (typeof zz.marke === 'number') { zeichne(zz.marke); return; }
+          zahlEingabe(kk, {
+            sx: zelle.x + zelle.b / 2, sy: zelle.y + zelle.h / 2, wert: '45', einheit: '°',
+            titel: kk.t('instrumente.winkelsegment.eingeben'),
+            bei: (n) => {
+              if (!(n > 0 && n < 180)) return false;
+              // eingetippt ist der Winkel selbst; die Marke zählt auf der äußeren Bezifferung (gespiegelt von 180° herunter)
+              zeichne(zz.gespiegelt ? 180 - n : n);
+              return true;
+            },
+          });
         },
       },
       {

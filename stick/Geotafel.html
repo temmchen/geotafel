@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.6.0 · Stick-Fassung · 19.12.2026 -->
+<!-- Geotafel 1.6.1 · Stick-Fassung · 19.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2786,7 +2786,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 };
 
 // ── js/modell/objekte.js ──
@@ -4575,7 +4575,7 @@ __exportiere(__ns, { "registriereInstrument": () => registriereInstrument, "inst
 //   mitte?(z) → [lx, ly] Punkt des Instruments, der beim Einblenden in die Bildmitte kommt
 // })
 // Werkzeuge mit `kantenfang: true` fragen k.kante(e) und zeichnen dann entlang der Kante.
-const { registriereAktion } = __hole('js/werkzeuge/register.js');
+const { registriereAktion, werkzeug } = __hole('js/werkzeuge/register.js');
 const { istEingabefeld } = __hole('js/eingabe/zeiger-ereignisse.js');
 
 const instrumente = new Map();
@@ -4592,7 +4592,16 @@ function registriereInstrument(def) {
     gruppe: 'instrumente',
     taste: def.taste,
     einfach: def.einfach,
-    ausfuehren: (k) => schalte(k, def.id),
+    ausfuehren: (k) => {
+      schalte(k, def.id);
+      // Instrument mit Zeichenkante eingeschaltet: gleich ein Werkzeug, das an der Kante entlang zeichnet (Strecke) –
+      // mit Hand, Auswahl oder Radierer ließe sich sonst kein Strich ziehen
+      const z = zustaende[def.id];
+      if (z && z.sichtbar && def.kanten) {
+        const w = werkzeug(k.zustand.werkzeug);
+        if (!(w && w.kantenfang)) k.setzeWerkzeug('strecke');
+      }
+    },
     aktiv: () => !!(zustaende[def.id] && zustaende[def.id].sichtbar),
   });
   return def;
@@ -4695,7 +4704,7 @@ function einrichten(k) {
   ///   projiziere(x, y, mmRaster = false) → [x, y] auf der Kante (auf die Kantenlänge begrenzt; mit mmRaster
   ///   rastet der Punkt auf ganze Millimeter ab dem Nullpunkt ein) }
   k.kante = (e, toleranz) => {
-    const tol = toleranz || Math.max(2.5, (e.art === 'finger' ? 20 : 12) / k.kamera.massstab);
+    const tol = toleranz || Math.max(2.5, (e.art === 'finger' ? 26 : 16) / k.kamera.massstab);
     let beste = null;
     for (const [d, z] of sichtbare()) {
       if (!d.kanten) continue;
@@ -50665,7 +50674,14 @@ function baue(ID, ZWEITES) {
     const [dMin, dMax] = abstandGrenzen(m);
     const d = Math.max(dMin, Math.min(dMax, z.abstand || 10));
     const setze = (felder) => k.instrumente.setze(ID, felder);
+    const zweites = k.instrumente.zustand('geodreieck2');
+    // am ersten Geodreieck: das zweite für die Parallelverschiebung dazuholen (oder wieder weglegen)
+    const dazu = ZWEITES ? [] : [{
+      id: 'zweites', symbol: 'geodreieck2', text: k.t('instrumente.zweites'), aktiv: !!(zweites && zweites.sichtbar),
+      fn: (kk) => kk.instrumente.schalte('geodreieck2'),
+    }];
     return [
+      ...dazu,
       {
         id: 'schenkel', symbol: 'schenkel', text: k.t('instrumente.schenkel'), aus: typeof z.marke !== 'number',
         hinweis: k.t('instrumente.hinweis.marke'),
@@ -50677,14 +50693,27 @@ function baue(ID, ZWEITES) {
       },
       {
         // Winkel als Segment: Grundschenkel an der Hypotenuse (bei 0° der äußeren Bezifferung), zweiter Schenkel zur Marke
-        id: 'winkelsegment', symbol: 'winkelsegment', text: k.t('instrumente.winkelsegment'), aus: typeof z.marke !== 'number',
-        hinweis: k.t('instrumente.hinweis.winkel'),
-        fn: (kk, zz) => {
-          const l = aufbau(zz, kk).schenkel;
-          const grund = schenkelStrecke(zz, zz.gespiegelt ? 180 : 0, l), zweiter = schenkelStrecke(zz, zz.marke, l);
-          // außen wächst die Bezifferung vom Grundschenkel zur Marke: ungespiegelt gegen, gespiegelt im Uhrzeigersinn
-          if (zz.gespiegelt) zeichneWinkel(kk, grund.von, zweiter.bis, grund.bis); else zeichneWinkel(kk, grund.von, grund.bis, zweiter.bis);
-          setze({ marke: null });
+        // mit Marke (am Skalenrand gezogen) sofort, ohne Marke wird die Gradzahl eingetippt
+        id: 'winkelsegment', symbol: 'winkelsegment', text: k.t('instrumente.winkelsegment'),
+        fn: (kk, zz, zelle) => {
+          const zeichne = (marke) => {
+            const l = aufbau(zz, kk).schenkel;
+            const grund = schenkelStrecke(zz, zz.gespiegelt ? 180 : 0, l), zweiter = schenkelStrecke(zz, marke, l);
+            // außen wächst die Bezifferung vom Grundschenkel zur Marke: ungespiegelt gegen, gespiegelt im Uhrzeigersinn
+            if (zz.gespiegelt) zeichneWinkel(kk, grund.von, zweiter.bis, grund.bis); else zeichneWinkel(kk, grund.von, grund.bis, zweiter.bis);
+            setze({ marke: null });
+          };
+          if (typeof zz.marke === 'number') { zeichne(zz.marke); return; }
+          zahlEingabe(kk, {
+            sx: zelle.x + zelle.b / 2, sy: zelle.y + zelle.h / 2, wert: '45', einheit: '°',
+            titel: kk.t('instrumente.winkelsegment.eingeben'),
+            bei: (n) => {
+              if (!(n > 0 && n < 180)) return false;
+              // eingetippt ist der Winkel selbst; die Marke zählt auf der äußeren Bezifferung (gespiegelt von 180° herunter)
+              zeichne(zz.gespiegelt ? 180 - n : n);
+              return true;
+            },
+          });
         },
       },
       {
@@ -55200,6 +55229,7 @@ const de = {
   'werkzeug.geodreieck2': 'Zweites Geodreieck',
   'werkzeug.geodreieck2.hilfe': 'Für die Parallelverschiebung: das erste Geodreieck an die Kraft, den Vektor oder den Zeiger legen, das zweite an eine seiner Kanten. Beim Verschieben gleitet das erste an dieser Kante entlang und bleibt parallel; dann an der Kante entlang zeichnen.',
   'instrumente.strich': 'Strich',
+  'instrumente.zweites': '2. Geodreieck',
   'instrumente.strich.eingeben': 'Länge des Strichs in cm (ab dem Nullpunkt, negativ: nach links)',
   'instrumente.winkelsegment': 'Winkel',
   'instrumente.winkelsegment.eingeben': 'Winkel in Grad',
@@ -55239,6 +55269,7 @@ const fr = {
   'werkzeug.geodreieck2': 'Deuxième équerre',
   'werkzeug.geodreieck2.hilfe': 'Pour la translation : poser la première équerre sur la force, le vecteur ou le phaseur, la deuxième contre un de ses bords. En la déplaçant, la première glisse le long de ce bord et reste parallèle ; tracer ensuite le long du bord.',
   'instrumente.strich': 'Trait',
+  'instrumente.zweites': '2e équerre',
   'instrumente.strich.eingeben': 'Longueur du trait en cm (depuis le zéro, négatif : vers la gauche)',
   'instrumente.winkelsegment': 'Angle',
   'instrumente.winkelsegment.eingeben': 'Angle en degrés',
@@ -55278,6 +55309,7 @@ const en = {
   'werkzeug.geodreieck2': 'Second set square',
   'werkzeug.geodreieck2.hilfe': 'For parallel shifts: put the first set square on the force, vector or phasor and the second against one of its edges. When moved, the first slides along that edge and stays parallel; then draw along the edge.',
   'instrumente.strich': 'Line',
+  'instrumente.zweites': '2nd set square',
   'instrumente.strich.eingeben': 'Length of the line in cm (from zero, negative: to the left)',
   'instrumente.winkelsegment': 'Angle',
   'instrumente.winkelsegment.eingeben': 'Angle in degrees',
