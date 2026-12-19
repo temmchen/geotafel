@@ -41,6 +41,7 @@ const files = [
   './diagramm.test.mjs',   // Diagramme, Regression, CSV
   './rotation.test.mjs',   // rotierender Zeiger
   './nativ.test.mjs',      // Brücke zur App: Abgleich der Tafeln
+  './stick-ablage.test.mjs', // Ablage der Tafeln auf dem verschlüsselten Schulstick
   './achsenkreuz.test.mjs',
   './graph.test.mjs',
   './rechner.test.mjs',

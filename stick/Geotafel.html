@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Geotafel 1.6.2 · Stick-Fassung · 19.12.2026 -->
+<!-- Geotafel 1.6.3 · Stick-Fassung · 19.12.2026 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -2786,7 +2786,7 @@ __def["js/version.js"] = function (__ns, __hole) {
 'use strict';
 __exportiere(__ns, { "VERSION": () => VERSION });
 // version.js – die eine Stelle für die Versionsnummer (dieselbe steht in sw.js und im Manifest-Kommentar).
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 };
 
 // ── js/modell/objekte.js ──
@@ -15707,14 +15707,28 @@ const radierer = registriereWerkzeug({
 // ── js/kern/umgebung.js ──
 __def["js/kern/umgebung.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "istStick": () => istStick });
+__exportiere(__ns, { "istDatei": () => istDatei, "istSchulstick": () => istSchulstick, "istStick": () => istStick });
 // umgebung.js – in welcher Umgebung läuft die Tafel? Ohne DOM ladbar (auch für die Tests mit JavaScriptCore).
 // Stick-Fassung: stick/Geotafel.html, per Doppelklick vom USB-Stick geöffnet (Adresse file://). Dort gibt es keinen
 // Service Worker und kein Netz; Funktionen, die beides brauchen (Aktualisierung, Handy koppeln), entfallen.
 
-/// true, wenn die Tafel als Datei geöffnet ist (Stick-Fassung)
-function istStick(ort = (typeof location !== 'undefined' ? location : null)) {
+// Dieselbe Fassung liegt auch auf dem verschlüsselten Schulstick: Dort liefert das Startprogramm des Sticks sie über
+// http://localhost:<Port>/Geotafel.html aus und bietet unter /_stick/ eine Ablage für die Tafeln (js/speicher/stick.js).
+
+/// true, wenn die Tafel als Datei geöffnet ist (Doppelklick auf Geotafel.html)
+function istDatei(ort = (typeof location !== 'undefined' ? location : null)) {
   return !!ort && ort.protocol === 'file:';
+}
+
+/// true, wenn die Stick-Fassung vom Startprogramm des verschlüsselten Schulsticks ausgeliefert wird
+function istSchulstick(ort = (typeof location !== 'undefined' ? location : null)) {
+  return !!ort && ort.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(ort.hostname || '') &&
+    /(^|\/)Geotafel\.html$/.test(ort.pathname || '');
+}
+
+/// true in der Stick-Fassung (als Datei oder vom Schulstick): kein Service Worker, kein Handy-Koppeln
+function istStick(ort = (typeof location !== 'undefined' ? location : null)) {
+  return istDatei(ort) || istSchulstick(ort);
 }
 };
 
@@ -23467,7 +23481,7 @@ function einrichten(kontext) {
 // ── js/panels/datei.js ──
 __def["js/panels/datei.js"] = function (__ns, __hole) {
 'use strict';
-__exportiere(__ns, { "dateiName": () => dateiName, "sichereDatei": () => sichereDatei, "sichern": () => sichern, "oeffnen": () => oeffnen, "einrichten": () => einrichten });
+__exportiere(__ns, { "dateiName": () => dateiName, "zeigeStickStand": () => zeigeStickStand, "sichereDatei": () => sichereDatei, "sichern": () => sichern, "oeffnen": () => oeffnen, "einrichten": () => einrichten });
 // datei.js – Tafel als Datei sichern und wieder öffnen (Dateiformat .geotafel, siehe modell/format.js).
 // Aktionen 'dateiSichern' und 'dateiOeffnen' (Werkzeugleiste, Gruppe „Einfügen“). Gilt für die Internet- und die
 // Stick-Fassung – auf dem Stick ist die Datei der Weg, Tafeln mitzunehmen (Schul-PCs löschen oft das Browserprofil).
@@ -23488,7 +23502,7 @@ const { alsDatei, ausDatei, ENDUNG, MIME } = __hole('js/modell/format.js');
 const { neueId } = __hole('js/modell/objekte.js');
 const db = __hole('js/speicher/indexeddb.js');
 const { sofort, oeffneTafel } = __hole('js/speicher/autospeichern.js');
-const { istStick } = __hole('js/kern/umgebung.js');
+const { istStick, istSchulstick } = __hole('js/kern/umgebung.js');
 const { sprache } = __hole('js/i18n.js');
 
 const VERZUG = 2000;                       // ms nach der letzten Änderung
@@ -23580,11 +23594,27 @@ function zeigeStand() {
   el.style.background = fehler ? 'var(--gefahr)' : 'var(--flaeche)';
   el.style.color = fehler ? '#fff' : 'var(--schrift-leise)';
   el.style.opacity = fehler ? '1' : '0.9';
-  if (stand.art === 'gesichert') el.textContent = k.t('datei.gesichert', stand.name, uhr(stand.zeit));
+  if (stand.text) el.textContent = stand.text;
+  else if (stand.art === 'gesichert') el.textContent = k.t('datei.gesichert', stand.name, uhr(stand.zeit));
   else if (stand.art === 'verbunden') el.textContent = k.t('datei.verbunden', stand.name);
   else el.textContent = k.t('datei.nichtGesichert', stand.name);
   el.title = el.textContent;
   el.setAttribute('aria-label', k.t('datei.anzeige') + ': ' + el.textContent);
+}
+
+/// Stand der Sicherung auf dem Schulstick ({ art: 'verbunden' | 'gesichert' | 'fehler', text }) – gezeigt, solange
+/// die Tafel nicht zusätzlich mit einer Datei verbunden ist (dann gilt deren Anzeige)
+let stickStand = null;
+function zeigeStickStand(s) {
+  stickStand = s && s.text ? { art: s.art, text: s.text, zeit: Date.now() } : null;
+  if (ziel) {
+    // eine Datei ist verbunden: ihre Anzeige gilt – außer der Stick lässt sich nicht beschreiben
+    if (stickStand && stickStand.art === 'fehler' && stand && stand.art !== 'fehler') { stand = stickStand; zeigeStand(); }
+    else if (stand && stand.text && !(stickStand && stickStand.art === 'fehler')) { stand = { art: 'verbunden', name: ziel.name, zeit: Date.now() }; zeigeStand(); }
+    return;
+  }
+  stand = stickStand;
+  zeigeStand();
 }
 
 // MARK: automatisch in dieselbe Datei schreiben
@@ -23601,7 +23631,7 @@ function loese() {
   ziel = null;
   schmutzig = false;
   if (timer) { clearTimeout(timer); timer = 0; }
-  stand = null;
+  stand = stickStand;
   zeigeStand();
 }
 
@@ -23800,7 +23830,9 @@ function einrichten(kontext) {
   const sofortSichern = () => { if (ziel && schmutzig) sichereDatei(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sofortSichern(); });
   window.addEventListener('pagehide', sofortSichern);
-  if (istStick()) stickHinweis();
+  // auf dem Schulstick sichert die Ablage des Sticks von selbst (js/speicher/stick.js); nur wenn sie fehlt, gilt der Hinweis
+  if (istSchulstick()) k.an('schulstick', ({ verbunden }) => { if (!verbunden) stickHinweis(); });
+  else if (istStick()) stickHinweis();
 }
 };
 
@@ -35810,6 +35842,293 @@ async function anschliessen(k, ersatz) {
   await a.pruefeLokal();
   senden({ art: 'bereit', version: ABGLEICH, tafeln: (await a.liste()).length });
   return api;
+}
+};
+
+// ── js/speicher/stick.js ──
+__def["js/speicher/stick.js"] = function (__ns, __hole) {
+'use strict';
+__exportiere(__ns, { "istEntfernt": () => istEntfernt, "bytes": () => bytes, "ladeVomStick": () => ladeVomStick, "einrichten": () => einrichten, "ORDNER": () => ORDNER, "RUHE": () => RUHE, "TAKT": () => TAKT, "WIEDER": () => WIEDER, "dateiPfad": () => dateiPfad, "Ablage": () => Ablage });
+// stick.js – „Meine Tafeln“ auf dem verschlüsselten Schulstick. Dort liefert das Startprogramm des Sticks die
+// Stick-Fassung (Geotafel.html) über http://localhost:<Port>/ in einem privaten Fenster aus: Der Browser vergisst beim
+// Schließen alles, und der Port wechselt bei jedem Start. Ohne dieses Modul wären die Tafeln danach weg.
+//
+// Das Startprogramm bietet jeder App unter /_stick/ eine kleine Ablage (verschlüsselt, im Ordner der App):
+//   GET    _stick/info                → { app, offen, … }
+//   GET    _stick/liste?pfad=<Ordner> → [[Pfad, Größe, Zeit], …]
+//   GET    _stick/datei?pfad=<Pfad>   → Inhalt
+//   POST   _stick/datei?pfad=<rel>    → ablegen   (Kopfzeile X-Schulstick: 1)
+//   DELETE _stick/datei?pfad=<rel>    → entfernen (Kopfzeile X-Schulstick: 1)
+//
+// Wie es arbeitet: Beim Start werden alle Tafeln des Sticks gelesen und in „Meine Tafeln“ übernommen. Danach geht
+// jede geänderte Tafel von selbst als Datei tafeln/<Kennung>.json auf den Stick – gleiche „Hülle“ und gleiche Regeln
+// (jüngste Fassung gewinnt, Papierkorb, endgültig Gelöschtes) wie beim Abgleich der App, siehe nativ.js.
+// Geschrieben wird je Tafel, sobald RUHE ms nichts Neues kam, spätestens TAKT ms nach der ersten ungeschriebenen
+// Änderung (jedes Schreiben verlängert das Verzeichnis des Sticks). Ist die Seite verborgen oder wird sie verlassen,
+// geht alles sofort und nebeneinander hinaus. Scheitert ein Schreiben (Stick gesperrt oder abgezogen), behält die
+// Ablage die Fassung und versucht es alle WIEDER ms noch einmal. Die Anzeige in der Ecke nennt die Uhrzeit der letzten
+// Sicherung; solange etwas offen ist, steht dort „sichert …“ und der Browser fragt vor dem Schließen nach.
+// Der Kern (Ablage) ist ohne DOM ladbar und mit JavaScriptCore getestet (tests/stick-ablage.test.mjs).
+const { istSchulstick } = __hole('js/kern/umgebung.js');
+
+const ORDNER = 'tafeln';
+const RUHE = 3000;
+const TAKT = 20000;
+const WIEDER = 10000;
+const KEEPALIVE = 60000;      // Bytes: größere Anfragen nimmt der Browser beim Verlassen nicht mehr an
+
+/// Pfad einer Tafel in der Ablage der App
+const dateiPfad = (id) => `${ORDNER}/${id}.json`;
+
+/// true, wenn die Hülle nur noch die Marke „endgültig entfernt“ trägt
+function istEntfernt(text) {
+  if (typeof text !== 'string' || text.length > 4000) return false;
+  try { return JSON.parse(text).entfernt === true; } catch (e) { return false; }
+}
+
+/// Größe eines Textes in Bytes (UTF-8)
+function bytes(text) {
+  if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).length;
+  let n = 0;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); n += c < 0x80 ? 1 : c < 0x800 ? 2 : 3; }
+  return n;
+}
+
+/// Die Ablage: nimmt die Meldungen des Abgleichs entgegen und schreibt sie gedrosselt auf den Stick.
+///   hole(pfad, optionen) → Promise<{ ok, status, text(), json() }>   (fetch oder Ersatz im Test)
+///   jetzt()              Uhr
+///   spaeter(fn, ms)      Zeitgeber, liefert eine Kennung; abbrechen(kennung)
+///   marke()              Stand der Tafel, den eine Meldung enthält (wird mit dem Erfolg zurückgemeldet)
+///   melde(stand)         { art: 'sichert' | 'gesichert' | 'fehler', zeit, marke? }
+class Ablage {
+  constructor({ hole, jetzt = () => Date.now(), spaeter = (fn, ms) => setTimeout(fn, ms), abbrechen = (t) => clearTimeout(t), melde = () => {}, marke = () => 0, ruhe = RUHE, takt = TAKT, wieder = WIEDER }) {
+    this.hole = hole;
+    this.jetzt = jetzt;
+    this.spaeter = spaeter;
+    this.abbrechen = abbrechen;
+    this.melde = melde;
+    this.marke = marke;
+    this.ruhe = ruhe;
+    this.takt = takt;
+    this.wieder = wieder;
+    this.wartend = new Map();     // id → { text, marke, seit }: jüngste, noch nicht geschriebene Hülle
+    this.timer = new Map();       // id → Zeitgeber
+    this.ketten = new Map();      // id → Promise des laufenden Schreibens
+    this.laufend = 0;
+    this.eilig = false;           // Seite verborgen oder im Verlassen: ohne Zeitgeber schreiben
+    this.fehler = false;
+    this.geschrieben = 0;
+  }
+
+  /// wartet, bis alle begonnenen Schreibvorgänge beendet sind (für Tests und für sofort())
+  get kette() { return Promise.all(Array.from(this.ketten.values())).then(() => {}); }
+
+  /// true, solange etwas wartet oder unterwegs ist
+  get offen() { return this.wartend.size > 0 || this.laufend > 0; }
+
+  /// Nachricht des Abgleichs ({ art: 'schreibe', id, text } – alles andere braucht der Stick nicht)
+  nimm(o) {
+    if (!o || o.art !== 'schreibe' || !o.id || typeof o.text !== 'string') return;
+    const alt = this.wartend.get(o.id);
+    this.wartend.set(o.id, { text: o.text, marke: this.marke(), seit: alt ? alt.seit : this.jetzt() });
+    this.melde({ art: 'sichert', zeit: this.jetzt() });
+    if (this.eilig) { this._los(o.id); return; }
+    const w = this.wartend.get(o.id);
+    this._plane(o.id, Math.max(0, Math.min(this.ruhe, w.seit + this.takt - this.jetzt())));
+  }
+
+  _plane(id, ms) {
+    if (this.timer.has(id)) this.abbrechen(this.timer.get(id));
+    this.timer.set(id, this.spaeter(() => { this.timer.delete(id); this._schreibe(id); }, ms));
+  }
+
+  /// nach dem laufenden Schreiben derselben Tafel schreiben
+  _schreibe(id) {
+    const lauf = (this.ketten.get(id) || Promise.resolve()).then(() => this._einmal(id)).catch(() => {});
+    this.ketten.set(id, lauf);
+    return lauf;
+  }
+
+  /// sofort schreiben, ohne auf ein laufendes Schreiben zu warten (die Seite ist gleich weg)
+  _los(id) {
+    if (this.timer.has(id)) { this.abbrechen(this.timer.get(id)); this.timer.delete(id); }
+    const lauf = this._einmal(id).catch(() => {});
+    const vor = this.ketten.get(id) || Promise.resolve();
+    this.ketten.set(id, Promise.all([vor, lauf]).then(() => {}));
+    return lauf;
+  }
+
+  /// die Seite wird verborgen (true) oder wieder gezeigt (false)
+  setzeEilig(an) {
+    this.eilig = !!an;
+    return this.eilig ? this.sofort() : Promise.resolve();
+  }
+
+  /// alles Wartende sofort und nebeneinander schreiben
+  sofort() {
+    for (const id of Array.from(this.wartend.keys())) this._los(id);
+    return this.kette;
+  }
+
+  async _einmal(id) {
+    const w = this.wartend.get(id);
+    if (!w) return;
+    this.wartend.delete(id);
+    const weg = istEntfernt(w.text);
+    let gut = false;
+    this.laufend++;
+    try {
+      const r = await this.hole('_stick/datei?pfad=' + encodeURIComponent(dateiPfad(id)), {
+        method: weg ? 'DELETE' : 'POST',
+        headers: weg ? { 'X-Schulstick': '1' } : { 'X-Schulstick': '1', 'Content-Type': 'application/json' },
+        body: weg ? undefined : w.text,
+        keepalive: this.eilig && (weg || bytes(w.text) < KEEPALIVE),
+      });
+      gut = !!r && r.ok;
+    } catch (e) { gut = false; }
+    this.laufend--;
+    if (gut) {
+      this.geschrieben++;
+      this.fehler = false;
+      this.melde({ art: this.offen ? 'sichert' : 'gesichert', zeit: this.jetzt(), marke: w.marke });
+      return;
+    }
+    // gescheitert (Stick abgezogen oder gesperrt): Fassung behalten – außer es wartet schon eine neuere – und wiederholen
+    this.fehler = true;
+    if (!this.wartend.has(id)) this.wartend.set(id, w);
+    if (!this.timer.has(id)) this._plane(id, this.wieder);
+    this.melde({ art: 'fehler', zeit: this.jetzt() });
+  }
+}
+
+/// liest die Tafeln des Sticks und reicht jede an `uebernehme(text, pfad)`; liefert die Zahl der übernommenen
+async function ladeVomStick(hole, app, uebernehme) {
+  const ordner = `Ablage/_Abgleich/${app}/${ORDNER}`;
+  const r = await hole('_stick/liste?pfad=' + encodeURIComponent(ordner), { cache: 'no-store' });
+  if (!r || !r.ok) return 0;
+  const liste = await r.json();
+  let n = 0;
+  for (const z of Array.isArray(liste) ? liste : []) {
+    const pfad = Array.isArray(z) ? z[0] : null;
+    if (typeof pfad !== 'string' || !pfad.endsWith('.json')) continue;
+    try {
+      const d = await hole('_stick/datei?pfad=' + encodeURIComponent(pfad), { cache: 'no-store' });
+      if (!d || !d.ok) continue;
+      const erg = await uebernehme(await d.text(), pfad);
+      if (erg === 'uebernommen') n++;
+    } catch (e) { if (typeof console !== 'undefined') console.warn(e); }
+  }
+  return n;
+}
+
+// MARK: Anschluss an die Seite
+
+let laeuft = null;
+
+/// verbindet die Seite mit der Ablage des Schulsticks. Ohne Schulstick passiert nichts: Ergebnis null.
+/// `zeige(stand)` setzt die Anzeige in der Ecke ({ art, text }), `hinweis(text, optionen)` eine kurze Meldung.
+function einrichten(k, { nativ, zeige = () => {}, hinweis = () => {} } = {}) {
+  if (laeuft) return laeuft;
+  if (!istSchulstick() || typeof fetch !== 'function') return Promise.resolve(null);
+  laeuft = anschliessen(k, nativ, zeige, hinweis).catch((e) => {
+    if (typeof console !== 'undefined') console.warn(e);
+    return null;
+  }).then((erg) => { k.melde('schulstick', { verbunden: !!erg }); return erg; });
+  return laeuft;
+}
+
+function uhr(zeit, sprache) {
+  try { return new Intl.DateTimeFormat(sprache, { hour: '2-digit', minute: '2-digit' }).format(new Date(zeit)); } catch (e) {
+    return new Date(zeit).toTimeString().slice(0, 5);
+  }
+}
+
+async function anschliessen(k, nativ, zeige, hinweis) {
+  const hole = (pfad, opt) => fetch(pfad, opt);
+  const r = await hole('_stick/info', { cache: 'no-store' });
+  if (!r.ok) return null;
+  const info = await r.json();
+  if (!info || typeof info.app !== 'string' || !info.app) return null;
+
+  const [i18n, auto] = await Promise.all([Promise.resolve().then(() => __hole('js/i18n.js')), Promise.resolve().then(() => __hole('js/speicher/autospeichern.js'))]);
+  let api = null;
+  let letzter = null;
+  let fehlerGemeldet = false;
+  // Stand der Arbeit: jede Operation zählt; `imSpeicher` ist der Zähler beim letzten Autospeichern, `aufStick` der
+  // Zähler, den die zuletzt geschriebene Fassung enthält. Offen ist etwas, solange aufStick hinter dem Zähler liegt.
+  let zaehler = 0;
+  let imSpeicher = 0;
+  let aufStick = 0;
+  const zeichne = () => {
+    if (!letzter) return;
+    const sp = i18n.sprache ? i18n.sprache() : undefined;
+    const art = letzter.art === 'fehler' ? 'fehler' : (zaehler > aufStick || letzter.art === 'sichert') ? 'sichert' : letzter.art;
+    const text = art === 'gesichert' ? k.t('datei.schulstick.gesichert', uhr(letzter.zeit, sp))
+      : art === 'fehler' ? k.t('datei.schulstick.nichtGesichert')
+        : art === 'bereit' ? k.t('datei.schulstick.bereit') : k.t('datei.schulstick.sichert');
+    zeige({ art: art === 'sichert' || art === 'bereit' ? 'verbunden' : art, text });
+  };
+  const ablage = new Ablage({
+    hole,
+    marke: () => imSpeicher,
+    melde: (s) => {
+      if (typeof s.marke === 'number' && s.marke > aufStick) aufStick = s.marke;
+      letzter = s;
+      zeichne();
+      if (s.art === 'fehler' && !fehlerGemeldet) { fehlerGemeldet = true; hinweis(k.t('datei.schulstick.fehler'), { dauer: 12000, art: 'fehler' }); }
+      if (s.art === 'gesichert') fehlerGemeldet = false;
+    },
+  });
+  const bekannt = {};
+  api = await nativ(k, {
+    senden: (o) => ablage.nimm(o),
+    speicher: { lade: () => bekannt, sichere: () => {} },   // der Speicher des Fensters ist ohnehin jedes Mal leer
+  });
+  if (!api) return null;
+
+  const n = await ladeVomStick(hole, info.app, (text, pfad) => api.uebernehme(text, pfad));
+  if (n > 0) {
+    hinweis(k.t(n === 1 ? 'datei.schulstick.geladen1' : 'datei.schulstick.geladen', n), {
+      dauer: 9000, aktion: { text: k.t('ui.tafeln'), fn: () => k.melde('tafeln-oeffnen') },
+    });
+  }
+  letzter = letzter || { art: 'bereit', zeit: Date.now() };
+  zeichne();
+  k.an('sprache', zeichne);
+  k.an('operation', () => { zaehler++; zeichne(); });
+  k.an('gespeichert', () => {
+    imSpeicher = zaehler;
+    const m = imSpeicher;
+    // gleich melden; gibt es nichts zu schreiben (leere, unberührte Tafel), gilt der Stand als gesichert
+    api.abgleich.pruefeLokal().then((gemeldet) => {
+      if (!gemeldet && !ablage.offen && m > aufStick) { aufStick = m; zeichne(); }
+    }).catch(() => {});
+  });
+  // erst in den Speicher des Fensters, dann dem Abgleich melden, dann alles Wartende hinaus
+  const hinaus = () => {
+    ablage.eilig = true;
+    ablage.sofort();
+    return Promise.resolve(auto.sofort ? auto.sofort() : null).catch(() => {})
+      .then(() => api.abgleich.pruefeLokal()).catch(() => {})
+      .then(() => ablage.sofort());
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') hinaus(); else ablage.eilig = false;
+    });
+    window.addEventListener('pagehide', () => { hinaus(); });
+    window.addEventListener('pageshow', () => { if (document.visibilityState !== 'hidden') ablage.eilig = false; });
+    // solange etwas noch nicht auf dem Stick liegt, fragt der Browser vor dem Schließen nach
+    window.addEventListener('beforeunload', (e) => {
+      if (!(zaehler > aufStick || ablage.offen)) return;
+      hinaus();
+      e.preventDefault();
+      e.returnValue = '';
+    });
+  }
+  const erg = { app: info.app, ablage, geladen: n, offen: () => zaehler > aufStick || ablage.offen };
+  if (typeof window !== 'undefined') window.geotafelStick = erg;
+  return erg;
 }
 };
 
@@ -55380,6 +55699,13 @@ const __standard = {
     'datei.stick.hinweis': 'Diese Tafel speichert im Browser dieses Rechners. Zum Mitnehmen: Menü › Tafel als Datei sichern – am besten direkt auf den Stick.',
     'datei.stick.jetzt': 'Jetzt sichern',
     'datei.stick.nichtVerfuegbar': 'Auf dem Stick nicht verfügbar – dafür die Internet-Fassung öffnen.',
+    'datei.schulstick.gesichert': 'auf dem Stick gesichert · {0}',
+    'datei.schulstick.sichert': 'sichert auf den Stick …',
+    'datei.schulstick.bereit': 'Tafeln werden auf dem Stick gesichert',
+    'datei.schulstick.nichtGesichert': 'NICHT auf dem Stick gesichert',
+    'datei.schulstick.fehler': 'Die Tafel konnte nicht auf dem Stick gesichert werden. Ist er noch eingesteckt und entsperrt? Es wird weiter versucht.',
+    'datei.schulstick.geladen': '{0} Tafeln vom Stick liegen unter „Meine Tafeln“.',
+    'datei.schulstick.geladen1': 'Eine Tafel vom Stick liegt unter „Meine Tafeln“.',
   },
   fr: {
     'werkzeug.dateiSichern': 'Enregistrer le tableau dans un fichier …',
@@ -55400,6 +55726,13 @@ const __standard = {
     'datei.stick.hinweis': 'Ce tableau est enregistré dans le navigateur de cet ordinateur. Pour l’emporter : Menu › Enregistrer le tableau dans un fichier – de préférence directement sur la clé.',
     'datei.stick.jetzt': 'Enregistrer maintenant',
     'datei.stick.nichtVerfuegbar': 'Non disponible sur la clé – ouvrir pour cela la version Internet.',
+    'datei.schulstick.gesichert': 'enregistré sur la clé · {0}',
+    'datei.schulstick.sichert': 'enregistre sur la clé …',
+    'datei.schulstick.bereit': 'les tableaux sont enregistrés sur la clé',
+    'datei.schulstick.nichtGesichert': 'NON enregistré sur la clé',
+    'datei.schulstick.fehler': 'Le tableau n’a pas pu être enregistré sur la clé. Est-elle encore branchée et déverrouillée ? Nouvel essai en cours.',
+    'datei.schulstick.geladen': '{0} tableaux de la clé se trouvent dans « Mes tableaux ».',
+    'datei.schulstick.geladen1': 'Un tableau de la clé se trouve dans « Mes tableaux ».',
   },
   en: {
     'werkzeug.dateiSichern': 'Save board as file …',
@@ -55420,6 +55753,13 @@ const __standard = {
     'datei.stick.hinweis': 'This board is stored in the browser of this computer. To take it with you: Menu › Save board as file – ideally straight onto the stick.',
     'datei.stick.jetzt': 'Save now',
     'datei.stick.nichtVerfuegbar': 'Not available on the stick – open the online version for this.',
+    'datei.schulstick.gesichert': 'saved on the stick · {0}',
+    'datei.schulstick.sichert': 'saving to the stick …',
+    'datei.schulstick.bereit': 'boards are saved on the stick',
+    'datei.schulstick.nichtGesichert': 'NOT saved on the stick',
+    'datei.schulstick.fehler': 'The board could not be saved on the stick. Is it still plugged in and unlocked? Trying again.',
+    'datei.schulstick.geladen': '{0} boards from the stick are in “My boards”.',
+    'datei.schulstick.geladen1': 'One board from the stick is in “My boards”.',
   },
 };
 };
@@ -59143,7 +59483,7 @@ const { einrichten: einstellungenEinrichten } = __hole('js/panels/einstellungen.
 const { einrichten: hilfeEinrichten } = __hole('js/panels/hilfe.js');
 const { einrichten: koppelnEinrichten } = __hole('js/panels/koppeln.js');
 const { einrichten: tafelnEinrichten } = __hole('js/panels/tafeln.js');
-const { einrichten: dateiEinrichten } = __hole('js/panels/datei.js');
+const { einrichten: dateiEinrichten, zeigeStickStand } = __hole('js/panels/datei.js');
 const { einrichten: exportEinrichten } = __hole('js/panels/export.js');
 const { einrichten: meineAppsEinrichten } = __hole('js/panels/meine-apps.js');
 const { einrichten: ablaufEinrichten } = __hole('js/panels/ablauf.js');
@@ -59157,6 +59497,8 @@ __hole('js/modell/typen-diagramm.js');
 __hole('js/ansicht/zeichner-diagramm.js');
 const { einrichten: diagrammEinrichten } = __hole('js/werkzeuge/diagramm.js');
 const { einrichten: nativEinrichten } = __hole('js/speicher/nativ.js');
+const { einrichten: stickEinrichten } = __hole('js/speicher/stick.js');
+const { meldung: zeigeMeldung } = __hole('js/oberflaeche/meldung.js');
 const { einrichten: graphEinrichten } = __hole('js/pakete/graph.js');
 const { einrichten: achsenkreuzEinrichten } = __hole('js/pakete/achsenkreuz.js');
 const { einrichten: urheberEinrichten } = __hole('js/oberflaeche/urheber.js');
@@ -59416,6 +59758,8 @@ tafelwahlEinrichten(k);
 kopplungEinrichten(k);
 // in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
+// auf dem verschlüsselten Schulstick: „Meine Tafeln“ verschlüsselt auf dem Stick ablegen und von dort wieder laden
+else stickEinrichten(k, { nativ: nativEinrichten, zeige: zeigeStickStand, hinweis: zeigeMeldung });
 aktualisierungEinrichten(k);
 
 // Startzeit (ms seit Beginn des Ladens) bis zur ersten bedienbaren Tafel – für die Leistungsmessung (tests/browser/leistung.spec.js)

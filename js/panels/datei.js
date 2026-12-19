@@ -18,7 +18,7 @@ import { alsDatei, ausDatei, ENDUNG, MIME } from '../modell/format.js';
 import { neueId } from '../modell/objekte.js';
 import * as db from '../speicher/indexeddb.js';
 import { sofort, oeffneTafel } from '../speicher/autospeichern.js';
-import { istStick } from '../kern/umgebung.js';
+import { istStick, istSchulstick } from '../kern/umgebung.js';
 import { sprache } from '../i18n.js';
 
 const VERZUG = 2000;                       // ms nach der letzten Änderung
@@ -110,11 +110,27 @@ function zeigeStand() {
   el.style.background = fehler ? 'var(--gefahr)' : 'var(--flaeche)';
   el.style.color = fehler ? '#fff' : 'var(--schrift-leise)';
   el.style.opacity = fehler ? '1' : '0.9';
-  if (stand.art === 'gesichert') el.textContent = k.t('datei.gesichert', stand.name, uhr(stand.zeit));
+  if (stand.text) el.textContent = stand.text;
+  else if (stand.art === 'gesichert') el.textContent = k.t('datei.gesichert', stand.name, uhr(stand.zeit));
   else if (stand.art === 'verbunden') el.textContent = k.t('datei.verbunden', stand.name);
   else el.textContent = k.t('datei.nichtGesichert', stand.name);
   el.title = el.textContent;
   el.setAttribute('aria-label', k.t('datei.anzeige') + ': ' + el.textContent);
+}
+
+/// Stand der Sicherung auf dem Schulstick ({ art: 'verbunden' | 'gesichert' | 'fehler', text }) – gezeigt, solange
+/// die Tafel nicht zusätzlich mit einer Datei verbunden ist (dann gilt deren Anzeige)
+let stickStand = null;
+export function zeigeStickStand(s) {
+  stickStand = s && s.text ? { art: s.art, text: s.text, zeit: Date.now() } : null;
+  if (ziel) {
+    // eine Datei ist verbunden: ihre Anzeige gilt – außer der Stick lässt sich nicht beschreiben
+    if (stickStand && stickStand.art === 'fehler' && stand && stand.art !== 'fehler') { stand = stickStand; zeigeStand(); }
+    else if (stand && stand.text && !(stickStand && stickStand.art === 'fehler')) { stand = { art: 'verbunden', name: ziel.name, zeit: Date.now() }; zeigeStand(); }
+    return;
+  }
+  stand = stickStand;
+  zeigeStand();
 }
 
 // MARK: automatisch in dieselbe Datei schreiben
@@ -131,7 +147,7 @@ function loese() {
   ziel = null;
   schmutzig = false;
   if (timer) { clearTimeout(timer); timer = 0; }
-  stand = null;
+  stand = stickStand;
   zeigeStand();
 }
 
@@ -330,5 +346,7 @@ export function einrichten(kontext) {
   const sofortSichern = () => { if (ziel && schmutzig) sichereDatei(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sofortSichern(); });
   window.addEventListener('pagehide', sofortSichern);
-  if (istStick()) stickHinweis();
+  // auf dem Schulstick sichert die Ablage des Sticks von selbst (js/speicher/stick.js); nur wenn sie fehlt, gilt der Hinweis
+  if (istSchulstick()) k.an('schulstick', ({ verbunden }) => { if (!verbunden) stickHinweis(); });
+  else if (istStick()) stickHinweis();
 }

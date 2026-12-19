@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.6.3 – 19.12.2026
+
+- **Tafeln auf dem verschlüsselten Stick:** Öffnet das Startprogramm eines verschlüsselten Sticks die Geotafel, sichert
+  sie jede Tafel von selbst verschlüsselt auf dem Stick – ohne Dateiauswahl. In der Ecke steht „auf dem Stick gesichert ·
+  Uhrzeit“. Beim nächsten Start, auch an einem anderen Rechner, liegen alle Tafeln wieder unter „Meine Tafeln“ (samt
+  Papierkorb); endgültig Gelöschtes verschwindet auch vom Stick. Lässt sich der Stick nicht beschreiben (gesperrt,
+  abgezogen), sagt die Anzeige „NICHT auf dem Stick gesichert“ und es wird weiter versucht.
+
 ## 1.6.2 – 19.12.2026
 
 - **Jeder Start beginnt mit der grünen Tafel:** Die Geotafel öffnet jetzt immer eine frische Tafel in der gewählten

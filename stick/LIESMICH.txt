@@ -27,6 +27,14 @@ Tafel wieder öffnen
   Geotafel.html starten, Menü › „Tafel-Datei öffnen …“ und die
   .geotafel-Datei vom Stick wählen. Sie erscheint unter „Meine Tafeln“.
 
+Verschlüsselter Stick mit Startprogramm
+  Öffnet das Startprogramm eines verschlüsselten Sticks die Geotafel
+  (Adresse beginnt mit http://localhost), sichert sie alle Tafeln von
+  selbst verschlüsselt auf dem Stick. In der Ecke steht „auf dem Stick
+  gesichert · Uhrzeit“. Beim nächsten Start – auch an einem anderen
+  Rechner – liegen sie wieder unter „Meine Tafeln“. Den Stick erst
+  sperren oder abziehen, wenn dort die aktuelle Uhrzeit steht.
+
 Datenschutz
   Nichts geht ins Internet. Die Tafeln bleiben auf diesem Rechner und
   in den Dateien, die Sie selbst sichern.
@@ -63,6 +71,15 @@ Rouvrir un tableau
   Lancer Geotafel.html, Menu › « Ouvrir un fichier de tableau … » et
   choisir le fichier .geotafel sur la clé. Il apparaît dans
   « Mes tableaux ».
+
+Clé chiffrée avec programme de démarrage
+  Si le programme de démarrage d’une clé chiffrée ouvre la Geotafel
+  (l’adresse commence par http://localhost), tous les tableaux sont
+  enregistrés automatiquement, chiffrés, sur la clé. Dans le coin
+  s’affiche « enregistré sur la clé · heure ». Au prochain démarrage –
+  même sur un autre ordinateur – ils se retrouvent dans
+  « Mes tableaux ». Ne verrouiller ou retirer la clé que lorsque
+  l’heure actuelle y figure.
 
 Protection des données
   Rien n’est envoyé sur Internet. Les tableaux restent sur cet

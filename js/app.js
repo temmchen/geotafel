@@ -57,7 +57,7 @@ import { einrichten as einstellungenEinrichten } from './panels/einstellungen.js
 import { einrichten as hilfeEinrichten } from './panels/hilfe.js';
 import { einrichten as koppelnEinrichten } from './panels/koppeln.js';
 import { einrichten as tafelnEinrichten } from './panels/tafeln.js';
-import { einrichten as dateiEinrichten } from './panels/datei.js';
+import { einrichten as dateiEinrichten, zeigeStickStand } from './panels/datei.js';
 import { einrichten as exportEinrichten } from './panels/export.js';
 import { einrichten as meineAppsEinrichten } from './panels/meine-apps.js';
 import { einrichten as ablaufEinrichten } from './panels/ablauf.js';
@@ -71,6 +71,8 @@ import './modell/typen-diagramm.js';
 import './ansicht/zeichner-diagramm.js';
 import { einrichten as diagrammEinrichten } from './werkzeuge/diagramm.js';
 import { einrichten as nativEinrichten } from './speicher/nativ.js';
+import { einrichten as stickEinrichten } from './speicher/stick.js';
+import { meldung as zeigeMeldung } from './oberflaeche/meldung.js';
 import { einrichten as graphEinrichten } from './pakete/graph.js';
 import { einrichten as achsenkreuzEinrichten } from './pakete/achsenkreuz.js';
 import { einrichten as urheberEinrichten } from './oberflaeche/urheber.js';
@@ -330,6 +332,8 @@ tafelwahlEinrichten(k);
 kopplungEinrichten(k);
 // in der eigenen App (Mac, iPhone, iPad): Tafeln über die App mit iCloud abgleichen
 if (window.webkit?.messageHandlers?.geotafel) nativEinrichten(k);
+// auf dem verschlüsselten Schulstick: „Meine Tafeln“ verschlüsselt auf dem Stick ablegen und von dort wieder laden
+else stickEinrichten(k, { nativ: nativEinrichten, zeige: zeigeStickStand, hinweis: zeigeMeldung });
 aktualisierungEinrichten(k);
 
 // Startzeit (ms seit Beginn des Ladens) bis zur ersten bedienbaren Tafel – für die Leistungsmessung (tests/browser/leistung.spec.js)
