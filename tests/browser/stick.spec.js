@@ -104,6 +104,8 @@ test('Stick: startet ohne Fehler, ohne Service Worker, mit einmaligem Hinweis', 
 test('Stick: Strich bleibt nach dem Neuladen erhalten (IndexedDB)', async ({ page }) => {
   const fehler = sammleFehler(page);
   await oeffneStick(page);
+  // hier zählt das Weiterarbeiten an der letzten Tafel; die Vorgabe „Immer mit leerer Tafel starten“ ist dafür aus
+  await imModul(page, 'js/zustand.js', (m) => m.setzeEinstellung('startLeer', false));
   await strich(page);
   expect(await objektZahl(page)).toBe(1);
   await imModul(page, 'js/speicher/autospeichern.js', (m) => m.sofort());

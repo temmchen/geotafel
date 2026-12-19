@@ -110,6 +110,8 @@ export function einrichten(k) {
   k.an('doppeltipp', (e) => {
     const w = k.zustand.werkzeug;
     if (w !== 'formel' && w !== 'auswahl') return;
+    // der erste Tipp des Doppeltipps hat das Fenster schon geöffnet: nicht noch einmal (das Feld würde zurückgesetzt)
+    if (formelEingabeOffen()) return;
     const o = formelBei(k, e.x, e.y);
     if (o) bearbeiteFormel(k, o);
   });

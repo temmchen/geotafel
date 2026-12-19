@@ -40,6 +40,40 @@ test('Start: grüne Tafel mit Punkten; der Fang trifft die Punkte in jeder Vergr
   expect(fehler).toEqual([]);
 });
 
+test('Start: jeder Start beginnt mit einer frischen grünen Punkttafel; die letzte Tafel bleibt erhalten', async ({ page }) => {
+  const fehler = sammleFehler(page);
+  await oeffne(page, '?lang=de');
+  // Vorgabe eines neuen Geräts (nichts gemerkt): frische Tafel bei jedem Start
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForFunction(() => window.geotafelBereit === true);
+  expect(await zustand(page, (m) => m.zustand.einstellungen.startLeer)).toBe(true);
+  // etwas zeichnen (auf weißem Karopapier), sichern, neu laden: leere grüne Tafel, die alte bleibt in „Meine Tafeln“
+  await zustand(page, (m) => {
+    const s = m.aktuelleSeite();
+    s.tafel = 'weiss'; s.papier = 'karo5';
+    m.fuehreAus({ art: 'hinzufuegen', seite: s.id, objekt: { id: 'a', typ: 'strecke', von: [20, 20], bis: [60, 20], stil: { farbe: 'tinte', staerke: 0.5, art: 'voll' } } });
+  });
+  await app(page, async (k, a, lade) => { await (await lade('speicher/autospeichern.js')).sofort(); });
+  await page.reload();
+  await page.waitForFunction(() => window.geotafelBereit === true);
+  const s = await zustand(page, (m) => ({ tafel: m.aktuelleSeite().tafel, papier: m.aktuelleSeite().papier, n: m.aktuelleSeite().objekte.length }));
+  expect(s).toEqual({ tafel: 'kreide', papier: 'punkte', n: 0 });
+  const tafeln = await app(page, async (k, a, lade) => (await (await lade('speicher/indexeddb.js')).liste()).filter((e) => !e.geloescht).length);
+  expect(tafeln).toBeGreaterThanOrEqual(1);
+  // wer die Geotafel schon benutzt hat (gemerkte Einstellungen von 1.6.0/1.6.1), wird einmal umgestellt
+  await page.evaluate(() => localStorage.setItem('geotafel.einstellungen', JSON.stringify({ startLeer: false, tafel: 'kreide', papier: 'punkte', tafelVorgabe: 2 })));
+  await page.reload();
+  await page.waitForFunction(() => window.geotafelBereit === true);
+  expect(await zustand(page, (m) => m.zustand.einstellungen.startLeer)).toBe(true);
+  // danach gilt wieder die eigene Wahl: abgeschaltet bleibt abgeschaltet
+  await app(page, (k) => k.setzeEinstellung('startLeer', false));
+  await page.reload();
+  await page.waitForFunction(() => window.geotafelBereit === true);
+  expect(await zustand(page, (m) => m.zustand.einstellungen.startLeer)).toBe(false);
+  expect(fehler).toEqual([]);
+});
+
 test('Polar-Eingabe: Länge und Winkel eintippen (Strecke, Kette, Winkel ab der Strecke, Kreis, Vektor)', async ({ page }, info) => {
   ohneIphone(info);
   const fehler = sammleFehler(page);

@@ -53,8 +53,8 @@ export const STANDARD_EINSTELLUNGEN = {
   pxProMm: null,            // Kalibrierung der Echtgröße; null = 96 dpi
   tafel: 'kreide',          // Vorgabe für neue Seiten: grüne Tafel mit Punktraster (bis 1.5.1: weiß, kariert)
   papier: 'punkte',
-  tafelVorgabe: 2,          // Stand der Vorgabe; ältere gemerkte Einstellungen stellt ladeEinstellungen einmal um
-  startLeer: false,         // beim Start immer eine leere Tafel (die letzte bleibt in „Meine Tafeln“)
+  tafelVorgabe: 3,          // Stand der Vorgabe; ältere gemerkte Einstellungen stellt ladeEinstellungen einmal um
+  startLeer: true,          // beim Start immer eine leere Tafel (die letzte bleibt in „Meine Tafeln“); Vorgabe seit 1.6.2
   radierer: 'teil',         // teil | objekt
   radierGroesse: 6,         // mm
   wischRadierer: false,     // Handfläche radiert
@@ -89,14 +89,21 @@ export function ladeEinstellungen() {
     const roh = JSON.parse(speicher.getItem(SCHLUESSEL) || '{}');
     for (const k of Object.keys(STANDARD_EINSTELLUNGEN)) if (k in roh) zustand.einstellungen[k] = roh[k];
     if (roh.stile) zustand.stile = roh.stile;
-    // einmalig: wer die Geotafel schon benutzt hat, startet neue Tafeln jetzt auch auf der grünen Punkttafel
-    if (Object.keys(roh).length && roh.tafelVorgabe !== 2) {
-      zustand.einstellungen.tafel = 'kreide';
-      zustand.einstellungen.papier = 'punkte';
-      zustand.einstellungen.tafelVorgabe = 2;
-      umgestellt = true;
+    // einmalig: wer die Geotafel schon benutzt hat, startet neue Tafeln jetzt auch auf der grünen Punkttafel (Stand 2,
+    // seit 1.6.0) und beginnt jeden Start mit einer frischen Tafel (Stand 3, seit 1.6.2)
+    if (Object.keys(roh).length && roh.tafelVorgabe !== 3) {
+      const neu = { ...roh, startLeer: true, tafelVorgabe: 3 };
+      if (roh.tafelVorgabe !== 2) {
+        neu.tafel = 'kreide';
+        neu.papier = 'punkte';
+        umgestellt = true;
+      }
+      zustand.einstellungen.tafel = neu.tafel || zustand.einstellungen.tafel;
+      zustand.einstellungen.papier = neu.papier || zustand.einstellungen.papier;
+      zustand.einstellungen.startLeer = true;
+      zustand.einstellungen.tafelVorgabe = 3;
       // sofort merken: die Umstellung gilt genau einmal, danach zählt wieder, was man selbst wählt
-      try { speicher.setItem(SCHLUESSEL, JSON.stringify({ ...roh, tafel: 'kreide', papier: 'punkte', tafelVorgabe: 2 })); } catch (e) { /* voll oder gesperrt */ }
+      try { speicher.setItem(SCHLUESSEL, JSON.stringify(neu)); } catch (e) { /* voll oder gesperrt */ }
     }
   } catch (e) { /* unlesbar → Standard */ }
 }

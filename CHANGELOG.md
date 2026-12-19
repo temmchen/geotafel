@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.6.2 – 19.12.2026
+
+- **Jeder Start beginnt mit der grünen Tafel:** Die Geotafel öffnet jetzt immer eine frische Tafel in der gewählten
+  Vorgabe (grün mit Punktraster). Die zuletzt benutzte Tafel bleibt unter „Meine Tafeln“ und lässt sich dort wieder
+  öffnen. Wer lieber dort weitermacht, wo er aufgehört hat, schaltet in den Einstellungen „Immer mit leerer Tafel
+  starten“ aus.
+
 ## 1.6.1 – 19.12.2026
 
 - **Zweites Geodreieck direkt erreichbar:** In der Leiste des Geodreiecks steht der Knopf „2. Geodreieck“ – er holt das

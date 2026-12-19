@@ -8,6 +8,9 @@ export async function oeffne(page, suche = '') {
   await page.evaluate(async () => {
     localStorage.clear();
     if (indexedDB.databases) for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name);
+    // die Szenarien laden neu und erwarten die letzte Tafel zurück; „Immer mit leerer Tafel starten“ (Vorgabe seit
+    // 1.6.2) prüfen start-*.spec.js und zeichnen-cad.spec.js eigens
+    localStorage.setItem('geotafel.einstellungen', JSON.stringify({ startLeer: false, tafelVorgabe: 3 }));
   });
   await page.goto('./' + suche);
   await page.waitForFunction(() => window.geotafelBereit === true);
