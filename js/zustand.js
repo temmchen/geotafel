@@ -42,6 +42,7 @@ export const STANDARD_EINSTELLUNGEN = {
   glaettung: 0.5,           // 0 … 1
   formerkennung: false,     // Stift: am Ende kurz halten → Strecke, Kreis, Ellipse, Rechteck, Dreieck, Pfeil
   rasterFang: true,
+  rasterImmer: true,        // auf Raster- und Punktpapier immer am nächsten Rasterpunkt einrasten (auch vergrößert)
   winkelFang: true,
   objektFang: true,         // Einrasten beim Verschieben und Kopieren (Punkt auf Punkt, Kopf an Fuß, Raster)
   fangRadius: 14,           // Bildschirmpixel
@@ -50,8 +51,9 @@ export const STANDARD_EINSTELLUNGEN = {
   instrumentGroesse: 'normal', // normal | gross
   palette: 'standard',      // standard | farbenblind
   pxProMm: null,            // Kalibrierung der Echtgröße; null = 96 dpi
-  tafel: 'weiss',           // Vorgabe für neue Seiten
-  papier: 'karo5',
+  tafel: 'kreide',          // Vorgabe für neue Seiten: grüne Tafel mit Punktraster (bis 1.5.1: weiß, kariert)
+  papier: 'punkte',
+  tafelVorgabe: 2,          // Stand der Vorgabe; ältere gemerkte Einstellungen stellt ladeEinstellungen einmal um
   startLeer: false,         // beim Start immer eine leere Tafel (die letzte bleibt in „Meine Tafeln“)
   radierer: 'teil',         // teil | objekt
   radierGroesse: 6,         // mm
@@ -77,12 +79,25 @@ const SCHLUESSEL = 'geotafel.einstellungen';
 let speicher = null;
 try { speicher = (typeof localStorage !== 'undefined') ? localStorage : null; } catch (e) { speicher = null; }
 
+// true, wenn dieser Start die Vorgabe der Tafel einmalig umgestellt hat (siehe ladeEinstellungen)
+let umgestellt = false;
+export const tafelUmgestellt = () => umgestellt;
+
 export function ladeEinstellungen() {
   if (!speicher) return;
   try {
     const roh = JSON.parse(speicher.getItem(SCHLUESSEL) || '{}');
     for (const k of Object.keys(STANDARD_EINSTELLUNGEN)) if (k in roh) zustand.einstellungen[k] = roh[k];
     if (roh.stile) zustand.stile = roh.stile;
+    // einmalig: wer die Geotafel schon benutzt hat, startet neue Tafeln jetzt auch auf der grünen Punkttafel
+    if (Object.keys(roh).length && roh.tafelVorgabe !== 2) {
+      zustand.einstellungen.tafel = 'kreide';
+      zustand.einstellungen.papier = 'punkte';
+      zustand.einstellungen.tafelVorgabe = 2;
+      umgestellt = true;
+      // sofort merken: die Umstellung gilt genau einmal, danach zählt wieder, was man selbst wählt
+      try { speicher.setItem(SCHLUESSEL, JSON.stringify({ ...roh, tafel: 'kreide', papier: 'punkte', tafelVorgabe: 2 })); } catch (e) { /* voll oder gesperrt */ }
+    }
   } catch (e) { /* unlesbar → Standard */ }
 }
 

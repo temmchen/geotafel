@@ -69,6 +69,10 @@ function vorlaeufig(vor, z, zInfo, infos, k) {
 
 const ablauf = punktAblauf({
   anzahl: 3,
+  polar: true,
+  // der zweite Schenkel wird vom Scheitel aus gemessen, sein Winkel auf Wunsch ab dem ersten Schenkel
+  polarVon: (vor) => (vor.length === 2 ? vor[1] : vor[vor.length - 1]),
+  polarBezug: (vor) => (vor.length === 2 ? Math.atan2(-(vor[0][1] - vor[1][1]), vor[0][0] - vor[1][0]) : null),
   fangOpt: () => ({ von: null }),
   nachPunkt(punkte, infos, e, k) {
     if (punkte.length !== 2) return undefined;
@@ -98,6 +102,7 @@ const ablauf = punktAblauf({
 konstruktionsWerkzeug({
   id: 'winkel',
   taste: 'W',
+  polar: true,
   optionen: ['farbe', 'staerke'],
   stil: WINKEL_STIL,
   ...ablauf,

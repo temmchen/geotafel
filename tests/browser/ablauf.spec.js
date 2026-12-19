@@ -1,7 +1,7 @@
 // ablauf.spec.js – Konstruktionsablauf abspielen: Regler und Schrittknöpfe zeigen die Seite Schritt für Schritt in
 // der Reihenfolge des Zeichnens; Abspielen läuft bis zum Ende; das Dokument bleibt unverändert; Zeichnen beendet den Modus.
 import { test, expect } from '@playwright/test';
-import { oeffne, zustand, zieheWelt, objekte, dokJson, sammleFehler, ort } from './hilfen.js';
+import { oeffne, zustand, zieheWelt, objekte, dokJson, sammleFehler, ort, weisseTafel } from './hilfen.js';
 
 async function lege(page) {
   await zustand(page, (m) => {
@@ -43,6 +43,7 @@ test('Ablauf abspielen: Regler und Schrittknöpfe zeigen die Schritte in richtig
   const pixel = info.project.name !== 'iphone';   // am schmalen Handy liegen die Prüfpunkte außerhalb des Bilds
   const fehler = sammleFehler(page);
   await oeffne(page, '?lang=de');
+  await weisseTafel(page);       // die Pixelprüfung unten sucht dunkle Tinte auf hellem Grund
   await lege(page);
   const vorher = await dokJson(page);
   await oeffneAblauf(page);

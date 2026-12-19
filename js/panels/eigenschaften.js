@@ -14,13 +14,13 @@ import { stilOps, feldOps, gemeinsam, sperrOps } from '../kern/auswahl.js';
 import { winkelWert, winkelBogen } from '../modell/typen-geo.js';
 import { richtungGrad, winkelBei } from '../kern/geometrie.js';
 import { naechsterMassName } from '../kern/mass.js';
+import { SCHRAFFUREN, SCHRAFFUR_ABSTAND, musterSvg } from '../ansicht/schraffur.js';
 import { oeffneNamenEingabe } from './namen-eingabe.js';
 
 const EINHEIT_SCHLUESSEL = 'geotafel.eigenschaften.einheit';
 const FUELL_FARBEN = ['gelb', 'gruen', 'tuerkis', 'blau', 'violett', 'rosa', 'rot', 'orange', 'grau', 'tinte'];
 const ARTEN = { voll: '', strich: '5 3.5', punkt: '0.01 4.2', strichpunkt: '7 3.2 0.01 3.2' };
 const SPITZEN = ['keine', 'pfeil', 'punkt'];
-const SCHRAFFUREN = ['keine', 'linien', 'kreuz', 'punkte'];
 const MIT_PFEILEN = new Set(['strecke', 'strich', 'bogen']);
 const MIT_NAME = new Set(['punkt', 'winkel', 'mass']);
 const MIT_BESCHRIFTUNG = new Set(['strecke', 'gerade', 'halbgerade', 'polygon', 'rechteck', 'kreis', 'bogen', 'ellipse']);
@@ -46,14 +46,7 @@ function spitzeSvg(art, links) {
     `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/>${kopf}</svg>`;
 }
 
-function schraffurSvg(art) {
-  let innen = '';
-  if (art === 'linien' || art === 'kreuz') innen += '<path d="M4 14l8-8M4 20L18 6M10 20l8-8"/>';
-  if (art === 'kreuz') innen += '<path d="M4 10l8 8M4 4l14 14M10 4l8 8"/>';
-  if (art === 'punkte') innen += [[8, 8], [14, 8], [11, 12], [8, 16], [14, 16], [17, 12]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="1.2" fill="currentColor" stroke="none"/>`).join('');
-  return '<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" ' +
-    `stroke-width="1.4" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="1.5"/>${innen}</svg>`;
-}
+const schraffurSvg = musterSvg;
 
 const rad = (g) => g * GRAD;
 const richtungVon = (a, b) => richtungGrad(a[0], a[1], b[0], b[1]);
@@ -435,6 +428,19 @@ export function einrichten(k) {
     const gem = gemischtEl();
     zeile(s, t('eig.schraffur'), segment(SCHRAFFUREN.map((w) => ({ wert: w, text: t('eig.schraffur.' + w), svg: schraffurSvg(w) })),
       () => stilWert('schraffur', undefined, 'keine'), (w) => aendereStil({ schraffur: w === 'keine' ? null : w }), gem), gem);
+    // Winkel und Abstand des Musters (wie im CAD)
+    {
+      const g2 = gemischtEl();
+      zeile(s, t('eig.schraffur.winkel'), zahlfeld('°', () => stilWert('schraffurWinkel', undefined, 0),
+        (v, kk) => { if (!(Math.abs(v) <= 360)) return false; aendereStil({ schraffurWinkel: v === 0 ? null : v }, kk); return true; },
+        (v) => zahl(v, 1, { kuerzen: true }), g2, '', t('eig.schraffur.winkel')), g2);
+    }
+    {
+      const g3 = gemischtEl();
+      zeile(s, t('eig.schraffur.abstand'), zahlfeld('mm', () => stilWert('schraffurAbstand', undefined, SCHRAFFUR_ABSTAND),
+        (v, kk) => { if (!(v >= 0.5) || v > 50) return false; aendereStil({ schraffurAbstand: v }, kk); return true; },
+        (v) => zahl(v, 1, { kuerzen: true }), g3, '', t('eig.schraffur.abstand')), g3);
+    }
   }
 
   function beschriftung(o) {

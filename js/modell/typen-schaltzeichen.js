@@ -1,15 +1,18 @@
-// typen-schaltzeichen.js – Typ Schaltzeichen (rein, ohne DOM): kleine Bibliothek nach DIN EN 60617.
+// typen-schaltzeichen.js – Typ Schaltzeichen (rein, ohne DOM): Zeichen nach DIN EN 60617 und Mechanik-Symbole aus
+// der Bibliothek js/kern/symbolbib.js (SCHALT_ARTEN sind die zwölf Zeichen der Schnellwahl).
 //   schaltzeichen: { art, x, y, groesse (Länge von Anschluss zu Anschluss in mm), drehung? (Bogenmaß, mathematisch
 //                    positiv wie am Bildschirm), stil }
 // (x|y) ist die Mitte; die Anschlüsse liegen vor der Drehung links und rechts bei ±groesse/2. Bei 'masse' ist
 // (x|y) der Anschluss (das Zeichen hängt nach unten), bei 'knoten' der Punkt selbst.
 //   RASTER, aufRaster(v), anschluesse(o), leitungsPunkte(a, b) (rechtwinkliger Leitungszug im Raster)
 import { registriereTyp, abbilde, zerlege } from './objekte.js';
+import { BIB } from '../kern/symbolbib.js';
 
 export const SCHALT_ARTEN = ['widerstand', 'spule', 'kondensator', 'spannungsquelle', 'stromquelle', 'lampe', 'schalter', 'diode',
   'voltmeter', 'amperemeter', 'masse', 'knoten'];
 export const SCHALT_GROESSE = 20;
-export const SCHALT_STUFEN = [20, 30];
+export const SCHALT_STUFEN = [10, 20, 30, 40];
+const ERSTE = new Set(SCHALT_ARTEN);
 export const RASTER = 5;
 
 export const aufRaster = (v) => { const r = Math.round(v / RASTER) * RASTER; return r === 0 ? 0 : r; };
@@ -24,6 +27,8 @@ export function schaltKasten(o) {
   const g = o.groesse || SCHALT_GROESSE;
   if (o.art === 'knoten') return [-1.2, -1.2, 1.2, 1.2];
   if (o.art === 'masse') return [-0.2 * g, 0, 0.2 * g, 0.3 * g];
+  const d = ERSTE.has(o.art) ? null : BIB[o.art];
+  if (d) return d.kasten.map((v) => v * g);
   return [-g / 2, -0.24 * g, g / 2, 0.24 * g];
 }
 
@@ -31,7 +36,22 @@ export function schaltKasten(o) {
 export function anschluesse(o) {
   const g = o.groesse || SCHALT_GROESSE;
   if (o.art === 'knoten' || o.art === 'masse') return [[o.x, o.y]];
+  const d = BIB[o.art];
+  if (d) return d.anschluesse.map(([x, y]) => zuWelt(o, x * g, y * g));
   return [zuWelt(o, -g / 2, 0), zuWelt(o, g / 2, 0)];
+}
+
+/// Größe, bei der alle Anschlüsse des Zeichens im 5-mm-Raster liegen: die gewünschte, sonst die nächstgrößere Stufe
+/// (Zeichen mit Anschlüssen auf Viertelhöhe – Transistor, Gatter, Trafo … – brauchen 20 oder 40 mm), sonst die größte passende
+export function passendeGroesse(art, g = SCHALT_GROESSE) {
+  const d = BIB[art];
+  if (!d || d.bereich !== 'et') return g;
+  const passt = (s) => d.anschluesse.every(([x, y]) => Math.abs(x * s / 5 - Math.round(x * s / 5)) < 1e-9 && Math.abs(y * s / 5 - Math.round(y * s / 5)) < 1e-9);
+  if (passt(g)) return g;
+  const groesser = SCHALT_STUFEN.filter((s) => s > g && passt(s));
+  if (groesser.length) return groesser[0];
+  const kleiner = SCHALT_STUFEN.filter((s) => s < g && passt(s));
+  return kleiner.length ? kleiner[kleiner.length - 1] : g;
 }
 
 /// Leitung von a nach b im Raster: gerade oder mit einem rechten Winkel (zuerst die längere Richtung).

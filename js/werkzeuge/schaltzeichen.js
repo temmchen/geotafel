@@ -3,10 +3,11 @@
 // und Farbe in der Kontextleiste. Zählpfeile für Spannung und Strom setzt das Werkzeug Pfeil.
 import { registriereWerkzeug } from './register.js';
 import { neueId } from '../modell/objekte.js';
-import { SCHALT_ARTEN, SCHALT_GROESSE, SCHALT_STUFEN, aufRaster, leitungsPunkte } from '../modell/typen-schaltzeichen.js';
+import { SCHALT_ARTEN, SCHALT_GROESSE, SCHALT_STUFEN, aufRaster, leitungsPunkte, passendeGroesse } from '../modell/typen-schaltzeichen.js';
 import { zeichneSchaltzeichen } from '../ansicht/zeichner-schaltzeichen.js';
 import { STIFT_FARBEN } from '../ansicht/stile.js';
 import { registriereSymbol, hatSymbol } from '../oberflaeche/symbole.js';
+import { BIB, artenIn, symbolSvg } from '../kern/symbolbib.js';
 
 export const SCHALT_STIL = { farbe: 'tinte', staerke: 0.5, groesse: SCHALT_GROESSE, schaltart: 'widerstand', richtung: 0 };
 export const WAHL = ['leitung', ...SCHALT_ARTEN];
@@ -34,9 +35,11 @@ const SYMBOLE = {
   'schalt-richtung-270': P('M12 4v16M7 15l5 5 5-5'),
 };
 for (const [n, f] of Object.entries(SYMBOLE)) if (!hatSymbol(n)) registriereSymbol(n, f);
+// alle weiteren Zeichen der Bibliothek bekommen ihr Bild aus den Formen
+for (const a of artenIn('et')) if (!hatSymbol('schalt-' + a)) registriereSymbol('schalt-' + a, symbolSvg(a).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''));
 
 const stilVon = (k) => k.stil('schaltzeichen', SCHALT_STIL);
-const artVon = (k) => { const a = stilVon(k).schaltart; return WAHL.includes(a) ? a : 'widerstand'; };
+const artVon = (k) => { const a = stilVon(k).schaltart; return WAHL.includes(a) || (BIB[a] && BIB[a].bereich === 'et') ? a : 'widerstand'; };
 
 let lage = null;        // [x, y] der Vorschau (im Raster)
 let start = null;       // Anfang einer Leitung
@@ -51,7 +54,7 @@ function rasterOrt(e, k) {
 function zeichen(k, p) {
   const st = stilVon(k);
   const o = {
-    id: neueId(), typ: 'schaltzeichen', art: artVon(k), x: p[0], y: p[1], groesse: st.groesse || SCHALT_GROESSE,
+    id: neueId(), typ: 'schaltzeichen', art: artVon(k), x: p[0], y: p[1], groesse: passendeGroesse(artVon(k), st.groesse || SCHALT_GROESSE),
     stil: { farbe: st.farbe || 'tinte', staerke: st.staerke || 0.5, art: 'voll' },
   };
   const grad = Number(st.richtung) || 0;
@@ -76,12 +79,14 @@ registriereWerkzeug({
   optionen: ['farbe'],
   farben: STIFT_FARBEN,
   stil: SCHALT_STIL,
-  eigeneOptionen: () => [
+  eigeneOptionen: (k0) => [
+    { art: 'knopf', id: 'bibliothek', text: 'bib.oeffnen', symbol: 'bibliothek', setze: (k) => k.melde('symbolbib', { bereich: 'et', offen: true }) },
     {
       art: 'wahl', id: 'schaltart', text: 'schalt.art', kompakt: true,
-      werte: WAHL.map((a) => ({ wert: a, text: 'schalt.' + a, symbol: 'schalt-' + a })),
+      // Schnellwahl; ein Zeichen aus der Bibliothek steht zusätzlich dabei, solange es gewählt ist
+      werte: [...new Set([...WAHL, artVon(k0)])].map((a) => ({ wert: a, text: 'schalt.' + a, symbol: 'schalt-' + a })),
       lies: (k) => artVon(k),
-      setze: (k, w) => k.setzeStil('schaltzeichen', { schaltart: w }),
+      setze: (k, w) => { const alt = artVon(k); k.setzeStil('schaltzeichen', { schaltart: w }); if (!WAHL.includes(alt)) k.melde('kontextleiste'); },
     },
     {
       art: 'wahl', id: 'richtung', text: 'schalt.richtung', kompakt: true,

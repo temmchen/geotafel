@@ -313,6 +313,37 @@ export function schmiegeAn(z, kanten, linien, opt = {}) {
   return { x, y, winkel, kante: kante.id, linie, versatz: kante.versatz || 0 };
 }
 
+/// Führung für die Parallelverschiebung: liegt eine Kante des Instruments (lokal, { id, a, b }) genau an einer Linie
+/// (Welt, { a, b }, z. B. Kante eines zweiten Geodreiecks oder des Lineals) – parallel bis auf winkelTol Grad, höchstens
+/// abstand mm entfernt und mit gemeinsamer Länge von mindestens ueberlappung mm –, gleitet das Instrument beim
+/// Verschieben an dieser Linie entlang und behält seinen Winkel.
+/// → null oder { kante (id), linie, richtung: [dx, dy] (Einheitsvektor der Linie) }
+export function fuehrung(z, kanten, linien, opt = {}) {
+  const winkelTol = opt.winkelTol === undefined ? 0.6 : opt.winkelTol;
+  const abstand = opt.abstand === undefined ? 1.2 : opt.abstand;
+  const mind = opt.ueberlappung === undefined ? 5 : opt.ueberlappung;
+  let beste = null;
+  for (const kante of kanten) {
+    const a = weltPunkt(z, kante.a[0], kante.a[1]), b = weltPunkt(z, kante.b[0], kante.b[1]);
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len === 0) continue;
+    const wK = richtung(a, b);
+    for (const l of linien) {
+      const ll = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]);
+      if (ll === 0) continue;
+      if (Math.abs(richtungsDifferenz(richtung(l.a, l.b), wK)) > winkelTol) continue;
+      const r = [(l.b[0] - l.a[0]) / ll, (l.b[1] - l.a[1]) / ll];
+      const ta = (a[0] - l.a[0]) * r[0] + (a[1] - l.a[1]) * r[1], tb = (b[0] - l.a[0]) * r[0] + (b[1] - l.a[1]) * r[1];
+      const gemeinsam = Math.min(ll, Math.max(ta, tb)) - Math.max(0, Math.min(ta, tb));
+      if (gemeinsam < mind) continue;
+      const ab = Math.max(abstandZurGeraden(a, l.a, l.b), abstandZurGeraden(b, l.a, l.b));
+      if (ab > abstand || (beste && ab >= beste.ab)) continue;
+      beste = { ab, kante: kante.id, linie: l, richtung: r };
+    }
+  }
+  return beste ? { kante: beste.kante, linie: beste.linie, richtung: beste.richtung } : null;
+}
+
 function abstandZurGeraden(p, a, b) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (l === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);

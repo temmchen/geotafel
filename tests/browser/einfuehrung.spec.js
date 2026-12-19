@@ -250,7 +250,7 @@ test('Tour und Hilfe: Bildschirmfotos hell, dunkel, schmal – nichts überlappt
     await karte.getByRole('button', { name: 'Überspringen', exact: true }).click();
     await oeffneHilfe(page);
     // zu den Instrumenten blättern, damit Bewegung zu sehen ist
-    await page.locator('.hilfe-eintrag', { hasText: 'Geodreieck' }).scrollIntoViewIfNeeded();
+    await page.locator('.hilfe-eintrag', { hasText: 'Geodreieck' }).first().scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await page.screenshot({ path: BILDER + `hilfe-${thema}-${info.project.name}.png` });
     const breiten = await page.locator('.hilfe figure.ha').evaluateAll((l) => l.map((f) => f.getBoundingClientRect().width));

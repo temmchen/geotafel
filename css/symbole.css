@@ -1,0 +1,67 @@
+/* symbole.css – Polar-Eingabe (Zeile im Leistenstapel) und Fenster „Symbolbibliothek“. */
+
+/* Polar-Eingabe: Länge und Winkel */
+.gt-polar {
+  display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 8px;
+  background: var(--flaeche); color: var(--schrift); border-radius: var(--radius); box-shadow: var(--schatten);
+  max-width: 100%; box-sizing: border-box;
+}
+.gt-polar[hidden], html[data-eingeklappt] .gt-polar, html[data-handy] .gt-polar { display: none; }
+html[data-leiste="links"] .gt-polar, html[data-leiste="rechts"] .gt-polar { flex-direction: column; align-items: stretch; align-self: flex-start; }
+.gt-polar-kopf { display: flex; align-items: center; color: var(--schrift-leise); }
+.gt-polar-kopf .symbol, .gt-polar-knopf .symbol { width: 22px; height: 22px; }
+.gt-polar-feld { display: flex; align-items: center; gap: 4px; min-height: calc(var(--ziel) - 8px); padding: 0 6px; border: var(--randbreite, 1px) solid var(--rand); border-radius: 10px; background: var(--flaeche-2); cursor: text; }
+.gt-polar-feld.gt-fest { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
+.gt-polar-name, .gt-polar-einheit { font-size: 0.85em; color: var(--schrift-leise); white-space: nowrap; }
+.gt-polar-feld input {
+  width: 4.2em; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--schrift);
+  font: inherit; font-size: 1.05em; font-variant-numeric: tabular-nums; text-align: right; padding: 4px 0;
+}
+.gt-polar-feld:focus-within { outline: 3px solid var(--akzent); outline-offset: 1px; }
+.gt-polar-feld input::placeholder { color: var(--schrift-leise); opacity: 0.75; }
+.gt-polar-knopf {
+  display: inline-flex; align-items: center; justify-content: center; min-width: calc(var(--ziel) - 8px); min-height: calc(var(--ziel) - 8px);
+  border: 0; border-radius: 10px; background: transparent; color: var(--schrift); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.gt-polar-knopf[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-schrift); }
+.gt-polar-knopf:focus-visible { outline: 3px solid var(--akzent); outline-offset: -3px; }
+@media (hover: hover) { .gt-polar-knopf:hover { background: var(--flaeche-2); } .gt-polar-knopf[aria-pressed="true"]:hover { background: var(--akzent); } }
+.gt-polar-wartet { animation: gt-polar-wink 0.9s ease; }
+@keyframes gt-polar-wink { 0%, 100% { box-shadow: var(--schatten); } 30%, 70% { box-shadow: 0 0 0 3px var(--akzent); } }
+@media (prefers-reduced-motion: reduce) { .gt-polar-wartet { animation: none; outline: 3px solid var(--akzent); } }
+@media (max-width: 520px) {
+  .gt-polar { gap: 4px; padding: 3px 5px; }
+  .gt-polar-kopf { display: none; }
+  .gt-polar-feld input { width: 3.3em; }
+}
+
+/* Fenster „Symbolbibliothek“ */
+.bib { display: flex; flex-direction: column; gap: 12px; padding: 12px; color: var(--schrift); }
+.bib-kopf { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 1; background: var(--flaeche); padding-bottom: 6px; }
+.bib-reiter { display: flex; gap: 6px; }
+.bib-reiterknopf {
+  flex: 1 1 0; min-height: var(--ziel); padding: 6px 10px; border: var(--randbreite, 1px) solid var(--rand); border-radius: var(--radius);
+  background: var(--flaeche-2); color: var(--schrift); font: inherit; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.bib-reiterknopf[aria-selected="true"] { background: var(--akzent); color: var(--akzent-schrift); border-color: var(--akzent); }
+.bib-suche {
+  min-height: var(--ziel); padding: 6px 12px; border: var(--randbreite, 1px) solid var(--rand); border-radius: var(--radius);
+  background: var(--flaeche-2); color: var(--schrift); font: inherit; box-sizing: border-box; width: 100%;
+}
+.bib-hinweis, .bib-leer { margin: 0; color: var(--schrift-leise); font-size: 0.92em; line-height: 1.35; }
+.bib-seite { display: flex; flex-direction: column; gap: 14px; }
+.bib-seite[hidden], .bib-gruppe[hidden], .bib-kachel[hidden], .bib-leer[hidden] { display: none; }
+.bib-gruppe h3 { margin: 0 0 8px; font-size: 1em; }
+.bib-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4em, 1fr)); gap: 8px; }
+.bib-kachel {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: var(--ziel); padding: 8px 4px;
+  border: var(--randbreite, 1px) solid var(--rand); border-radius: var(--radius); background: var(--flaeche-2);
+  color: var(--schrift); font: inherit; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.bib-kachel.aktuell { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent); }
+.bib-bild { display: flex; align-items: center; justify-content: center; }
+.bib-bild .symbol { width: 46px; height: 46px; }
+.bib-name { font-size: 0.82em; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+.bib-kachel:focus-visible, .bib-reiterknopf:focus-visible, .bib-suche:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+@media (hover: hover) { .bib-kachel:hover { border-color: var(--akzent); } }
+@media (max-width: 520px) { .bib-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

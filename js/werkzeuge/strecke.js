@@ -15,6 +15,38 @@ const MIN_LAENGE = 0.3;    // mm; kürzere Züge ergeben nichts
 
 const laenge = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
+/// Richtung (Bogenmaß) einer Strecke, Halbgeraden oder Vieleckseite, die im Punkt p endet oder beginnt – vom Punkt
+/// weg; null, wenn dort nichts anliegt. Für „Winkel ab der letzten Strecke“ und das Winkelmaß an einem Scheitel.
+export function anliegendeRichtung(objekte, p, tol = 0.05) {
+  const nah = (q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= tol;
+  const weg = (q) => Math.atan2(-(q[1] - p[1]), q[0] - p[0]);
+  for (let i = objekte.length - 1; i >= 0; i--) {
+    const o = objekte[i];
+    if (o.versteckt) continue;
+    if ((o.typ === 'strecke' || o.typ === 'halbgerade' || o.typ === 'vektor' || o.typ === 'mechanik') && o.von && o.bis) {
+      if (nah(o.von) && !nah(o.bis)) return weg(o.bis);
+      if (nah(o.bis) && !nah(o.von) && o.typ !== 'halbgerade') return weg(o.von);
+    } else if (o.typ === 'polygon' && Array.isArray(o.punkte)) {
+      const n = o.punkte.length / 2;
+      for (let j = 0; j < n; j++) {
+        if (!nah([o.punkte[2 * j], o.punkte[2 * j + 1]])) continue;
+        const v = j > 0 ? j - 1 : (o.geschlossen ? n - 1 : (n > 1 ? 1 : -1));
+        if (v >= 0) return weg([o.punkte[2 * v], o.punkte[2 * v + 1]]);
+      }
+    }
+  }
+  return null;
+}
+
+/// eingeschlossener Winkel (Grad, 0 … 180) zwischen der anliegenden Strecke in a und der neuen Strecke a → b; oder null
+export function scheitelWinkel(objekte, a, b) {
+  const r = anliegendeRichtung(objekte, a);
+  if (r === null || (a[0] === b[0] && a[1] === b[1])) return null;
+  let d = Math.abs(Math.atan2(-(b[1] - a[1]), b[0] - a[0]) - r) * 180 / Math.PI;
+  d %= 360;
+  return d > 180 ? 360 - d : d;
+}
+
 /// Live-Maß einer Strecke: „7,3 cm · 30°“
 export function streckenMass(a, b) {
   return `${laengeCm(laenge(a, b))} · ${winkelGrad(streckenWinkel(a, b), 0)}`;
@@ -31,7 +63,14 @@ function linienWerkzeug(id, typ, def) {
     anzahl: 2,
     ziehenBei: (i) => i === 0,
     kante: true,
-    mass: (vor, z) => (typ === 'strecke' ? streckenMass(vor[0], z) : winkelGrad(streckenWinkel(vor[0], z), 0)),
+    polar: true,
+    polarBezug: (vor, k) => anliegendeRichtung(k.seite().objekte, vor[0]),
+    mass(vor, z, e, k) {
+      if (typ !== 'strecke') return winkelGrad(streckenWinkel(vor[0], z), 0);
+      // beginnt die Strecke am Ende einer anderen, steht der eingeschlossene Winkel dabei (Winkel zeichnen)
+      const w = k ? scheitelWinkel(k.seite().objekte, vor[0], z) : null;
+      return streckenMass(vor[0], z) + (w === null ? '' : ` · ∠ ${winkelGrad(w, 1, { kuerzen: true })}`);
+    },
     vorschau(ctx, u, vor, z, e, k) {
       if (!z) return;
       const o = { typ, von: vor[0], bis: z, stil: objektStil(stilVon(k)) };
@@ -52,6 +91,7 @@ function linienWerkzeug(id, typ, def) {
   return konstruktionsWerkzeug({
     id,
     kantenfang: true,
+    polar: true,
     ...def,
     stil: standard,
     ...ablauf,
@@ -88,6 +128,7 @@ function vieleck() {
 
   const ablauf = punktAblauf({
     anzahl: Infinity,
+    polar: true,
     // die schon gesetzten Ecken fangen (vor allem die erste, um zu schließen)
     fangOpt: (vor) => ({ punkte: vor.map((p) => [p[0], p[1], 'ende']) }),
     mass: (vor, z) => streckenMass(vor[vor.length - 1], z),
@@ -119,6 +160,7 @@ function vieleck() {
 
   return konstruktionsWerkzeug({
     id: 'polygon',
+    polar: true,
     stil: POLYGON_STIL,
     ...ablauf,
     // Doppeltipp schließt erst ab drei Ecken (sonst wäre der erste Tipp eines neuen Vielecks, der kurz nach dem

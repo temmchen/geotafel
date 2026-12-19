@@ -6,7 +6,7 @@
 // Auf temmchen.github.io teilen sich mehrere Apps den Ursprung: nur Zwischenspeicher mit „geotafel-“ anfassen
 // und nur Anfragen innerhalb des eigenen Bereichs (scope) beantworten.
 // Die Dateiliste pflegt `node tests/sw-liste.mjs --schreiben`.
-const VERSION = '1.5.1';
+const VERSION = '1.6.0';
 const PREFIX = 'geotafel-';
 const CACHE = PREFIX + VERSION;
 
@@ -36,6 +36,7 @@ const FILES = [
   'css/rechner.css',
   'css/schaltung.css',
   'css/seiten.css',
+  'css/symbole.css',
   'css/tafeln.css',
   'css/text.css',
   'css/themen.css',
@@ -64,6 +65,7 @@ const FILES = [
   'js/ansicht/zeichner-gruppe.js',
   'js/ansicht/zeichner-koerper.js',
   'js/ansicht/zeichner-mass.js',
+  'js/ansicht/zeichner-mechanik.js',
   'js/ansicht/zeichner-pfeile.js',
   'js/ansicht/zeichner-schaltzeichen.js',
   'js/ansicht/zeichner-text.js',
@@ -73,6 +75,7 @@ const FILES = [
   'js/app.js',
   'js/eingabe/fangen.js',
   'js/eingabe/geisterklick.js',
+  'js/eingabe/polar.js',
   'js/eingabe/tastatur.js',
   'js/eingabe/zeiger-ereignisse.js',
   'js/export/drucken.js',
@@ -95,6 +98,8 @@ const FILES = [
   'js/kern/beschriftung.js',
   'js/kern/diagramm.js',
   'js/kern/fang.js',
+  'js/kern/flaeche.js',
+  'js/kern/formel-einfach.js',
   'js/kern/formelsatz.js',
   'js/kern/formerkennung.js',
   'js/kern/geometrie.js',
@@ -110,6 +115,7 @@ const FILES = [
   'js/kern/lasso.js',
   'js/kern/mass.js',
   'js/kern/pdfseiten.js',
+  'js/kern/polar.js',
   'js/kern/praesentieren.js',
   'js/kern/radieren.js',
   'js/kern/rechner.js',
@@ -120,6 +126,7 @@ const FILES = [
   'js/kern/schaltung-rechenweg.js',
   'js/kern/schaltung.js',
   'js/kern/schnitt.js',
+  'js/kern/symbolbib.js',
   'js/kern/transformation.js',
   'js/kern/umgebung.js',
   'js/kern/vektor.js',
@@ -164,6 +171,7 @@ const FILES = [
   'js/modell/typen-gruppe.js',
   'js/modell/typen-koerper.js',
   'js/modell/typen-mass.js',
+  'js/modell/typen-mechanik.js',
   'js/modell/typen-pfeil.js',
   'js/modell/typen-schaltzeichen.js',
   'js/modell/typen-stempel.js',
@@ -192,6 +200,7 @@ const FILES = [
   'js/pakete/praesentieren.js',
   'js/pakete/rechner.js',
   'js/pakete/schaltung.js',
+  'js/pakete/symbole.js',
   'js/pakete/tafelwahl.js',
   'js/panels/ablauf.js',
   'js/panels/achsenkreuz.js',
@@ -213,6 +222,7 @@ const FILES = [
   'js/panels/schaltung.js',
   'js/panels/seiten.js',
   'js/panels/stoppuhr.js',
+  'js/panels/symbolbib.js',
   'js/panels/tafel-wahl.js',
   'js/panels/tafeln.js',
   'js/panels/tour.js',
@@ -252,6 +262,7 @@ const FILES = [
   'js/sprachen/schaltzeichen.js',
   'js/sprachen/seiten.js',
   'js/sprachen/speicher.js',
+  'js/sprachen/symbole.js',
   'js/sprachen/vektor.js',
   'js/sprachen/zeichnen.js',
   'js/sprachen/zeiger.js',
@@ -271,6 +282,7 @@ const FILES = [
   'js/werkzeuge/laser.js',
   'js/werkzeuge/lebendig.js',
   'js/werkzeuge/masse.js',
+  'js/werkzeuge/mechanik.js',
   'js/werkzeuge/pfeil.js',
   'js/werkzeuge/punkt.js',
   'js/werkzeuge/radierer.js',
@@ -282,6 +294,7 @@ const FILES = [
   'js/werkzeuge/strecke.js',
   'js/werkzeuge/text.js',
   'js/werkzeuge/vektor.js',
+  'js/werkzeuge/vieleck.js',
   'js/werkzeuge/winkel.js',
   'js/werkzeuge/zeigen.js',
   'js/werkzeuge/zeiger.js',

@@ -1,5 +1,50 @@
 # Änderungen
 
+## 1.6.0 – 19.12.2026
+
+- **Länge und Winkel eintippen (Polar-Eingabe wie im CAD):** Bei Strecke, Gerade, Halbgerade, Vieleck, Kreis, Winkel,
+  Vektor, Pfeil, Mechanik und den neuen Werkzeugen steht eine kleine Zeile mit den Feldern „Länge“ (cm) und „Winkel“ (°).
+  Ersten Punkt tippen, Werte eingeben, Eingabetaste – fertig. Ein einzelner Wert bindet nur die Länge oder nur die
+  Richtung, der Rest folgt dem Zeiger. „5<30“ in einem Feld setzt beides; Ziffern, die man während des Zeichnens einfach
+  tippt, landen im Feld Länge. Der Winkel zählt wahlweise ab der Waagerechten oder ab der letzten Strecke (dem ersten
+  Schenkel, der vorigen Seite). Beim Kreis ist die Länge der Radius.
+- **Winkel zeichnen:** neues Werkzeug – Scheitel, erster Schenkel, zweiter Schenkel (ziehen oder Länge und Winkel
+  eintippen); gezeichnet werden beide Schenkel und der Winkelbogen mit Gradzahl. Die Strecke zeigt beim Ziehen
+  zusätzlich den Winkel zur anliegenden Strecke an.
+- **Punkte immer treffen:** Auf Punktraster, Karo- und Millimeterpapier rasten alle Zeichenwerkzeuge (Strecke, Winkel, Vektor,
+  Pfeil, Schaltzeichen, Mechanik, Zirkel) jetzt in jeder Vergrößerung auf dem nächsten Rasterpunkt ein (bisher nur in dessen Nähe). Punkte, Enden, Schnittpunkte und
+  Linien haben weiter Vorrang; abschaltbar in den Einstellungen („Immer am Raster einrasten“).
+- **Regelmäßiges Vieleck:** Dreieck bis 60-Eck, über Umkreis, Inkreis oder Seitenlänge; Eckenzahl mit Schnellwahl und
+  − / +.
+- **Schraffur wie im CAD:** neues Werkzeug – in eine geschlossene Figur tippen schraffiert sie, oder eine Fläche Punkt
+  für Punkt umfahren. Elf Muster (schräg, gegenläufig, waagrecht, senkrecht, gekreuzt, kariert, Doppellinie,
+  gestrichelt, Mauerwerk, Punkte), Winkel und Linienabstand frei wählbar – auch nachträglich in den Eigenschaften.
+- **Symbolbibliothek Elektrotechnik:** 80 Schaltzeichen nach DIN EN 60617 in neun Gruppen mit Suche – unter anderem
+  Batterie mit Plus- und Minuspol, mehrzellige Batterie, Gleich- und Wechselspannungsquelle, Generator (G, G=, G~, G3~),
+  Solarzelle, Wattmeter (auch mit Strom- und Spannungspfad), Ohmmeter, Frequenzmesser, cos-φ-Messer, Galvanometer,
+  Oszilloskop, Zähler, Potentiometer, NTC, PTC, VDR, LDR, Sicherung, Erde, Schutzleiter, Transformator, Elko, LED,
+  Fotodiode, Z-Diode, Schottky-Diode, Thyristor, Diac, Triac, Transistoren (NPN, PNP, N- und P-MOSFET),
+  Brückengleichrichter, Operationsverstärker, Öffner, Wechsler, Taster, Relais, Motoren (M, M=, M~, M3~), Lautsprecher,
+  Summer und die Logikgatter UND, ODER, NICHT, NAND, NOR, XOR, XNOR. Vier Größen (10, 20, 30, 40 mm); die Anschlüsse
+  liegen immer im 5-mm-Raster.
+- **Mechanik (neu, neben den Schaltzeichen):** Festlager, Loslager (auch mit Rollen), Einspannung, Pendelstütze,
+  Federlager, Gelenk, Bolzen, Kraftpfeil, Moment links- und rechtsdrehend, Kräftepaar, Schwerpunkt, feste und lose Rolle,
+  Rad, Kiste, Wagen, Keil, Achsenkreuze und Drehsinn als Zeichen; dazu von Punkt zu Punkt: Balken, Träger, Stab, Seil,
+  Feder, Dämpfer, Streckenlast, Dreieckslast, schraffierter Boden, Wirkungslinie, Mittellinie und „Kraft“ (Kraftvektor
+  F₁, F₂ … mit Maßstab 1 cm ≙ 10 N). Lager rasten an Balkenenden ein; Längen und Winkel lassen sich eintippen.
+- **Geodreieck und Winkelmesser:** neuer Knopf „Strich“ (Strecke mit eingetippter Länge ab dem Nullpunkt) und neuer
+  Knopf „Winkel“ – der Winkel zur Marke wird als Segment gezeichnet: beide Schenkel mit Bogen und Gradzahl. Der
+  Winkelmesser fragt ohne Marke nach der Gradzahl.
+- **Zweites Geodreieck für die Parallelverschiebung:** Liegt eine Kante des einen Geodreiecks an einer Kante des
+  anderen (oder am Lineal), gleitet es beim Verschieben an ihr entlang und behält seinen Winkel – so verschiebt man
+  Kräfte, Vektoren und Zeiger parallel. Das Werkzeug Vektor zeichnet jetzt auch direkt an einer Instrumentkante entlang.
+- **Formeln ohne LaTeX:** Das Formelfenster hat die Schreibweisen „Einfach“ und „LaTeX“. Einfach heißt: tippen wie im
+  Formel-Editor einer Textverarbeitung – `U/I`, `(a+b)/(c+d)`, `sqrt(x)`, `x^2`, `R_1`, `U_eff`, `alpha`, `omega`,
+  `*`, `<=`, `+-`, `sin(x)`, `vec(a)`, `wurzel(3; x)`. Die Knöpfe fügen passende Bausteine ein, die Vorschau zeigt sofort
+  das Ergebnis. LaTeX bleibt unverändert möglich; eine einfach getippte Formel öffnet beim Bearbeiten wieder so.
+- **Start auf der grünen Tafel mit Punkten:** Neue Tafeln beginnen auf der grünen Tafel mit Punktraster (bisher weiß,
+  kariert). Wer lieber etwas anderes hat, wählt es unter „Tafel wählen“ – das gilt dann für alle weiteren neuen Tafeln.
+
 ## 1.5.1 – 18.12.2026
 
 - **Achsenkreuz – Ausgleichskurve von selbst:** Es genügt, die Messpunkte als „x y“ je Zeile einzutippen. Die Punkte

@@ -2,6 +2,8 @@
 // dieser Stelle, Tipp auf eine Formel bearbeitet sie; Doppeltipp auf eine Formel (Werkzeug Formel oder Auswahl)
 // öffnet sie ebenfalls. Jede Übernahme ist EINE Operation (Rückgängig ein Schritt). Ein leeres Feld beim
 // Bearbeiten löscht die Formel.
+// Eingabe wahlweise einfach (U/I, sqrt(x), x^2 – wie im Formel-Editor) oder als LaTeX; gespeichert wird LaTeX, bei der
+// einfachen Eingabe zusätzlich der getippte Text im Feld `einfach`.
 // app.js ruft einrichten(k) auf: Neuzeichnen, sobald KaTeX eine Formel fertig gemessen hat, und der Doppeltipp.
 import { registriereWerkzeug } from './register.js';
 import { neueId, treffer } from '../modell/objekte.js';
@@ -39,7 +41,7 @@ export function neueFormel(k, x, y, sx, sy) {
   oeffneFormelEingabe(k, {
     latex: '',
     ...fensterPunkt(k, sx, sy),
-    uebernehmen: async (latex) => {
+    uebernehmen: async (latex, einfach) => {
       if (!latex) return;
       const liste = await formelBereit(latex);
       const g = st.groesse || FORMEL_GROESSE;
@@ -47,6 +49,7 @@ export function neueFormel(k, x, y, sx, sy) {
         id: neueId(), typ: 'formel', x, y: y - (liste.h * g) / 2, latex, groesse: g,
         masse: [liste.b, liste.h], stil: { farbe: st.farbe || 'tinte' },
       };
+      if (einfach) o.einfach = einfach;       // getippter Text der einfachen Eingabe (zum Weiterbearbeiten)
       k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: o });
     },
   });
@@ -58,14 +61,17 @@ export function bearbeiteFormel(k, o) {
   const [sx, sy] = k.kamera.zuSchirm(o.x, o.y);
   oeffneFormelEingabe(k, {
     latex: o.latex || '',
+    einfach: o.einfach || '',
     loeschen: true,
     ...fensterPunkt(k, sx, sy),
-    uebernehmen: async (latex) => {
+    uebernehmen: async (latex, einfach) => {
       if (!k.seite().objekte.some((x) => x.id === o.id)) return;
       if (!latex) { k.fuehreAus({ art: 'entfernen', seite, id: o.id }); return; }
-      if (latex === o.latex) return;
+      if (latex === o.latex && (einfach || null) === (o.einfach || null)) return;
       const liste = await formelBereit(latex);
-      k.fuehreAus({ art: 'aendern', seite, id: o.id, felder: { latex, masse: [liste.b, liste.h] } });
+      const felder = { latex, masse: [liste.b, liste.h] };
+      if (einfach || o.einfach) felder.einfach = einfach || undefined;
+      k.fuehreAus({ art: 'aendern', seite, id: o.id, felder });
     },
   });
 }

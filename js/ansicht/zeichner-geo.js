@@ -121,6 +121,8 @@ function zugZeichnen(ctx, o, u, p, geschlossen) {
   if (geschlossen) {
     ctx.closePath();
     fuelle(ctx, o, u);
+    // reine Schraffurfläche (Werkzeug Schraffur ohne Rand): kein Umriss
+    if (o.stil && o.stil.rand === false && (o.stil.schraffur || o.stil.fuellung)) return;
   }
   setzeStrich(ctx, o, u);
   ctx.stroke();

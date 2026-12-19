@@ -3,7 +3,7 @@
 //   art: 'punkt' | 'ende' | 'schnitt' | 'mitte' | 'zentrum' | 'linie' | 'raster' | 'winkel' | 'frei'
 //   quellen = { objekte: [Objekte der Seite], linien: [Linien (schnitt.js), wahlweise mit id], punkte: [[x, y, art]] }
 //   opt = { radius (mm), raster (mm oder 0), ausser (Set von ids), arten (Set oder null), von: [x, y],
-//           winkelSchritt (Grad oder 0) }
+//           winkelSchritt (Grad oder 0), rasterImmer (Raster auch außerhalb des Radius) }
 // Rangfolge: 1. Punkte, Endpunkte, Schnittpunkte (der nächste); 2. Mittelpunkte und Zentren; 3. auf einer Linie
 // (mit von + winkelSchritt bevorzugt der Schnitt des Winkelstrahls mit der Linie); 4. Raster; 5. Winkel-Fang
 // (höchstens 3° Abweichung, Länge bleibt); 6. frei. Versteckte Objekte fangen nicht, gesperrte schon.
@@ -90,7 +90,8 @@ export function fange(x, y, quellen = {}, opt = {}) {
   // Raster
   if (opt.raster > 0 && erlaubt('raster')) {
     const gx = Math.round(x / opt.raster) * opt.raster, gy = Math.round(y / opt.raster) * opt.raster;
-    if (Math.hypot(gx - x, gy - y) <= R) return { x: gx, y: gy, art: 'raster', objekte: [] };
+    // rasterImmer: auf Raster- und Punktpapier zählt immer der nächste Rasterpunkt (auch stark vergrößert)
+    if (opt.rasterImmer || Math.hypot(gx - x, gy - y) <= R) return { x: gx, y: gy, art: 'raster', objekte: [] };
   }
 
   // Winkel-Fang

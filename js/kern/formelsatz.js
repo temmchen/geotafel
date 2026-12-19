@@ -118,7 +118,7 @@ function dezimalkomma(t) {
 }
 
 const J_DAVOR_NICHT = /^[A-Za-z_^]$/;
-const J_DANACH = new Set(['\\omega', '\\varphi', '\\phi', '\\alpha', '\\beta', '\\vartheta', '\\theta', '\\psi', '\\cdot', '\\underline']);
+const J_DANACH = new Set(['\\omega', '\\varphi', '\\phi', '\\alpha', '\\beta', '\\vartheta', '\\theta', '\\psi', '\\cdot', '\\underline', '\\left']);
 
 /// imaginäre Einheit: ein einzelnes j vor „(“, einer Ziffer, ω, φ, X oder B (j(…), j5, jωL, jX_L) wird aufrecht
 function imaginaer(t) {

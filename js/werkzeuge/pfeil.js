@@ -123,6 +123,7 @@ function aufraeumen(k) {
 
 registriereWerkzeug({
   id: 'pfeil',
+  polar: true,      // Länge und Winkel eintippen (eingabe/polar.js)
   gruppe: 'zeichnen',
   einfach: false,   // einfache Ansicht: nur Stift, Textmarker, Radierer, Geodreieck, Zirkel (Abschnitt 5)
   zeiger: 'crosshair',
@@ -174,6 +175,7 @@ registriereWerkzeug({
     } else {
       const f = k.fang(e, { von: druck.von });
       druck.bis = [f.x, f.y];
+      if (k.polar && k.polar.gebunden()) { druck.bis = k.polar.wendeAn(druck.von, druck.bis); k.fangAus(); }
       if (druck.weit) k.zeigeMass(laengeCm(laenge(druck.von, druck.bis)), druck.bis[0], druck.bis[1]);
     }
     k.plane('aktiv');
@@ -191,6 +193,10 @@ registriereWerkzeug({
     }
     const art = modus(k);
     let { von, bis } = d;
+    // Länge (und Winkel) getippt: ein Tipp setzt den Pfeil am Anfangspunkt
+    if (!d.weit && art !== 'callout' && art !== 'strom' && k.polar && k.polar.gebunden() && k.polar.werte().l > 0) {
+      bis = k.polar.wendeAn(von, [von[0] + 1, von[1]]);
+    }
     aufraeumen(k);
     if (art === 'callout') {
       // gezogen: Spitze am Anfang des Zugs, Kasten am Ende; angetippt: nur der Kasten (Spitze später herausziehen)

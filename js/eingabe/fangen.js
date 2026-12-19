@@ -32,6 +32,7 @@ export function einrichten(k) {
     const r = fange(x, y, { objekte: seite.objekte, linien, punkte: opt.punkte || [] }, {
       radius,
       raster: (e.rasterFang && opt.raster !== false) ? rasterSchritt(seite) : 0,
+      rasterImmer: e.rasterImmer !== false && !opt.rasterNah,
       ausser: opt.ausser || null,
       arten: opt.arten || null,
       von: opt.von || null,

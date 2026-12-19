@@ -366,7 +366,8 @@ export const MOTIVE = {
 /// feste Zuordnung Kennung → Motiv (Werkzeuge und Aktionen der Grundausstattung)
 const DIREKT = {
   stift: 'stift', marker: 'marker', radierer: 'radierer', auswahl: 'auswahl', hand: 'hand',
-  geodreieck: 'geodreieck', lineal: 'lineal', winkelmesser: 'winkelmesser', zirkel: 'zirkel',
+  geodreieck: 'geodreieck', geodreieck2: 'geodreieck', lineal: 'lineal', winkelmesser: 'winkelmesser', zirkel: 'zirkel',
+  vieleckn: 'polygon', winkelzeichnen: 'winkel', schraffur: 'rechteck', mechanik: 'stempel', symbolbib: 'vorlagen',
   punkt: 'punkt', strecke: 'linie', gerade: 'gerade', halbgerade: 'halbgerade', polygon: 'polygon', kreis: 'kreis',
   bogen: 'bogen', ellipse: 'ellipse', rechteck: 'rechteck', winkel: 'winkel', mittelpunkt: 'mittelpunkt',
   mittelsenkrechte: 'mittelsenkrechte', lot: 'lot', parallele: 'parallele', winkelhalbierende: 'winkelhalbierende',

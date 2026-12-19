@@ -13,6 +13,20 @@ export async function oeffne(page, suche = '') {
   await page.waitForFunction(() => window.geotafelBereit === true);
 }
 
+/// stellt die aktuelle Seite ohne Rückgängig-Schritt auf weißes Karopapier (Vorgabe bis 1.5.1) – für Szenarien, die
+/// Pixel oder Kontraste auf hellem Grund prüfen; die App startet seit 1.6.0 auf der grünen Punkttafel
+export async function weisseTafel(page) {
+  await page.evaluate(async () => {
+    const m = await import(new URL('js/zustand.js', document.baseURI).href);
+    const s = m.aktuelleSeite();
+    s.tafel = 'weiss';
+    s.papier = 'karo5';
+    m.melde('seite');
+    m.melde('seiten');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+}
+
 /// Zugriff auf den Zustand der laufenden App
 export async function zustand(page, fn, arg) {
   return page.evaluate(async ({ quelle, arg: a }) => {

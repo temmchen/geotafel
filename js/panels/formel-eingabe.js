@@ -1,7 +1,11 @@
-// formel-eingabe.js – Eingabefenster des Formel-Werkzeugs: LaTeX-Feld, Live-Vorschau (KaTeX-HTML im Fenster)
-// und Knopfleiste für alle, die kein LaTeX kennen. Das Fenster erscheint nahe der angetippten Stelle und bleibt
+// formel-eingabe.js – Eingabefenster des Formel-Werkzeugs: Eingabefeld, Live-Vorschau (KaTeX-HTML im Fenster)
+// und Knopfleiste. Zwei Schreibweisen, oben umschaltbar:
+//   „Einfach“  – wie im Formel-Editor einer Textverarbeitung: U/I, sqrt(x), x^2, R_1, alpha (js/kern/formel-einfach.js)
+//   „LaTeX“    – LaTeX-Befehle wie bisher
+// Die Tafel speichert immer LaTeX; zur einfachen Eingabe merkt sich die Formel zusätzlich den getippten Text. Das Fenster erscheint nahe der angetippten Stelle und bleibt
 // über der Bildschirmtastatur (visualViewport); unter 600 px Breite liegt es als Blatt am unteren Rand.
-//   oeffneFormelEingabe(k, { latex, sx, sy (Fensterpunkt), loeschen?: true, uebernehmen(latex), abbrechen?() })
+//   oeffneFormelEingabe(k, { latex, einfach? (getippter Text der einfachen Eingabe), sx, sy (Fensterpunkt),
+//                            loeschen?: true, uebernehmen(latex, einfach | null), abbrechen?() })
 //   schliesseFormelEingabe(), formelEingabeOffen(), uebernimmFormelEingabe()
 import { t, beiSprachwechsel } from '../i18n.js';
 import { symbol } from '../oberflaeche/symbole.js';
@@ -10,6 +14,15 @@ import {
   ladeKatex, katexOptionen, vorbereiteLatex, mitPlatzhaltern, KNOEPFE, GRIECHISCH, fuegeGeruestEin,
   tabZiel, fehlerText,
 } from '../kern/formelsatz.js';
+import { einfachZuLatex, EINFACH_KNOEPFE, fuegeEinfachEin, einfachTabZiel } from '../kern/formel-einfach.js';
+
+const MODUS_SCHLUESSEL = 'geotafel.formel.modus';
+let modus = 'einfach';    // 'einfach' | 'latex'
+function gemerkterModus() {
+  try { return localStorage.getItem(MODUS_SCHLUESSEL) === 'latex' ? 'latex' : 'einfach'; } catch (e) { return 'einfach'; }
+}
+/// LaTeX zum Text im Feld (in der einfachen Schreibweise umgesetzt)
+const latexVon = (text) => (modus === 'einfach' ? einfachZuLatex(text) : text);
 
 let el = null;            // Wurzel des Fensters
 let teile = null;         // { feld, vorschau, meldung, griechisch, loeschen }
@@ -40,8 +53,9 @@ function texte() {
   for (const n of el.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
   for (const n of el.querySelectorAll('[data-t-label]')) { const s = t(n.dataset.tLabel); n.setAttribute('aria-label', s); n.title = s; }
   el.setAttribute('aria-label', t('formel.titel'));
-  teile.feld.placeholder = t('formel.platz');
-  teile.feld.setAttribute('aria-label', t('formel.feld'));
+  teile.feld.placeholder = t(modus === 'einfach' ? 'formel.platz.einfach' : 'formel.platz');
+  teile.feld.setAttribute('aria-label', t(modus === 'einfach' ? 'formel.feld.einfach' : 'formel.feld'));
+  teile.hilfe.hidden = modus !== 'einfach';
   aktualisiere();
 }
 
@@ -58,7 +72,21 @@ function baue() {
   const zu = knopf('gt-formel-zu', symbol('schliessen'), t('formel.abbrechen'));
   zu.dataset.tLabel = 'formel.abbrechen';
   zu.addEventListener('click', () => abbrechen());
-  kopf.append(titel, zu);
+  // Schreibweise: einfach (wie im Formel-Editor) oder LaTeX
+  const wahl = document.createElement('div');
+  wahl.className = 'gt-formel-modus';
+  wahl.setAttribute('role', 'group');
+  wahl.dataset.tLabel = 'formel.modus';
+  const modusKnoepfe = {};
+  for (const m of ['einfach', 'latex']) {
+    const b = knopf('gt-formel-modusknopf', `<span data-t="formel.modus.${m}"></span>`, t('formel.modus.' + m));
+    b.dataset.tLabel = 'formel.modus.' + m + '.hilfe';
+    b.dataset.modus = m;
+    b.addEventListener('click', () => setzeModus(m, true));
+    modusKnoepfe[m] = b;
+    wahl.appendChild(b);
+  }
+  kopf.append(titel, wahl, zu);
 
   const leiste = document.createElement('div');
   leiste.className = 'gt-formel-knoepfe';
@@ -68,7 +96,7 @@ function baue() {
     const b = knopf('gt-formel-knopf', `<span class="gt-formel-zeichen">${k.zeichen}</span><span class="gt-formel-name" data-t="formel.knopf.${k.id}"></span>`, t('formel.knopf.' + k.id));
     b.dataset.tLabel = 'formel.knopf.' + k.id;
     b.dataset.knopf = k.id;
-    if (k.geruest) b.addEventListener('click', () => setzeEin(k.geruest));
+    if (k.geruest) b.addEventListener('click', () => setzeEin(k.geruest, EINFACH_KNOEPFE[k.id]));
     else {
       b.setAttribute('aria-expanded', 'false');
       b.addEventListener('click', () => {
@@ -92,7 +120,7 @@ function baue() {
     const name = befehl.slice(1);
     const b = knopf('gt-formel-gr gt-namen-gr', `<span class="gt-namen-gr-zeichen ${art}">${zeichen}</span><span class="gt-namen-gr-name">${name}</span>`, `${zeichen} (${befehl})`);
     b.dataset.befehl = befehl;
-    b.addEventListener('click', () => setzeEin(befehl));
+    b.addEventListener('click', () => setzeEin(befehl, zeichen));
     griechisch.appendChild(b);
   }
 
@@ -107,10 +135,14 @@ function baue() {
   feld.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); uebernimmFormelEingabe(); }
     else if (e.key === 'Tab' && !e.shiftKey) {
-      const p = tabZiel(feld.value, feld.selectionEnd);
+      const p = modus === 'einfach' ? einfachTabZiel(feld.value, feld.selectionEnd) : tabZiel(feld.value, feld.selectionEnd);
       if (p >= 0) { e.preventDefault(); feld.setSelectionRange(p, p); merke(); }
     }
   });
+
+  const hilfe = document.createElement('p');
+  hilfe.className = 'gt-formel-hilfe';
+  hilfe.dataset.t = 'formel.einfach.hilfe';
 
   const vorschau = document.createElement('div');
   vorschau.className = 'gt-formel-vorschau';
@@ -135,8 +167,8 @@ function baue() {
   ja.addEventListener('click', () => uebernimmFormelEingabe());
   fuss.append(loeschen, nein, ja);
 
-  el.append(kopf, leiste, griechisch, feld, vorschau, meldung, fuss);
-  teile = { feld, vorschau, meldung, griechisch, loeschen };
+  el.append(kopf, leiste, griechisch, feld, hilfe, vorschau, meldung, fuss);
+  teile = { feld, vorschau, meldung, griechisch, loeschen, hilfe, modusKnoepfe };
 
   // Geisterklick nach dem öffnenden Tipp verwerfen (js/eingabe/geisterklick.js)
   schutz = schuetzeKnoepfe(el);
@@ -162,13 +194,35 @@ function baue() {
   texte();
 }
 
+/// schaltet die Schreibweise um; vomNutzer: merken und den Text im Feld mitnehmen
+function setzeModus(m, vomNutzer = false) {
+  const neu = m === 'latex' ? 'latex' : 'einfach';
+  if (vomNutzer && neu !== modus && teile) {
+    // einfach → LaTeX: den umgesetzten Text zeigen (zum Verfeinern); LaTeX → einfach: Befehle bleiben gültig
+    if (neu === 'latex') teile.feld.value = einfachZuLatex(teile.feld.value);
+    const n = teile.feld.value.length;
+    marke = { von: n, bis: n };
+    try { localStorage.setItem(MODUS_SCHLUESSEL, neu); } catch (e) { /* voll */ }
+  }
+  modus = neu;
+  if (!teile) return;
+  for (const [name, b] of Object.entries(teile.modusKnoepfe)) b.setAttribute('aria-pressed', String(name === modus));
+  el.dataset.modus = modus;
+  texte();
+  if (vomNutzer) {
+    try { teile.feld.focus({ preventScroll: true }); } catch (e) { teile.feld.focus(); }
+    teile.feld.setSelectionRange(marke.von, marke.von);
+  }
+}
+
 /// fügt ein Gerüst an der Schreibmarke ein und setzt die Marke in den ersten Platzhalter
-function setzeEin(geruest) {
+/// (einfach: Baustein der einfachen Schreibweise, ‸ = Lücke)
+function setzeEin(geruest, einfach) {
   const f = teile.feld;
   const aktiv = document.activeElement === f;
   const von = aktiv ? f.selectionStart : marke.von;
   const bis = aktiv ? f.selectionEnd : marke.bis;
-  const r = fuegeGeruestEin(f.value, von, bis, geruest);
+  const r = modus === 'einfach' && einfach ? fuegeEinfachEin(f.value, von, bis, einfach) : fuegeGeruestEin(f.value, von, bis, geruest);
   f.value = r.text;
   marke = { von: r.marke, bis: r.marke };
   try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); }
@@ -195,7 +249,7 @@ function aktualisiere() {
     ladeKatex().then((kx) => { katex = kx; aktualisiere(); }, (e) => console.error(e));
     return;
   }
-  const vor = vorbereiteLatex(text);
+  const vor = vorbereiteLatex(latexVon(text));
   let fehler = null;
   try { katex.renderToString(vor, katexOptionen({ throwOnError: true })); } catch (e) { fehler = e; }
   katex.render(fehler ? vor : mitPlatzhaltern(vor), v, katexOptionen());
@@ -243,7 +297,10 @@ export function oeffneFormelEingabe(k, opt) {
   if (formelEingabeOffen()) schliesseFormelEingabe();
   auftrag = opt;
   anker = { x: opt.sx || 0, y: opt.sy || 0 };
-  teile.feld.value = opt.latex || '';
+  // Schreibweise: eine einfach getippte Formel öffnet einfach, eine LaTeX-Formel als LaTeX, eine neue wie zuletzt
+  const einfachText = typeof opt.einfach === 'string' && opt.einfach ? opt.einfach : '';
+  setzeModus(einfachText ? 'einfach' : (opt.latex ? 'latex' : gemerkterModus()));
+  teile.feld.value = einfachText || opt.latex || '';
   teile.loeschen.hidden = !opt.loeschen;
   teile.griechisch.hidden = true;
   const gr = el.querySelector('[data-knopf="griechisch"]');
@@ -273,9 +330,11 @@ export function schliesseFormelEingabe() {
 export function uebernimmFormelEingabe(text) {
   if (!formelEingabeOffen()) return;
   const a = auftrag;
-  const latex = (text === undefined ? teile.feld.value : text).trim();
+  const roh = (text === undefined ? teile.feld.value : text).trim();
+  const einfach = modus === 'einfach' && roh ? roh : null;
+  const latex = einfach ? einfachZuLatex(roh) : roh;
   schliesseFormelEingabe();
-  if (a && a.uebernehmen) a.uebernehmen(latex);
+  if (a && a.uebernehmen) a.uebernehmen(latex, einfach);
 }
 
 function abbrechen() {

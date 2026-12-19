@@ -187,6 +187,7 @@ export function einrichten(k) {
     zeile(s, 'zeichnen.formerkennung', schalter('formerkennung'), 'zeichnen.formerkennung.hinweis');
     zeile(s, 'einst.fangRadius', regler('fangRadius', 6, 30, 1, (v) => zahl(v, 0) + ' px'));
     zeile(s, 'einst.rasterFang', schalter('rasterFang'));
+    zeile(s, 'einst.rasterImmer', schalter('rasterImmer'));
     zeile(s, 'einst.winkelFang', schalter('winkelFang'));
     zeile(s, 'einst.objektFang', schalter('objektFang'), 'einst.objektFang.hinweis');
     zeile(s, 'instrumente.einstellung.mmFang', schalter('mmFang'));

@@ -7,6 +7,7 @@ import { ausDatei } from '../modell/format.js';
 import { neuesDokument } from '../modell/dokument.js';
 import { neueId, klon } from '../modell/objekte.js';
 import { meldung } from '../oberflaeche/meldung.js';
+import { tafelUmgestellt } from '../zustand.js';
 
 const ENTPRELLEN = 600;
 const HOECHSTENS = 1000;
@@ -95,7 +96,7 @@ function istLeer(dok) {
 
 function leeresDokument(k) {
   const e = k.einstellungen || {};
-  return neuesDokument('', { tafel: e.tafel || 'weiss', papier: e.papier || 'karo5' });
+  return neuesDokument('', { tafel: e.tafel || 'kreide', papier: e.papier || 'punkte' });
 }
 
 export async function einrichten(k) {
@@ -110,16 +111,28 @@ export async function einrichten(k) {
     // leer, wird sie weiterbenutzt (sonst sammelten sich leere Tafeln an)
     const leerStart = !!(k.einstellungen && k.einstellungen.startLeer) && !!e && !istLeer(e.dok);
     if (e && !e.geloescht && !leerStart) {
-      k.setzeDokument(ausDatei(e.dok), id);
+      const dok = ausDatei(e.dok);
+      // einmalig beim Wechsel der Vorgabe (1.6.0): eine noch unberührte Tafel in der alten Vorgabe (weiß, kariert)
+      // startet mit der neuen; danach bleibt eine leere Tafel so, wie man sie eingestellt hat
+      const s = dok.seiten.length === 1 ? dok.seiten[0] : null;
+      const v = k.einstellungen || {};
+      if (tafelUmgestellt() && s && istLeer(dok) && s.tafel === 'weiss' && s.papier === 'karo5' && !s.lineatur && v.tafel && v.papier) {
+        s.tafel = v.tafel;
+        s.papier = v.papier;
+      }
+      k.setzeDokument(dok, id);
       geladen = true;
     }
   } catch (e) {
     meldung(k.t(e && e.schluessel ? e.schluessel : 'speicher.fehler.laden'), { dauer: 8000, art: 'fehler' });
   }
   if (!geladen) {
-    // das vorhandene (leere) Dokument wird zur neuen Tafel
+    // eine leere Tafel in der Vorgabe (grüne Tafel mit Punkten, solange nichts anderes gewählt wurde)
+    // (ein schon gefülltes Dokument, z. B. aus einer geöffneten Datei, bleibt, wie es ist)
+    let dok = k.zustand.dok;
+    if (istLeer(dok)) { dok = leeresDokument(k); k.setzeDokument(dok, null); }
     try {
-      const id = await legeAn(k.zustand.dok);
+      const id = await legeAn(dok);
       k.zustand.tafelId = id;
       await db.merkeLetzte(id);
     } catch (e) { meldeFehler(e); }

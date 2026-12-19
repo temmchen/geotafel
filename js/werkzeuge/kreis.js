@@ -38,6 +38,8 @@ function kreisWerkzeug() {
 
   const mitteRadius = punktAblauf({
     anzahl: 2,
+    polar: true,
+    polarRadius: true,
     ziehenBei: (i) => i === 0,
     fangOpt: (vor) => (vor.length ? { von: null } : {}),
     mass: (vor, z) => radiusMass(abstand(vor[0], z)),
@@ -78,6 +80,7 @@ function kreisWerkzeug() {
 
   return konstruktionsWerkzeug({
     id: 'kreis',
+    polar: true,
     taste: 'K',
     symbol: 'kreis',
     stil: KREIS_STIL,

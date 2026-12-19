@@ -130,3 +130,49 @@ export function freierName(objekte, basis) {
   if (!belegt.has(basis)) return basis;
   for (let i = 1; ; i++) if (!belegt.has(basis + i)) return basis + i;
 }
+
+/// Ecken eines regelmäßigen n-Ecks (flache Liste [x0, y0, …], gegen den Uhrzeigersinn wie am Bildschirm gesehen).
+///   bezug 'umkreis': a = Mittelpunkt, b = eine Ecke
+///   bezug 'inkreis': a = Mittelpunkt, b = Mitte einer Seite
+///   bezug 'seite':   a, b = zwei benachbarte Ecken (das Vieleck liegt links der Richtung a → b, am Bildschirm oben,
+///                    wenn von links nach rechts gezogen wird)
+/// Liefert [] bei n < 3 oder a = b.
+export function regelVieleck(n, a, b, bezug = 'umkreis') {
+  n = Math.round(n);
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!(n >= 3) || !(d > 0)) return [];
+  const schritt = 2 * Math.PI / n;
+  let mx = a[0], my = a[1], r = d, w0 = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+  if (bezug === 'inkreis') {
+    r = d / Math.cos(Math.PI / n);
+    w0 += Math.PI / n;
+  } else if (bezug === 'seite') {
+    r = d / (2 * Math.sin(Math.PI / n));
+    const ap = d / (2 * Math.tan(Math.PI / n));           // Abstand der Mitte von der Seite
+    const ex = (b[0] - a[0]) / d, ey = (b[1] - a[1]) / d;
+    // links der Richtung a → b (am Bildschirm: Normale (ey | −ex))
+    mx = (a[0] + b[0]) / 2 + ey * ap;
+    my = (a[1] + b[1]) / 2 - ex * ap;
+    w0 = Math.atan2(-(a[1] - my), a[0] - mx);
+    // die Ecken sollen von a nach b weiterlaufen
+    const wb = Math.atan2(-(b[1] - my), b[0] - mx);
+    const vor = Math.abs(Math.atan2(Math.sin(wb - w0 - schritt), Math.cos(wb - w0 - schritt))) < 1e-6 ? 1 : -1;
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const w = w0 + vor * i * schritt;
+      p.push(Math.round((mx + r * Math.cos(w)) * 1e6) / 1e6, Math.round((my - r * Math.sin(w)) * 1e6) / 1e6);
+    }
+    return p;
+  }
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    const w = w0 + i * schritt;
+    p.push(Math.round((mx + r * Math.cos(w)) * 1e6) / 1e6, Math.round((my - r * Math.sin(w)) * 1e6) / 1e6);
+  }
+  return p;
+}
+
+/// Seitenlänge eines regelmäßigen n-Ecks mit Umkreisradius r
+export function vieleckSeite(n, r) {
+  return 2 * r * Math.sin(Math.PI / n);
+}

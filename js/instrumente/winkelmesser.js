@@ -3,7 +3,9 @@
 // gesperrt, voll, marke (Grad oder null) }. Lokal liegt die Grundlinie auf der x-Achse, der Bogen darüber.
 //   Der Mittelpunkt rastet auf Punkten ein, die Grundlinie schmiegt sich an Linien an (platte.js).
 //   Tipp auf die Skala → Marke; „Schenkel“ zeichnet vom Mittelpunkt durch die Marke. Kante = Grundlinie.
-import { registrierePlatte, zeichneStrecke } from './platte.js';
+//   „Winkel“ zeichnet den Winkel als Segment: Grundschenkel bei 0°, zweiter Schenkel zur Marke, Bogen mit Gradzahl;
+//   ohne Marke fragt der Knopf nach der Gradzahl.
+import { registrierePlatte, zeichneStrecke, zeichneWinkel, zahlEingabe } from './platte.js';
 import {
   winkelmesserMasse, winkelmesserInnen, gradAufSkala, gradZuLokal, lokalZuGrad, skalenStriche, strichSchritt,
   zahlSchritt, schenkelStrecke, WINKELMESSER,
@@ -162,6 +164,26 @@ function knoepfe(z, k, m) {
         const s = schenkelStrecke(zz, zz.marke, m.schenkel);
         zeichneStrecke(kk, s.von, s.bis);
         kk.instrumente.setze(ID, { marke: null });
+      },
+    },
+    {
+      id: 'winkelsegment', symbol: 'winkelsegment', text: k.t('instrumente.winkelsegment'),
+      fn: (kk, zz, zelle) => {
+        const zeichne = (phi) => {
+          const grund = schenkelStrecke(zz, 0, m.schenkel), zweiter = schenkelStrecke(zz, phi, m.schenkel);
+          zeichneWinkel(kk, grund.von, grund.bis, zweiter.bis);
+          kk.instrumente.setze(ID, { marke: null });
+        };
+        if (typeof zz.marke === 'number') { zeichne(zz.marke); return; }
+        zahlEingabe(kk, {
+          sx: zelle.x + zelle.b / 2, sy: zelle.y + zelle.h / 2, wert: '45', einheit: '°',
+          titel: kk.t('instrumente.winkelsegment.eingeben'),
+          bei: (n) => {
+            if (!(n > 0 && n < (zz.voll ? 360 : 180.0001))) return false;
+            zeichne(n);
+            return true;
+          },
+        });
       },
     },
     {

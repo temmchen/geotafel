@@ -270,6 +270,7 @@ export function einrichten(k) {
   window.addEventListener('pointercancel', () => { ziehtRegler = false; });
   for (const ev of ['werkzeug', 'seite', 'seiten', 'sprache']) k.an(ev, spaeterBauen);
   k.an('stil', aktualisiere);
+  k.an('kontextleiste', spaeterBauen);     // ein Werkzeug hat andere Optionen bekommen (z. B. anderes Zeichen gewählt)
   k.an('auswahl', aktualisiere);
   k.an('objekte', aktualisiere);
   k.an('einstellungen', () => {

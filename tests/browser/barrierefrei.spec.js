@@ -3,7 +3,7 @@
 // Fokusrahmen, Esc und Fokusrückgabe, Fokusfalle im Dialog), berechnete Kontraste in beiden Themen und auf allen
 // Tafelfarben, Touch-Ziele ≥ 44 px, weniger Bewegung, Live-Bereiche, <html lang>.
 import { test, expect } from '@playwright/test';
-import { oeffne, sammleFehler, knopf, dauerKnopf } from './hilfen.js';
+import { oeffne, sammleFehler, knopf, dauerKnopf, weisseTafel } from './hilfen.js';
 
 // Fenster, die über ein Ereignis der App aufgehen
 const FENSTER = ['einstellungen-oeffnen', 'tafeln-oeffnen', 'hilfe', 'exportieren', 'rechner-fenster', 'vektor-fenster', 'koerper-fenster', 'vorlagen-fenster', 'koppeln', 'datenschutz'];
@@ -397,6 +397,8 @@ for (const th of ['hell', 'dunkel']) {
     test(`Kontraste (${th}${beamer ? ', Beamer' : ''}): Text ≥ 4,5:1, Eingabefeld-Rand ≥ 3:1 in Leisten und Fenstern`, async ({ page }, ti) => {
       await iphoneGroesse(page, ti);
       await oeffne(page, '?lang=de&tour=0' + (beamer ? '&beamer=1' : ''));
+      // der Urhebervermerk liegt auf der Tafel (Canvas); die Prüfung kennt nur den Grund der Oberfläche
+      await weisseTafel(page);
       await thema(page, th);
       await page.waitForTimeout(200);
       const befunde = [];

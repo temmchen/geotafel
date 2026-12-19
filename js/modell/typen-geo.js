@@ -18,7 +18,7 @@ import {
 } from '../kern/geometrie.js';
 import { naechsterPunkt, linienGrenzen, punktBeiWinkel, winkelVon, bogenEnthaelt } from '../kern/schnitt.js';
 
-const gefuellt = (o) => !!(o.stil && o.stil.fuellung);
+const gefuellt = (o) => !!(o.stil && (o.stil.fuellung || o.stil.rand === false));   // rand false: Schraffurfläche ohne Umriss
 const verschiebe = (p, dx, dy) => [p[0] + dx, p[1] + dy];
 
 // ---------- Punkt ----------

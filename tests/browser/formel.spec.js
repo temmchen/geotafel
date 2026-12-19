@@ -15,6 +15,11 @@ const STICK = process.env.GEOTAFEL_STICK || fileURLToPath(new URL('../../stick/G
 const AUSGABE = fileURLToPath(new URL('./ausgabe/', import.meta.url));
 const ABNAHME = '\\underline{Z} = R + j(X_L - X_C)';
 
+// diese Szenarien prüfen die LaTeX-Schreibweise; die einfache Schreibweise (Vorgabe seit 1.6.0) prüft zeichnen-cad.spec.js
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('geotafel.formel.modus', 'latex'); } catch (e) { /* gesperrt */ } });
+});
+
 /// sperrt das Netz: nur der eigene Testserver antwortet; fremde Anfragen werden gezählt
 async function netzSperren(page) {
   const fremd = [];

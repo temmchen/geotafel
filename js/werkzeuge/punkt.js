@@ -7,7 +7,10 @@
 //   cfg = { anzahl, ziehenBei?(i), kante? (Instrumentkante beim ersten Punkt), fangOpt?(vorher) → Zusatz für k.fang,
 //           verfolge?(vorher, zeiger, k), nachPunkt?(punkte, infos, e, k) → [Objekte] | 'fertig' | 'verwerfen' | undefined,
 //           fertig(punkte, infos, e, k) → [Objekte], mass?(vorher, zeiger, e, k, zeigerInfo, infos) → Text, geaendert?(k), zurueck?(k),
-//           vorschau?(ctx, u, vorher, zeiger, e, k, zeigerInfo, infos) }
+//           vorschau?(ctx, u, vorher, zeiger, e, k, zeigerInfo, infos),
+//           polar?: true (Länge und Winkel lassen sich eintippen, siehe eingabe/polar.js), polarVon?(vorher, k) → Punkt,
+//           von dem aus gemessen wird (sonst der letzte), polarBezug?(vorher, k) → Richtung (Bogenmaß), ab der der
+//           Winkel auf Wunsch zählt (sonst die vorige Strecke), polarUhr?(k) → im Uhrzeigersinn, polarRadius?: true }
 //   Punkte sind [x, y]; infos die Fang-Ergebnisse dazu ({ art, objekte, linie? }). Ergebnis ist immer EINE Operation.
 //   abbruch während eines Drucks nimmt nur diesen Druck zurück (zwei Finger zum Zoomen zwischen zwei Tipps behalten die
 //   gesetzten Punkte); Esc ohne laufenden Druck verwirft alles.
@@ -180,6 +183,56 @@ export function punktAblauf(cfg) {
   const ziehenBei = cfg.ziehenBei || (() => false);
 
   const tol = (k) => GLEICH_PX / k.kamera.massstab;
+  let kRef = null;
+  const POLAR_INFO = { art: 'polar', objekte: [] };
+
+  /// Bezug der Polar-Eingabe zum Stand der Eingabe: { von, opt } oder null
+  function polarStand(vor, k) {
+    if (!cfg.polar || !k || !k.polar || !vor.length) return null;
+    const von = cfg.polarVon ? cfg.polarVon(vor, k) : vor[vor.length - 1];
+    if (!von) return null;
+    let bezug = null;
+    if (cfg.polarBezug) bezug = cfg.polarBezug(vor, k);
+    else if (vor.length >= 2) {
+      const a = vor[vor.length - 2], b = vor[vor.length - 1];
+      bezug = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    }
+    const opt = { radius: !!cfg.polarRadius, uhr: cfg.polarUhr ? !!cfg.polarUhr(k) : false };
+    if (typeof bezug === 'number' && Number.isFinite(bezug)) opt.bezug = bezug;
+    return { von, opt };
+  }
+
+  /// Gegenstelle der Polar-Eingabe: getippten Punkt zeigen bzw. setzen
+  const polarApi = {
+    vorschau(p) {
+      const k = kRef;
+      if (!k || !punkte.length) return;
+      zeiger = { p: [p[0], p[1]], info: POLAR_INFO };
+      k.fangAus();
+      const m = cfg.mass ? cfg.mass(vorher(), zeiger.p, letztesE, k, zeiger.info, infos) : null;
+      if (m) k.zeigeMass(m, p[0], p[1]); else k.massAus();
+      k.plane();
+    },
+    frei() {
+      const k = kRef;
+      if (!k) return;
+      if (letztesE && punkte.length) nachfuehren(letztesE, k);
+      else { zeiger = null; k.massAus(); k.plane(); }
+    },
+    setze(p) {
+      const k = kRef;
+      if (!k || !punkte.length) return;
+      druck = null;
+      const e = letztesE || { x: p[0], y: p[1], sx: 0, sy: 0, art: 'maus', punkte: [] };
+      if (!setze([p[0], p[1]], POLAR_INFO, e, k)) {
+        zeiger = null;
+        k.massAus();
+        k.fangAus();
+        k.plane();
+      }
+    },
+    verwerfen() { if (kRef) zuruecksetzen(kRef); },
+  };
 
   /// Punkte vor dem Zeiger: bei einem gezogenen Paar gehört der Druckpunkt schon dazu
   function vorher() {
@@ -197,6 +250,18 @@ export function punktAblauf(cfg) {
     if (vor.length && opt.von === undefined) opt.von = vor[vor.length - 1];
     if (opt.von === null) delete opt.von;
     const f = k.fang(e, opt);
+    const st = polarStand(vor, k);
+    if (st) {
+      kRef = k;
+      const roh = [f.x, f.y];
+      if (k.polar.gebunden()) {
+        const p = k.polar.wendeAn(st.von, roh, st.opt);
+        k.fangAus();
+        k.polar.verfolge(polarApi, st.von, p, { ...st.opt, roh });
+        return { p, info: POLAR_INFO };
+      }
+      k.polar.verfolge(polarApi, st.von, roh, { ...st.opt, roh });
+    }
     return { p: [f.x, f.y], info: f };
   }
 
@@ -220,6 +285,7 @@ export function punktAblauf(cfg) {
     if (k) {
       if (k.fangAus) k.fangAus();
       if (k.massAus) k.massAus();
+      if (k.polar) k.polar.ende(polarApi);
       k.plane();
     }
     if (cfg.zurueck) cfg.zurueck(k);
@@ -247,6 +313,11 @@ export function punktAblauf(cfg) {
       return true;
     }
     if (cfg.geaendert) cfg.geaendert(k);
+    // eingetippte Länge und Winkel gelten für einen Punkt (wie im CAD); der nächste ist wieder frei
+    if (cfg.polar && k.polar && k.polar.gebunden()) k.polar.leere();
+    // die Polar-Eingabe kennt jetzt den Punkt, von dem aus gemessen wird (auch ohne Zeigerbewegung, z. B. am Finger)
+    const st = polarStand(punkte, k);
+    if (st) { kRef = k; k.polar.verfolge(polarApi, st.von, null, st.opt); }
     return false;
   }
 

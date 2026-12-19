@@ -27,13 +27,20 @@ vom **USB-Stick**. Auf dem iPhone/iPad: Safari → Teilen → „Zum Home-Bildsc
   Rechteck, Winkel – mit Fang an Punkten, Schnittpunkten, Mittelpunkten und am Raster, Live-Maß in cm und Grad;
   Mittelpunkt, Lot, Parallele, Mittelsenkrechte, Winkelhalbierende, Tangente.
 - **Instrumente:** **Geodreieck** wie auf Papier (mm-Skala, doppelte Winkelskala, drehen mit Rasten bei 15°,
-  Linien an der Kante auf den Millimeter, Winkel antragen), **Lineal** bis 1 m, **Winkelmesser**, **Zirkel**
-  (einstechen, Radius abgreifen oder eintippen).
+  Linien an der Kante auf den Millimeter, Winkel antragen, Strich mit eingetippter Länge, Winkel als Segment),
+  ein **zweites Geodreieck** für die Parallelverschiebung von Kräften, Vektoren und Zeigern, **Lineal** bis 1 m,
+  **Winkelmesser**, **Zirkel** (einstechen, Radius abgreifen oder eintippen).
+- **Zeichnen wie im CAD:** Länge und Winkel eintippen (Polar-Eingabe) bei allen Linienwerkzeugen, Winkel zeichnen,
+  regelmäßige Vielecke bis zum 60-Eck, Schraffur mit elf Mustern, Punktfang am Raster in jeder Vergrößerung.
 - **Messen:** Bemaßung von Längen, Radien, Durchmessern und Winkeln, die beim Verschieben mitwandert.
-- **Beschriften:** Text, Formeln mit Knopfleiste (KaTeX, offline), Beschriftungen am Objekt, Pfeile aller Art
+- **Beschriften:** Text, Formeln mit Knopfleiste (einfach getippt wie im Formel-Editor oder als LaTeX; KaTeX, offline), Beschriftungen am Objekt, Pfeile aller Art
   einschließlich Zählpfeilen für Spannung und Strom, Stempel.
-- **Schaltzeichen** nach DIN EN 60617: Widerstand, Spule, Kondensator, Spannungs- und Stromquelle, Lampe, Schalter,
-  Diode, Spannungs- und Strommesser, Masse, Knoten; alles rastet im 5-mm-Raster ein, Leitungen knicken rechtwinklig.
+- **Schaltzeichen** nach DIN EN 60617: Bibliothek mit 80 Zeichen und Suche – Widerstände, Spulen, Kondensatoren,
+  Quellen (Batterie mit Plus und Minus, Gleich- und Wechselspannung, Generator), Halbleiter, Schalter, Messgeräte
+  (Volt-, Ampere-, Watt-, Ohmmeter, Oszilloskop), Motoren, Logikgatter; alles rastet im 5-mm-Raster ein, Leitungen
+  knicken rechtwinklig.
+- **Mechanik:** Festlager, Loslager, Einspannung, Gelenk, Balken, Träger, Stab, Seil, Feder, Kräfte, Momente,
+  Streckenlasten, Rollen, schraffierter Boden, Wirkungslinien – für Lagepläne und Freikörperbilder.
 - **Formerkennung** (Schalter beim Stift): am Ende des Strichs kurz ruhig halten – aus dem Strich wird eine Strecke,
   ein Kreis, eine Ellipse, ein Rechteck, ein Dreieck oder ein Pfeil.
 - **Ablauf abspielen:** die Seite entsteht Schritt für Schritt neu, in der Reihenfolge des Zeichnens – mit

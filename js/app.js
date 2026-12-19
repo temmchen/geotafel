@@ -81,6 +81,7 @@ import { einrichten as pdfimportEinrichten } from './pakete/pdfimport.js';
 import { einrichten as einfuehrungEinrichten } from './pakete/einfuehrung.js';
 import { einrichten as schaltungEinrichten } from './pakete/schaltung.js';
 import { einrichten as tafelwahlEinrichten } from './pakete/tafelwahl.js';
+import { einrichten as symboleEinrichten } from './pakete/symbole.js';
 import { einrichten as kopplungEinrichten } from './pakete/kopplung.js';
 import { einrichten as speichernEinrichten } from './speicher/autospeichern.js';
 import { einrichten as aktualisierungEinrichten } from './oberflaeche/aktualisierung.js';
@@ -297,6 +298,7 @@ griechischEinrichten(k);
 tastaturEinrichten(k);
 leisteEinrichten(k);
 kontextEinrichten(k);
+symboleEinrichten(k);      // Polar-Eingabe (Zeile im Leistenstapel) und Symbolbibliothek
 eigenschaftenEinrichten(k);
 seitenEinrichten(k);
 einstellungenEinrichten(k);

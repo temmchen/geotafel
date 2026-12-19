@@ -6,6 +6,9 @@
 //   Leiste             → Winkel-Plakette (Tipp: Winkel eingeben), Knöpfe des Instruments, sperren, schließen;
 //                        sie steht aufrecht neben der Grundkante und weicht an den Bildrand aus
 //   Tipp auf die Fläche → def.tippe (z. B. Marke auf der Winkelskala)
+//   Parallelverschiebung → liegt beim Anfassen eine Kante an der Kante eines anderen Instruments (zweites Geodreieck,
+//                        Lineal), gleitet das Instrument an ihr entlang und behält seinen Winkel; kräftig quer
+//                        wegziehen löst es wieder
 // Die Skala wird einmal in einen Zwischenspeicher gezeichnet (passend zu Maßstab × devicePixelRatio, Thema und Maßen)
 // und bei jeder Bewegung nur eingeblendet.
 //
@@ -22,7 +25,7 @@
 // })
 import { registriereInstrument, zuWelt, zuLokal, instrumentKontext } from './basis.js';
 import { aktion } from '../werkzeuge/register.js';
-import { rasteWinkel, schmiegeAn, normiereGrad, richtung } from '../kern/instrument-geometrie.js';
+import { rasteWinkel, schmiegeAn, normiereGrad, richtung, fuehrung } from '../kern/instrument-geometrie.js';
 import { fangLinien as objektLinien, neueId } from '../modell/objekte.js';
 import { istGeradenArt } from '../kern/schnitt.js';
 import { drehe } from '../kern/geometrie.js';
@@ -96,6 +99,8 @@ const SYMBOLE = {
   halbkreis: 'M3 17a9 9 0 0 1 18 0zM12 17v-2.5',
   vollkreis: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12h9',
   laenge: 'M3 12h18M6.5 8.5L3 12l3.5 3.5M17.5 8.5L21 12l-3.5 3.5',
+  strich: 'M4 17.5L20 6.5M4 17.5m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M20 6.5m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0',
+  winkelsegment: 'M4 19h16M4 19L15 5M11 19a7 7 0 0 0-2.7-5.5M13.5 13.5h.01',
   drehen: 'M19 12a7 7 0 0 1-12.4 4.4M5 12a7 7 0 0 1 12.4-4.4M17.6 3.4v4.3h-4.3M6.4 20.6v-4.3h4.3',
 };
 const pfade = new Map();
@@ -238,6 +243,30 @@ export function zeichneStrecke(k, von, bis) {
     stil: { farbe: st.farbe, staerke: st.staerke, art: st.art || 'voll' },
   };
   k.fuehreAus({ art: 'hinzufuegen', seite: k.seite().id, objekt: o });
+}
+
+/// Winkel als Segment: beide Schenkel (Scheitel → a, Scheitel → b) samt Winkelbogen und Gradzahl, ein Rückgängig-Schritt
+export function zeichneWinkel(k, scheitel, a, b) {
+  const st = k.stil('stift', STIFT_STIL);
+  const r = (p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000];
+  const stil = () => ({ farbe: st.farbe, staerke: st.staerke, art: st.art || 'voll' });
+  const s = r(scheitel), pa = r(a), pb = r(b);
+  const seite = k.seite().id;
+  // Winkel 0°: beide Schenkel fallen zusammen – nur einer wird gezeichnet
+  if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 0.01) {
+    k.fuehreAus({ art: 'hinzufuegen', seite, objekt: { id: neueId(), typ: 'strecke', von: s, bis: pa, stil: stil() } });
+    return;
+  }
+  // a → b gegen den Uhrzeigersinn (am Bildschirm) gemessen; über 180° zeigt der Bogen den überstumpfen Winkel
+  const w = (((Math.atan2(-(pb[1] - s[1]), pb[0] - s[0]) - Math.atan2(-(pa[1] - s[1]), pa[0] - s[0])) * 180 / Math.PI) % 360 + 360) % 360;
+  const winkel = { id: neueId(), typ: 'winkel', scheitel: s, a: pa, b: pb, stellen: 0, stil: { farbe: st.farbe, staerke: Math.min(st.staerke, 0.5), art: 'voll' } };
+  if (w > 180 + 1e-9) winkel.ueberstumpf = true;
+  const ops = [
+    { art: 'hinzufuegen', seite, objekt: { id: neueId(), typ: 'strecke', von: s, bis: pa, stil: stil() } },
+    { art: 'hinzufuegen', seite, objekt: { id: neueId(), typ: 'strecke', von: s, bis: pb, stil: stil() } },
+  ];
+  if (w > 0.05 && w < 359.95) ops.push({ art: 'hinzufuegen', seite, objekt: winkel });
+  k.fuehreAus({ art: 'gruppe', ops });
 }
 
 // ---------- Eingabefeld (Winkel, Abstand, Länge) ----------
@@ -412,7 +441,7 @@ export function registrierePlatte(def) {
       else kn.b = Math.max(M.ziel * 1.1, textBreite(kn.text || '', fontKlein) + 12);
     }
     const pad = 4, luecke = 3;
-    const maxB = Math.max(M.ziel * 3, Math.min(F[2] - F[0] - 24, 760));
+    const maxB = Math.max(M.ziel * 3, Math.min(F[2] - F[0] - 24, 900));
     const reihen = [[]];
     let rb = 0;
     for (const kn of liste) {
@@ -588,8 +617,9 @@ export function registrierePlatte(def) {
   }
 
   function flaechenGriff(z, k, m, e) {
-    const start = { x: z.x, y: z.y, ex: e.x, ey: e.y };
+    const start = { x: z.x, y: z.y, winkel: z.winkel, ex: e.x, ey: e.y };
     let bewegt = false, gemeldet = false, linien = null, roh = null;
+    let fuehr;                    // undefined = noch nicht geprüft, null = keine Führung
     const fertig = () => { gezogen = null; angelegt = null; k.fangAus(); k.plane('aktiv'); };
     const g = {
       art: 'flaeche',
@@ -603,7 +633,25 @@ export function registrierePlatte(def) {
         gezogen = id;
         if (!linien) linien = sammleLinien(k);
         const mm = aufbau(z, k);
-        setze(k, lege(z, k, mm, start.x + e2.x - start.ex, start.y + e2.y - start.ey, e2.art === 'finger', linien));
+        const dx = e2.x - start.ex, dy = e2.y - start.ey;
+        if (fuehr === undefined) {
+          // Parallelverschiebung: eine Kante liegt an der Kante eines anderen Instruments
+          const fremd = k.instrumente.fangLinien().filter((f) => istGeradenArt(f) && !eigene(f));
+          fuehr = fremd.length ? fuehrung(start, mm.kanten, fremd) : null;
+        }
+        if (fuehr) {
+          const r = fuehr.richtung;
+          const quer = Math.abs(dx * r[1] - dy * r[0]);
+          if (quer <= Math.max(14, 60 / k.kamera.massstab)) {
+            const t = dx * r[0] + dy * r[1];
+            angelegt = { id, kante: fuehr.kante };
+            k.fangAus();
+            setze(k, { x: start.x + t * r[0], y: start.y + t * r[1] });
+            return;
+          }
+          fuehr = null;             // quer weggezogen: frei weiter
+        }
+        setze(k, lege(z, k, mm, start.x + dx, start.y + dy, e2.art === 'finger', linien));
       },
       ende(e2) {
         if (!bewegt && e2.t - e.t < TIPP_MS && def.tippe) {

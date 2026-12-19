@@ -30,6 +30,7 @@ const FORMEN = {
 
   // Instrumente
   geodreieck: P('M2.5 18h19L12 8.5z') + P('M8 18a4 4 0 0 1 8 0') + P('M5.5 18v-1.6M18.5 18v-1.6M12 18v-2'),
+  geodreieck2: P('M1.5 20.5h14L8.5 13.5z') + P('M8.5 11L15.5 4l7 7z') + P('M17 20.5h5.5M20 18.5l2.5 2-2.5 2'),
   zirkel: '<circle cx="12" cy="5" r="2"/>' + P('M12 1.5V3M11 6.8L6 20.5M13 6.8l4.4 11.7M17.4 18.5l.9 2.5.6-2.7'),
   lineal: '<rect x="2.5" y="8" width="19" height="8" rx="1.2"/>' + P('M6 8v3.2M9 8v2M12 8v3.2M15 8v2M18 8v3.2'),
   winkelmesser: P('M3 18a9 9 0 0 1 18 0z') + P('M8 18a4 4 0 0 1 8 0') + P('M12 9v2.2M5.6 11.6l1.5 1.5M18.4 11.6l-1.5 1.5'),

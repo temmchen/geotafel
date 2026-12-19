@@ -50,6 +50,7 @@ const files = [
   './einfuehrung.test.mjs',
   './schaltung.test.mjs',
   './kopplung.test.mjs',
+  './zeichnen-cad.test.mjs', // Symbolbibliothek, Polar-Eingabe, Vieleck, Schraffur-Flächen, Mechanik, einfache Formel
   './sprachen.test.mjs',   // alle Texte in de, fr, en
 ];
 

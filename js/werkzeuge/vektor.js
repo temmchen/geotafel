@@ -32,6 +32,7 @@ const GRIFF_PX = 14;
 const GRIFF_FINGER_PX = 22;
 const MIN_MM = 1;
 const SCHIEB_ARTEN = new Set(['ende', 'punkt', 'schnitt', 'raster']);
+const SCHIEB_PUNKTE = new Set(['ende', 'punkt', 'schnitt']);
 
 const SP = (x, y) => `<path d="M${x} ${y}l-6-2.6v5.2z" fill="currentColor" stroke="none"/>`;
 const SYMBOLE = {
@@ -162,6 +163,8 @@ function zeichneMarken(ctx, u, k) {
 
 registriereWerkzeug({
   id: 'vektor',
+  kantenfang: true, // beginnt der Zug an der Kante eines Instruments (Geodreieck, Lineal), liegt der Vektor genau an ihr
+  polar: true,      // Länge und Winkel eintippen (eingabe/polar.js): bindet den gezogenen Vektor; mit beiden Werten genügt ein Tipp
   gruppe: 'darstellen',
   taste: 'A',
   zeiger: 'crosshair',
@@ -204,6 +207,14 @@ registriereWerkzeug({
       druck = { art: 'schieben', o: v, start: [e.x, e.y], dx: 0, dy: 0, sx: e.sx, sy: e.sy, weit: false, tippZiel: v };
       return;
     }
+    const kante = !v && k.kante ? k.kante(e) : null;
+    if (kante) {
+      // an der Instrumentkante entlang: Parallelverschiebung von Kräften, Vektoren und Zeigern
+      const p = kante.projiziere(e.x, e.y, k.einstellungen.mmFang);
+      k.fangAus();
+      druck = { art: 'neu', von: p, bis: p.slice(), sx: e.sx, sy: e.sy, weit: false, tippZiel: null, kante };
+      return;
+    }
     const f = k.fang(e);
     druck = { art: 'neu', von: [f.x, f.y], bis: [f.x, f.y], sx: e.sx, sy: e.sy, weit: false, tippZiel: v };
   },
@@ -226,14 +237,23 @@ registriereWerkzeug({
       const dx = e.x - druck.start[0], dy = e.y - druck.start[1];
       const opt = { ausser: new Set([o.id]), arten: SCHIEB_ARTEN, finger: e.art === 'finger' };
       // Fuß an fremden Spitzen (Kopf an Fuß), sonst Spitze an fremden Füßen, sonst frei
-      let f = k.fangBei(o.von[0] + dx, o.von[1] + dy, opt);
+      // (Punkte fremder Objekte zuerst – das Raster fängt sonst immer und die Spitze käme nie an die Reihe)
+      const punkte = { ...opt, arten: SCHIEB_PUNKTE };
+      let f = k.fangBei(o.von[0] + dx, o.von[1] + dy, punkte);
       if (f.art !== 'frei') { druck.dx = f.x - o.von[0]; druck.dy = f.y - o.von[1]; } else {
-        f = k.fangBei(o.bis[0] + dx, o.bis[1] + dy, opt);
-        if (f.art !== 'frei') { druck.dx = f.x - o.bis[0]; druck.dy = f.y - o.bis[1]; } else { druck.dx = dx; druck.dy = dy; }
+        f = k.fangBei(o.bis[0] + dx, o.bis[1] + dy, punkte);
+        if (f.art !== 'frei') { druck.dx = f.x - o.bis[0]; druck.dy = f.y - o.bis[1]; } else {
+          f = k.fangBei(o.von[0] + dx, o.von[1] + dy, opt);
+          if (f.art !== 'frei') { druck.dx = f.x - o.von[0]; druck.dy = f.y - o.von[1]; } else { druck.dx = dx; druck.dy = dy; }
+        }
       }
+    } else if (druck.kante) {
+      druck.bis = druck.kante.projiziere(e.x, e.y, k.einstellungen.mmFang);
+      k.zeigeMass(massText(neuerVektor(k, druck.von, druck.bis)), druck.bis[0], druck.bis[1]);
     } else {
       const f = k.fang(e, { von: druck.von });
       druck.bis = [f.x, f.y];
+      if (k.polar && k.polar.gebunden()) { druck.bis = k.polar.wendeAn(druck.von, druck.bis); k.fangAus(); }
       k.zeigeMass(massText(neuerVektor(k, druck.von, druck.bis)), druck.bis[0], druck.bis[1]);
     }
     k.plane('aktiv');
@@ -243,6 +263,12 @@ registriereWerkzeug({
     const d = druck;
     const seite = k.seite();
     aufraeumen(k);
+    if (!d.weit && d.art === 'neu' && !d.tippZiel && k.polar && k.polar.gebunden() && k.polar.werte().l > 0) {
+      // Länge (und Winkel) getippt: ein Tipp setzt den Vektor am Fußpunkt
+      const bis = k.polar.wendeAn(d.von, [d.von[0] + 1, d.von[1]]);
+      k.fuehreAus({ art: 'hinzufuegen', seite: seite.id, objekt: neuerVektor(k, d.von, bis) });
+      return;
+    }
     if (!d.weit) {
       // Antippen: Vektor in die Auswahl nehmen bzw. herausnehmen; ins Leere: Auswahl aufheben
       const v = d.tippZiel || (d.art === 'ende' ? d.o : null);
